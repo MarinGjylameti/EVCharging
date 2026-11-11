@@ -84,7 +84,7 @@ test("native map renders only valid stations, fits their coordinates and exposes
   assert.equal(markers.length, 1); markers[0].props.onPress(); assert.deepEqual(selected, ["station"]);
   assert.equal(markers[0].props.accessibilityState.selected, true);
   const tiles = nodes(tree, n => n.type === "Image"); assert.ok(tiles.length > 0 && tiles.length < 16);
-  assert.match(tiles[0].props.source.headers["User-Agent"], /EVCharging/);
+  assert.match(tiles[0].props.source.headers["User-Agent"], /^greencharge\//);
   assert.match(JSON.stringify(tree), /OpenStreetMap contributors/);
   assert.match(JSON.stringify(tree), /no valid coordinates/);
 });

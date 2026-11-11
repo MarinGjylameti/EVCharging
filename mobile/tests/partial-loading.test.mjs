@@ -112,3 +112,30 @@ test("background cancellation suppresses late partial results", async () => {
   assert.equal(snapshots.length, count);
   assert.deepEqual(snapshots.at(-1).stations, []);
 });
+
+test("returning to the foreground immediately replaces an aborted refresh without waiting for its response", async () => {
+  const reads = [];
+  const { loader, snapshots } = harness((path, token, _method, _body, signal) => path === routes.stations
+    ? new Promise(resolve => reads.push({ resolve, signal })) : Promise.resolve(success(path, token)));
+  const background = new AbortController();
+  const old = loader.refresh(background.signal); await tick();
+  background.abort();
+  const resumed = loader.refresh(); await tick();
+  assert.equal(reads.length, 2);
+  assert.notEqual(resumed, old);
+  const count = snapshots.length;
+  reads[0].resolve([{ id: "cancelled" }]); await old;
+  assert.equal(snapshots.length, count);
+  assert.equal(loader.refresh(), resumed, "cleanup from the cancelled request must not clear its replacement");
+  reads[1].resolve([{ id: "current" }]); await resumed;
+  assert.deepEqual(snapshots.at(-1).stations, [{ id: "current" }]);
+});
+
+test("an already cancelled caller does not start requests", async () => {
+  let reads = 0;
+  const { loader, snapshots } = harness(async (path, token) => { reads++; return success(path, token); });
+  const controller = new AbortController(); controller.abort();
+  await loader.refresh(controller.signal);
+  assert.equal(reads, 0);
+  assert.equal(snapshots.length, 0);
+});

@@ -7,7 +7,25 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-### 2026-10-21
+### 2026-11-11
+
+- Riemërton në `greencharge` aplikacionin web dhe aplikacionin për iOS/Android. Simboli i ri shfaqet në hyrje, në panelin e drejtuesit dhe të administratorit, në skedën e shfletuesit, në ikonën e telefonit, në ekranin e nisjes dhe në njoftimet Android. Logoja vektoriale për broshurë gjendet te `web/public/greencharge.svg`.
+- Ruan identifikuesit e instalimeve mobile, lidhjen me projektin Expo dhe kontratat me API-në dhe karikuesit. Ndryshimi i adresës publike bëhet në Render.
+- Kaluan 203 teste web, 117 teste mobile, kontrollet TypeScript, build-i production i Next.js dhe eksportet Hermes për iOS/Android. HTML-ja e gjeneruar për hyrjen dhe regjistrimin përmban titullin dhe referencat e ikonave të reja.
+
+### 2026-10-22
+
+- Bashkon katër agregimet e historikut të seancave në një kërkesë për përmbledhjen e administrimit. Ruan filtrimin sipas administratorit dhe TestMode, përfshirjen e historikut të pikave të arkivuara, vlerat zero kur nuk ka seanca dhe rrumbullakimin e kostos për çdo seancë përpara mbledhjes. Nuk ndryshon skemën ose kontratën e API-së.
+- Në iOS/Android, rikthimi në plan të parë nis menjëherë një rifreskim të ri kur kërkesa e mëparshme është anuluar; përfundimi i saj i vonuar nuk pastron ose zëvendëson kërkesën aktuale. Një thirrje tashmë e anuluar nuk nis lexime. Ruhet bashkimi i rifreskimeve aktive dhe izolimi mes llogarive.
+- Panelet e administrimit web shtyjnë rifreskimet nga njoftimet live kur skeda është e fshehur. Rikthimi merr një pamje të autorizuar aktuale, pa lëshuar kërkesë për çdo ngjarje të humbur. Njoftimet që mbërrijnë gjatë leximit ende shkaktojnë rifreskimin pasues kur faqja është e dukshme.
+- Harta native ripërdor filtrimin e pikave, çelësin e koordinatave dhe llogaritjen e fokusit fillestar derisa të ndryshojnë të dhënat, filtrat, vendndodhja ose gjerësia. Pan/pinch nuk përsërisin kërkimin e pikës më të afërt dhe inkuadrimin fillestar në çdo render. Ruhet sjellja e kamerës, përzgjedhjes dhe navigimit.
+- Verifikimi: kaluan 203 teste web, 117 teste mobile, TypeScript-i në të dyja, build-i .NET pa gabime/paralajmërime, 85 raste backend me ekzekutuesin lokal brenda procesit dhe eksportet Hermes iOS/Android. Katër regresione të reja riprodhuan problemet e anulimit/dukshmërisë përpara korrigjimit; dy raste të reja backend kontrollojnë totalet bosh, kufizimet e aksesit/demo, historikun e arkivuar dhe rrumbullakimin.
+- Kufijtë e verifikimit: build-i production Next.js u ndal me `EPERM` gjatë krijimit të dosjeve, si në daljen e zakonshme ashtu edhe në dy dalje të reja, përfshirë ekzekutimin serial. Konfigurimi i përkohshëm u rikthye. Hapja e pamjes lokale në browser u refuzua nga kontrolli i lejeve; nuk pretendohet verifikim vizual, matje FPS në telefon, provë në pajisje fizike ose në PostgreSQL real. Eksportet native janë bundle Hermes, jo APK/IPA të nënshkruara.
+- Pajton commit-in `828001a` me historikun e mëposhtëm, sipas ndryshimeve të regjistruara në Git. Nuk u ndryshua Houss, nuk u shtuan varësi dhe nuk u krye deploy, commit ose push.
+
+## 2026-10-21
+
+### `828001a` — General refactoring
 
 - Plotëson pikat 4–6 të kontrollit: ndan dosjen e paketimit EAS nga burimi i projektit, me kontroll të rrugës reale edhe për junction/symlink dhe gabim përpara instalimit ose build-it kur ajo është brenda burimit. Skedarët e përkohshëm të compiler-it mbeten lokalë. Dokumenton konfigurimin opsional `EVCHARGING_EAS_TEMP_DIR`; nuk është nisur build i ri në cloud ose krijuar APK/IPA e nënshkruar.
 - Shton `/driver/history/search` me filtra, përmbledhje dhe faqëzim në server për të gjithë historikun e përdoruesit. Përfshin periudhën/datat, pikën, energjinë, monedhën dhe zgjedhjen e kolonës së grafikut; izolon pronarin dhe të dhënat demo, ruan historikun e pikave të arkivuara dhe i llogarit kufijtë ditorë në Europe/Tirane me DST. Përmbledhja, grafiku dhe faqja lexohen në të njëjtën pamje transaksionale në PostgreSQL; grupimi bëhet në SQL dhe numri i kolonave mbetet i kufizuar edhe për intervale të gjata. Nuk ndryshon skemën.

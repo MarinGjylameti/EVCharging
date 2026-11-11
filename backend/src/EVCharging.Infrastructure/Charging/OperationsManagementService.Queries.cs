@@ -20,13 +20,20 @@ public sealed partial class OperationsManagementService
         var sessions = db
             .ChargingSessions.AsNoTracking()
             .Where(x => ids.Contains(x.PointId) && (access.TestMode || !x.IsDemo));
-        var active = await sessions.CountAsync(x => x.EndedAt == null, ct);
-        var completed = await sessions.CountAsync(x => x.EndedAt != null, ct);
-        var energy = await sessions.SumAsync(x => x.EnergyKWh ?? 0, ct);
-        var cost = await sessions.SumAsync(
-            x => decimal.Floor((x.EnergyKWh ?? 0) * x.UnitPriceSnapshot * 100 + 0.5m) / 100,
-            ct
-        );
+        // One aggregate query keeps these totals together without scanning the
+        // same authorized session history four times. Round each session first.
+        var totals = await sessions
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                Active = g.Count(x => x.EndedAt == null),
+                Completed = g.Count(x => x.EndedAt != null),
+                Energy = g.Sum(x => x.EnergyKWh ?? 0),
+                Cost = g.Sum(x =>
+                    decimal.Floor((x.EnergyKWh ?? 0) * x.UnitPriceSnapshot * 100 + 0.5m) / 100
+                ),
+            })
+            .SingleOrDefaultAsync(ct);
         return new(
             status.Sum(x => x.Count),
             Enum.GetValues<PointState>()
@@ -47,10 +54,10 @@ public sealed partial class OperationsManagementService
                     ct
                 )
                 : 0,
-            active,
-            completed,
-            energy,
-            cost,
+            totals?.Active ?? 0,
+            totals?.Completed ?? 0,
+            totals?.Energy ?? 0,
+            totals?.Cost ?? 0,
             "EUR",
             clock.GetUtcNow()
         );

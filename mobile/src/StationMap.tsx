@@ -8,7 +8,7 @@ import { stationState } from "./station-data";
 import { Button, Notice, colors } from "./ui";
 
 const height = 360;
-const tileHeaders = { "User-Agent": "EVCharging/0.1.0 (al.evcharging.mobile)" };
+const tileHeaders = { "User-Agent": "greencharge/0.1.0 (al.evcharging.mobile)" };
 type Gesture = { view: MapView; points: WorldPoint[] };
 const midpoint = (points: WorldPoint[]) => ({ x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 });
 const distance = (points: WorldPoint[]) => Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
@@ -20,9 +20,10 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
   const sq = language === "sq", mapRef = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;
   const [width, setWidth] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
-  const points = stations.filter(validCoordinates);
-  const key = `${width}:${points.map(point => `${point.id}:${point.latitude}:${point.longitude}`).join(";")}`;
-  const initial = initialMapView(points, location, width, height);
+  const points = useMemo(() => stations.filter(validCoordinates), [stations]);
+  const key = useMemo(() => `${width}:${points.map(point => `${point.id}:${point.latitude}:${point.longitude}`).join(";")}`, [width, points]);
+  // Gesture frames change the camera, not its initial fit or nearest station.
+  const initial = useMemo(() => initialMapView(points, location, width, height), [points, location, width]);
   const [moved, setMoved] = useState<{ key: string; view: MapView } | null>(null);
   const view = moved?.key === key ? moved.view : session.view ?? initial;
   const scene = mapScene(view, initial.center, width, height);

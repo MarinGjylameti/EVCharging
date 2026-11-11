@@ -44,7 +44,7 @@ export function ApplicationLogs({language}:{language:Language}) {
     if(!page)return;
     const content={exportedAt:new Date().toISOString(),scope:"Displayed page only",filters:{mode,source,identity,level,traceId,...dates,beforeId},...page};
     const url=URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:"application/json"}));
-    const link=document.createElement("a");link.href=url;link.download=`evcharging-logs-${Date.now()}.json`;link.click();URL.revokeObjectURL(url);
+    const link=document.createElement("a");link.href=url;link.download=`greencharge-logs-${Date.now()}.json`;link.click();URL.revokeObjectURL(url);
   }
   return <div className="operations-view">
     <p className="operations-intro">{sq?"Tentativat e lidhjes, refuzimet, mesazhet OCPP dhe kërkesat HTTP shfaqen këtu. Përditësohet çdo 5 sekonda.":"Connection attempts, rejections, OCPP messages and HTTP requests appear here. Updates every 5 seconds."}</p>

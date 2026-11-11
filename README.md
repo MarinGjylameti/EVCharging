@@ -1,4 +1,4 @@
-# EVCharging
+# greencharge
 
 An electric vehicle charging platform with a web application, backend API, and mobile app.
 

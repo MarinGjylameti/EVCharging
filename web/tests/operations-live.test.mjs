@@ -82,3 +82,28 @@ test("snapshot failure reports a disconnected view and unmount cancels pending r
   assert.equal(h.streams[0].closed,true);assert.equal(h.timers.size,0);
   await h.resolve();await h.tick();assert.equal(h.requests.length,2);
 });
+
+test("hidden operations pages defer event bursts and queued snapshots until visible again",async t=>{
+  const h=mount(t,true);
+  h.event("ready");
+  document.visibilityState="hidden";h.listeners.visibilitychange();
+  await h.tick();assert.equal(h.requests.length,0,"a queued refresh must recheck visibility");
+  for(let i=0;i<100;i++)h.event("changed",{eventType:"SessionMeasured"});
+  h.streams[0].onerror();h.event("ready");
+  await h.tick();assert.equal(h.requests.length,0);
+  assert.equal(h.timers.size,0);
+  document.visibilityState="visible";h.listeners.visibilitychange();
+  await h.tick();assert.equal(h.requests.length,1);await h.resolve();
+  await h.tick();assert.equal(h.requests.length,1,"returning refreshes once, not once per missed event");
+});
+
+test("hiding during a snapshot defers its pending follow-up and resumes it once",async t=>{
+  const h=mount(t,true);
+  h.event("ready");await h.tick();
+  h.event("changed",{eventType:"SessionCompleted"});await h.tick();
+  document.visibilityState="hidden";h.listeners.visibilitychange();
+  await h.resolve();await h.tick();assert.equal(h.requests.length,1);
+  document.visibilityState="visible";h.listeners.visibilitychange();
+  await h.tick();assert.equal(h.requests.length,2);await h.resolve();
+  await h.tick();assert.equal(h.requests.length,2);
+});

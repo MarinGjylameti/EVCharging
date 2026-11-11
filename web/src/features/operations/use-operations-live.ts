@@ -11,14 +11,16 @@ export function useOperationsLive(refresh:(signal:AbortSignal)=>Promise<void>, m
     const controller=new AbortController(); let timer:ReturnType<typeof setTimeout>|undefined;
     let running=false; let pending=false;
     const run=async()=>{
-      if(controller.signal.aborted) return;
+      if(controller.signal.aborted||document.visibilityState!=="visible") return;
       if(running) {pending=true;return;}
       running=true;
       try {await refreshRef.current(controller.signal);}
       catch {if(!controller.signal.aborted) setOnline(false);}
       finally {running=false;if(pending&&!controller.signal.aborted) {pending=false;schedule();}}
     };
-    const schedule=()=>{if(!timer&&!controller.signal.aborted) timer=setTimeout(()=>{timer=undefined;void run();},100);};
+    // Hidden tabs keep the stream but defer snapshots. Visibility recovery below
+    // fetches current authorized state once, regardless of the missed notices.
+    const schedule=()=>{if(!timer&&!controller.signal.aborted&&document.visibilityState==="visible") timer=setTimeout(()=>{timer=undefined;void run();},100);};
     const events=new EventSource("/api/operations/events");
     const ready=()=>{setOnline(true);schedule();};
     const changed=(event:MessageEvent)=>{

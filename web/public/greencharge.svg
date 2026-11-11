@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="48" viewBox="0 0 250 48" role="img" aria-label="greencharge">
+  <title>greencharge</title>
+  <defs>
+    <path id="mark" d="M28.2 8.1C25.5 4.4 21.1 2 16 2a14 14 0 1 0 14 14v-1h-9.4l2.7-6.2-10.9 11.6h11.1A8.7 8.7 0 1 1 23.6 11.8Z"/>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="#15372e"/>
+  <use href="#mark" transform="translate(8 8)" fill="#d3f294"/>
+  <text x="58" y="34" fill="#15372e" font-family="Arial, Helvetica, sans-serif" font-size="33" font-weight="700" letter-spacing="-1">green<tspan font-weight="400">charge</tspan></text>
+</svg>

@@ -24,8 +24,9 @@ export function createDriverLoader(deliver: (data: DriverData) => void) {
     // A slower list response must not revive a session already confirmed ended.
     confirmSessionEnded(id: string) { endedSessions.add(id); },
     refresh(signal?: AbortSignal): Promise<void> {
-      if (!token) return Promise.resolve();
-      if (pending) return pending;
+      if (!token || signal?.aborted) return Promise.resolve();
+      // Resuming must not join a cancelled read that is still settling.
+      if (pending && !controller?.signal.aborted) return pending;
       const current = token, epoch = revision;
       const attempt = new AbortController(); controller = attempt;
       const abort = () => attempt.abort();
@@ -81,7 +82,7 @@ export function createDriverLoader(deliver: (data: DriverData) => void) {
         if ((error as { status?: number })?.status === 401 || error instanceof Error && error.message === "session_expired") throw error;
       }).finally(() => {
         signal?.removeEventListener("abort", abort);
-        if (epoch === revision) { pending = null; controller = null; }
+        if (controller === attempt) { pending = null; controller = null; }
       });
       pending = promise;
       return promise;

@@ -30,7 +30,7 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
   const scrollRef = useRef<ScrollView>(null), detailY = useRef<number | null>(null), pendingReveal = useRef(false);
   const navigating = useRef(false);
   const cities = useMemo(() => [...new Set(stations.filter(item => !item.isArchived).map(item => item.city))].sort(), [stations]);
-  const shown = selectStations(stations, city, availableOnly, power);
+  const shown = useMemo(() => selectStations(stations, city, availableOnly, power), [stations, city, availableOnly, power]);
   const selected = selectedId === undefined && shown.length === 1 ? shown[0] : shown.find(item => item.id === selectedId) ?? null;
   const filterCount = Number(!!city) + Number(availableOnly) + Number(power !== "all");
   const countLabel = sq ? shown.length === 1 ? "1 pikë" : shown.length + " pika" : shown.length === 1 ? "1 station" : shown.length + " stations";

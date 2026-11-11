@@ -6,7 +6,10 @@ import { errorText } from "./i18n";
 
 export const colors = { background: "#f7f8f2", ink: "#153b2d", muted: "#536b5e", green: "#226947", lime: "#d5edac", border: "#dce4d7", white: "#ffffff", danger: "#973a2e" };
 export function Brand() {
-  return <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Image source={require("../assets/icon.png")} accessible={false} style={{ width: 36, height: 36, borderRadius: 9 }}/><Text style={[styles.brand, { fontSize: 21 }]}>EVCharging</Text></View>;
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+    <Image source={require("../assets/icon.png")} accessible={false} style={{ width: 36, height: 36, borderRadius: 9 }}/>
+    <Text style={[styles.brand, { fontSize: 21 }]}>green<Text style={{ fontWeight: "400" }}>charge</Text></Text>
+  </View>;
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor="#9ca898" style={styles.input} {...props}/></View>;

@@ -8,7 +8,7 @@ const environment = buildEnvironment(process.env, linkedProjectId());
 const localHttp = !["preview", "preview-ui", "production"].includes(environment.profile) && environment.api.startsWith("http:");
 const googleServices = process.env.GOOGLE_SERVICES_JSON || "./google-services.json";
 const config: ExpoConfig = {
-  name: "EVCharging", slug: "evcharging", version: "0.1.0",
+  name: "greencharge", slug: "evcharging", version: "0.1.0",
   platforms: ["ios", "android"], orientation: "portrait", userInterfaceStyle: "light",
   scheme: "evcharging", icon: "./assets/icon.png",
   ios: {
@@ -17,7 +17,7 @@ const config: ExpoConfig = {
       ITSAppUsesNonExemptEncryption: false,
       ...(localHttp ? {
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true },
-        NSLocalNetworkUsageDescription: "Lidhja me serverin lokal për provën e EVCharging / Connect to the local EVCharging test server.",
+        NSLocalNetworkUsageDescription: "Lidhja me serverin lokal për provën e greencharge / Connect to the local greencharge test server.",
       } : {}),
     },
   },
@@ -30,7 +30,7 @@ const config: ExpoConfig = {
   plugins: [
     "expo-secure-store", "expo-dev-client", "@react-native-community/datetimepicker",
     ["expo-location", {
-      locationWhenInUsePermission: "EVCharging përdor vendndodhjen për të treguar në hartë ku je dhe pikën më të afërt të karikimit. / Show your location and the nearest charging station.",
+      locationWhenInUsePermission: "greencharge përdor vendndodhjen për të treguar në hartë ku je dhe pikën më të afërt të karikimit. / Show your location and the nearest charging station.",
       locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false, motionUsagePermission: false,
       isIosBackgroundLocationEnabled: false, isAndroidBackgroundLocationEnabled: false, isAndroidForegroundServiceEnabled: false,
     }],

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compile } from "./helpers/compile.mjs";
 
-test("app config keeps independent EVCharging identifiers and native assets", () => {
+test("greencharge uses the existing app identifiers and native assets", () => {
   const config = compile("../../app.config.ts").default;
+  assert.equal(config.name, "greencharge");
+  assert.equal(config.slug, "evcharging");
   assert.equal(config.ios.bundleIdentifier, "al.evcharging.mobile");
   assert.equal(config.android.package, "al.evcharging.mobile");
   assert.equal(config.scheme, "evcharging"); assert.equal(config.android.softwareKeyboardLayoutMode, "resize");
