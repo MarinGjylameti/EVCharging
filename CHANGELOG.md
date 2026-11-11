@@ -7,13 +7,16 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-### 2026-11-11
+- Korrigjon kërkesën e analizës në panelin e administratorit: gjatë rifreskimit, ndryshimit të periudhës dhe riprovimit dërgon veçmas parametrat `resource=analytics` dhe `period`. Më parë ato bashkoheshin dhe API-ja kthente `400 invalid_resource`.
+- Testi i panelit riprodhoi URL-në e gabuar përpara korrigjimit dhe verifikoi kërkesën e butonit «Provo përsëri» pas një përgjigjeje 503. Kaluan të 203 testet web dhe kontrolli TypeScript.
+
+## 2026-11-11
+
+### `2c271fa` — Change name
 
 - Riemërton në `greencharge` aplikacionin web dhe aplikacionin për iOS/Android. Simboli i ri shfaqet në hyrje, në panelin e drejtuesit dhe të administratorit, në skedën e shfletuesit, në ikonën e telefonit, në ekranin e nisjes dhe në njoftimet Android. Logoja vektoriale për broshurë gjendet te `web/public/greencharge.svg`.
 - Ruan identifikuesit e instalimeve mobile, lidhjen me projektin Expo dhe kontratat me API-në dhe karikuesit. Ndryshimi i adresës publike bëhet në Render.
 - Kaluan 203 teste web, 117 teste mobile, kontrollet TypeScript, build-i production i Next.js dhe eksportet Hermes për iOS/Android. HTML-ja e gjeneruar për hyrjen dhe regjistrimin përmban titullin dhe referencat e ikonave të reja.
-
-### 2026-10-22
 
 - Bashkon katër agregimet e historikut të seancave në një kërkesë për përmbledhjen e administrimit. Ruan filtrimin sipas administratorit dhe TestMode, përfshirjen e historikut të pikave të arkivuara, vlerat zero kur nuk ka seanca dhe rrumbullakimin e kostos për çdo seancë përpara mbledhjes. Nuk ndryshon skemën ose kontratën e API-së.
 - Në iOS/Android, rikthimi në plan të parë nis menjëherë një rifreskim të ri kur kërkesa e mëparshme është anuluar; përfundimi i saj i vonuar nuk pastron ose zëvendëson kërkesën aktuale. Një thirrje tashmë e anuluar nuk nis lexime. Ruhet bashkimi i rifreskimeve aktive dhe izolimi mes llogarive.

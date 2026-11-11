@@ -32,7 +32,7 @@ export function OperationsOverview({initial,language,superadmin}:{initial:Operat
   const refresh=useCallback(async(signal:AbortSignal)=>{
     const number=++requestNumber.current;
     try {
-      const next=await operations<OperationsAnalytics>("analytics",signal,query);
+      const next=await operations<OperationsAnalytics>("analytics",signal,`&${query}`);
       if(!signal.aborted&&number===requestNumber.current&&query===selectedQuery.current) {setSnapshot({data:next,query});setError("");}
     } catch(error) {
       if(!signal.aborted&&number===requestNumber.current&&query===selectedQuery.current)setError(sq?"Analiza nuk u ngarkua. Provo përsëri.":"Analytics could not be loaded. Try again.");

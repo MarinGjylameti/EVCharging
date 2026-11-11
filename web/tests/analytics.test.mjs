@@ -62,20 +62,32 @@ test("trend retains every backend daily point and marks future buckets without t
   assert.match(html,/role="img"/);
 });
 
-test("changing periods cancels old requests and keeps stale snapshots out of historical panels",async()=>{
+test("dashboard refresh and retry request the selected analytics period and discard stale responses",async t=>{
   const state=[],refs=[];let cursor=0,refCursor=0,effect,liveRefresh;const requests=[];
-  const {OperationsOverview}=loadTypescript(source("operations-overview.tsx"),{...analyticsDependencies,"next/link":link,"./api":{operations:(resource,signal,query)=>new Promise(resolve=>requests.push({resource,signal,query,resolve}))},"./use-operations-live":{useOperationsLive:refresh=>{liveRefresh=refresh;return true;}},react:{...React,useState(value){const i=cursor++;if(!(i in state))state[i]=value;return [state[i],next=>{state[i]=typeof next==="function"?next(state[i]):next;}];},useRef(value){const i=refCursor++;return refs[i]??(refs[i]={current:value});},useCallback:fn=>fn,useEffect:fn=>{effect=fn;}}});
+  t.mock.method(globalThis,"fetch",(path,{signal})=>new Promise(resolve=>{
+    const params=new URL(path,"https://web.test").searchParams;
+    requests.push({params,signal,respond:(data,status=200)=>resolve(Response.json(data,{status}))});
+  }));
+  const {OperationsOverview}=loadTypescript(source("operations-overview.tsx"),{...analyticsDependencies,"next/link":link,"./api":loadTypescript(source("api.ts")),"./use-operations-live":{useOperationsLive:refresh=>{liveRefresh=refresh;return true;}},react:{...React,useState(value){const i=cursor++;if(!(i in state))state[i]=value;return [state[i],next=>{state[i]=typeof next==="function"?next(state[i]):next;}];},useRef(value){const i=refCursor++;return refs[i]??(refs[i]={current:value});},useCallback:fn=>fn,useEffect:fn=>{effect=fn;}}});
   const initial=analyticsFixture();
   const render=()=>{cursor=0;refCursor=0;return OperationsOverview({initial,language:"en",superadmin:true});};
-  let tree=render();let cleanup=effect();assert.match(requests[0].query,/period=Daily/);
+  let tree=render();let cleanup=effect();
+  assert.deepEqual(Object.fromEntries(requests[0].params),{resource:"analytics",period:"Daily",timeZone:"Europe/Tirane"});
   const selector=find(tree,node=>node.type===analyticsDependencies["./analytics-period-selector"].AnalyticsPeriodSelector);
   selector.props.onChange({period:"Monthly",timeZone:"Europe/Tirane"});
   cleanup();tree=render();cleanup=effect();assert.equal(requests[0].signal.aborted,true);
   assert.equal(find(tree,node=>node.props?.["aria-label"]==="Period analytics"),undefined);
   assert.ok(find(tree,node=>node.props?.["aria-label"]==="Current network status"));
   const monthly={...initial,period:{...initial.period,kind:"Monthly",granularity:"Daily",startDate:"2026-10-01",endDate:"2026-10-31"},metrics:{...initial.metrics,sessions:17}};
-  requests[1].resolve(monthly);await new Promise(resolve=>setImmediate(resolve));
-  requests[0].resolve({...initial,metrics:{...initial.metrics,sessions:999}});await new Promise(resolve=>setImmediate(resolve));
+  requests[1].respond(monthly);await new Promise(resolve=>setImmediate(resolve));
+  requests[0].respond({...initial,metrics:{...initial.metrics,sessions:999}});await new Promise(resolve=>setImmediate(resolve));
   tree=render();assert.match(renderToStaticMarkup(tree),/17/);assert.doesNotMatch(renderToStaticMarkup(tree),/999/);
-  const livePromise=liveRefresh(new AbortController().signal);assert.match(requests[2].query,/period=Monthly/);requests[2].resolve(monthly);await livePromise;cleanup();
+  const livePromise=liveRefresh(new AbortController().signal);
+  requests[2].respond({code:"service_unavailable"},503);
+  await assert.rejects(livePromise,/service_unavailable/);
+  find(render(),node=>node.type==="button"&&node.props.children==="Retry").props.onClick();
+  assert.deepEqual(Object.fromEntries(requests[3].params),{resource:"analytics",period:"Monthly",timeZone:"Europe/Tirane"});
+  requests[3].respond(monthly);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(find(render(),node=>node.type==="button"&&node.props.children==="Retry"),undefined);
+  cleanup();
 });
