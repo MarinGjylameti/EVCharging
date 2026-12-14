@@ -304,7 +304,25 @@ offline, unavailable, occupied and card-linked chargers. A station view does not
 claim a charging session. The native charge uses its saved session tariff, and
 declining push permission does not interrupt normal monitoring.
 
-**Store submission is not ready yet.** Configure the client's actual pages in the
+The web app provides `/privacy` and `/account-deletion`. To publish the privacy
+policy, configure the following web runtime variables with client-approved values:
+
+```text
+EVCHARGING_PRIVACY_OPERATOR=
+EVCHARGING_PRIVACY_CONTACT_EMAIL=
+EVCHARGING_PRIVACY_RETENTION=
+```
+
+Use the client's legal name, monitored privacy email, and approved retention and
+deletion disclosure. Drivers can delete their account from Android Settings or
+by signing in at `/account-deletion` in the browser. The current password and
+confirmation are required. An active charge must finish first. The operation
+removes credentials, sessions, devices and notifications. Charging history
+retains the station, times, energy, tariff and cost with no driver reference.
+Admin accounts are managed by the operator. Apply the database migration and
+deploy the API before publishing the updated web and Android clients.
+
+After verifying both deployed pages, configure their public HTTPS URLs in the
 mobile build environment:
 
 ```text
@@ -314,14 +332,11 @@ EXPO_PUBLIC_ACCOUNT_DELETION_URL=
 
 Use public HTTPS pages without user identifiers, tokens or credentials. Privacy
 is accessible before login and in Settings; the account-deletion entry appears in
-Settings. The latter must open the actual deletion request/completion flow,
-including identity verification and confirmation. A homepage, email-only support
-link, or merely disabling an account is insufficient. No deletion service or
-client retention policy is implemented by configuring these links. The client
-must supply the pages, approved retention rules and an operational deletion
-process. Production configuration rejects missing/invalid pages; internal preview
-builds remain available for hardware testing. These checks validate configuration,
-not the live page or the outcome of store review.
+Settings. Use `/account-deletion` as the public deletion URL and verify the flow
+with a test account from both entry points. Production configuration
+rejects missing/invalid pages; internal preview builds remain available for hardware
+testing. These checks validate configuration, not the live page or the outcome
+of store review.
 
 From `mobile`, run `npm run check:store:ios` and
 `npm run check:store:android` before submission. Existing API HTTPS, Expo project

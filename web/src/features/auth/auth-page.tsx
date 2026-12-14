@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Brand, BrandMark } from "@/components/brand";
 
 export function AuthPage({ children }: { children: ReactNode }) {
@@ -13,6 +14,6 @@ export function AuthPage({ children }: { children: ReactNode }) {
       </div>
       <footer className="brand-footer"><span>greencharge</span><span>Designed to keep you moving ↗</span></footer>
     </section>
-    <section className="login-panel"><div className="mobile-brand"><Brand/></div>{children}<footer className="login-footer">greencharge <span>Menaxhim i karikimit elektrik</span></footer></section>
+    <section className="login-panel"><div className="mobile-brand"><Brand/></div>{children}<footer className="login-footer">greencharge <span>Menaxhim i karikimit elektrik · <Link href="/account-deletion">Fshirja e llogarisë</Link></span></footer></section>
   </main>;
 }

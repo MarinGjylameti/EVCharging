@@ -47,6 +47,21 @@ public static class AccountEndpoints
             )
             .RequireAuthorization()
             .RequireRateLimiting("auth");
+        auth.MapPost(
+                "/delete-account",
+                async (
+                    DeleteAccountRequest request,
+                    ClaimsPrincipal user,
+                    AccountService accounts,
+                    CancellationToken ct
+                ) =>
+                {
+                    await accounts.DeleteDriverAsync(user.UserId(), request, ct);
+                    return Results.NoContent();
+                }
+            )
+            .RequireAuthorization()
+            .RequireRateLimiting("auth");
 
         var me = app.MapGroup("/api/v1/me").RequireAuthorization();
         me.MapGet(

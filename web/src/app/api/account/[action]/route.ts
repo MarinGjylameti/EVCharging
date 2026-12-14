@@ -5,7 +5,8 @@ import { boundedJson } from "@/lib/request-body";
 const actions: Record<string, { path: string; method: string }> = {
   profile: { path: "/me/profile", method: "PATCH" },
   settings: { path: "/me/settings", method: "PATCH" },
-  password: { path: "/auth/password", method: "POST" }
+  password: { path: "/auth/password", method: "POST" },
+  deletion: { path: "/auth/delete-account", method: "POST" },
 };
 export async function POST(request: Request, context: { params: Promise<{ action: string }> }) {
   if (!sameOrigin(request)) return NextResponse.json({ code:"invalid_origin" }, {status:403});
@@ -20,7 +21,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
     const result = response.status === 204 ? new NextResponse(null, {status:204}) :
       NextResponse.json(await response.json().catch(() => ({code:"request_failed"})), {status:response.status});
     result.headers.set("Cache-Control", "no-store");
-    if (response.status === 401 || (action === "password" && response.ok)) result.cookies.delete(sessionCookie);
+    if (response.status === 401 || ((action === "password" || action === "deletion") && response.ok)) result.cookies.delete(sessionCookie);
     return result;
   } catch { return NextResponse.json({code:"service_unavailable"}, {status:503}); }
 }

@@ -42,7 +42,7 @@ public sealed class ChargingStation
 public sealed class ChargingHistory
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid DriverId { get; set; }
+    public Guid? DriverId { get; set; }
     public Guid StationId { get; set; }
     public ChargingStation Station { get; set; } = null!;
     public DateTimeOffset StartedAt { get; set; }

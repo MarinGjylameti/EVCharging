@@ -18,7 +18,7 @@ public sealed class SessionOptions
     public int LifetimeHours { get; set; } = 24;
 }
 
-public sealed class AccountService(
+public sealed partial class AccountService(
     ChargingDbContext db,
     IPasswordHasher<Account> hasher,
     IOptions<SessionOptions> options,

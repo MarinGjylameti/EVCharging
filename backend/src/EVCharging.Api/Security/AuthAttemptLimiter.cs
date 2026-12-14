@@ -63,12 +63,13 @@ public sealed class AuthAttemptFilter(AuthAttemptLimiter limiter) : IEndpointFil
     )
     {
         var key = context.Arguments.FirstOrDefault(argument =>
-            argument is LoginRequest or RegisterRequest or PasswordRequest
+            argument is LoginRequest or RegisterRequest or PasswordRequest or DeleteAccountRequest
         ) switch
         {
             LoginRequest request => AuthAttemptLimiter.EmailKey(request.Email),
             RegisterRequest request => AuthAttemptLimiter.EmailKey(request.Email),
-            PasswordRequest => "password:" + context.HttpContext.User.UserId(),
+            PasswordRequest or DeleteAccountRequest => "password:"
+                + context.HttpContext.User.UserId(),
             _ => null,
         };
         // Logout always remains available to revoke an authenticated session.

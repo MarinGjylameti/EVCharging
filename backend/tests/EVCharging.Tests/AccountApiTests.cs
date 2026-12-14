@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using EVCharging.Application.Identity;
+using EVCharging.Domain.Charging;
 using EVCharging.Domain.Identity;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -42,6 +46,118 @@ public sealed class AccountApiTests : IDisposable
             auth.AccessToken
         );
         return (client, auth);
+    }
+
+    [Fact]
+    public async Task AccountDeletionChecksPasswordAndKeepsChargingTotalsWithoutTheDriver()
+    {
+        var (client, auth) = await Register();
+        var (other, otherAuth) = await Register("second@example.com");
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+        var station = new ChargingStation { Name = "Test point" };
+        var now = DateTimeOffset.UtcNow;
+        db.Stations.Add(station);
+        db.ChargingHistory.AddRange(
+            new ChargingHistory
+            {
+                DriverId = auth.User.Id,
+                StationId = station.Id,
+                StartedAt = now,
+                EndedAt = now.AddMinutes(30),
+                EnergyKWh = 8,
+                UnitPriceSnapshot = .25m,
+                TotalCost = 2,
+            },
+            new ChargingHistory
+            {
+                DriverId = otherAuth.User.Id,
+                StationId = station.Id,
+                StartedAt = now,
+                EndedAt = now.AddMinutes(30),
+                EnergyKWh = 4,
+                UnitPriceSnapshot = .25m,
+                TotalCost = 1,
+            }
+        );
+        var removedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("test-card")));
+        var otherHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("keep-card")));
+        db.OcppChargePoints.Add(
+            new OcppChargePoint
+            {
+                AssignedDriverId = auth.User.Id,
+                DriverCardIdTag = "test-card",
+                AuthorizedTagHashesJson = JsonSerializer.Serialize(
+                    new[] { removedHash, otherHash }
+                ),
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var wrong = await client.PostAsJsonAsync(
+            "/api/v1/auth/delete-account",
+            new { currentPassword = "incorrect" }
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/me")).StatusCode);
+
+        var deleted = await client.PostAsJsonAsync(
+            "/api/v1/auth/delete-account",
+            new { currentPassword = "a-long-driver-passphrase" }
+        );
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/v1/me")).StatusCode);
+        Assert.False(await db.Accounts.AnyAsync(x => x.Id == auth.User.Id));
+        Assert.False(await db.Sessions.AnyAsync(x => x.UserId == auth.User.Id));
+        var history = await db.ChargingHistory.AsNoTracking().SingleAsync(x => x.DriverId == null);
+        Assert.Equal(station.Id, history.StationId);
+        Assert.Equal(8, history.EnergyKWh);
+        Assert.Equal(.25m, history.UnitPriceSnapshot);
+        Assert.Equal(2, history.TotalCost);
+        Assert.True(await db.ChargingHistory.AnyAsync(x => x.DriverId == otherAuth.User.Id));
+        var device = await db.OcppChargePoints.AsNoTracking().SingleAsync();
+        Assert.Null(device.AssignedDriverId);
+        Assert.Null(device.DriverCardIdTag);
+        Assert.Equal(
+            new[] { otherHash },
+            JsonSerializer.Deserialize<string[]>(device.AuthorizedTagHashesJson)
+        );
+    }
+
+    [Fact]
+    public async Task AccountDeletionCannotInterruptActiveCharging()
+    {
+        var (client, auth) = await Register();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+        var session = new ChargingSession
+        {
+            PointId = Guid.NewGuid(),
+            ConnectorId = Guid.NewGuid(),
+        };
+        db.ChargingSessions.Add(session);
+        db.ChargingConnectionRequests.Add(
+            new ChargingConnectionRequest
+            {
+                DriverId = auth.User.Id,
+                StationId = session.PointId,
+                SessionId = session.Id,
+                State = "Linked",
+                LinkedAt = DateTimeOffset.UtcNow,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var failed = await client.PostAsJsonAsync(
+            "/api/v1/auth/delete-account",
+            new { currentPassword = "a-long-driver-passphrase" }
+        );
+        Assert.Equal(HttpStatusCode.Conflict, failed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/me")).StatusCode);
+        Assert.True(
+            await db.ChargingSessions.AnyAsync(x => x.Id == session.Id && x.EndedAt == null)
+        );
     }
 
     [Fact]

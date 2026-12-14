@@ -16,7 +16,7 @@ const registrationCopy = {
   en: { title: "Create your account.", subtitle: "Register to find stations and follow your charging sessions.", firstName: "First name", lastName: "Last name", phone: "Mobile number", phoneHint: "Include the country code, for example +355691234567.", confirm: "Confirm password", passwordHint: "Use 12–128 characters.", create: "Create account", mismatch: "The passwords do not match.", signUp: "No account? Register", signIn: "Already registered? Sign in", invalid_email: "Enter a valid email address.", invalid_name: "First and last names are required, up to 80 characters.", invalid_phone: "Enter the number with its country code, for example +355691234567.", invalid_password: "Use a password between 12 and 128 characters.", email_unavailable: "This email is already used. Sign in or use another email address." },
 };
 
-export function LoginForm({ register = false }: { register?: boolean }) {
+export function LoginForm({ register = false, accountDeletion = false }: { register?: boolean; accountDeletion?: boolean }) {
   const [language, setLanguage] = useState<Language>("sq");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +55,7 @@ export function LoginForm({ register = false }: { register?: boolean }) {
         setError(response.status === 429 ? t.limit : register ? errors[failure.code ?? ""] ?? t.unavailable : response.status === 401 ? t.invalid : t.unavailable);
       } else {
         const payload = await response.json() as {user:{role:string}};
-        router.replace(payload.user.role === "DRIVER" ? "/driver" : "/dashboard");
+        router.replace(accountDeletion ? "/account-deletion" : payload.user.role === "DRIVER" ? "/driver" : "/dashboard");
         router.refresh();
       }
     } catch { if (!controller.signal.aborted) setError(t.unavailable); }
@@ -68,7 +68,7 @@ export function LoginForm({ register = false }: { register?: boolean }) {
     <div className="language-switch" aria-label="Language">
       {(["sq", "en"] as const).map(value => <button type="button" key={value} aria-pressed={language === value} onClick={() => { setLanguage(value); setError(""); }}>{value === "sq" ? "SQ" : "EN"}</button>)}
     </div>
-    <div className="form-intro"><span className="eyebrow">{t.eyebrow}</span><h1>{register ? registration.title : t.title}</h1><p>{register ? registration.subtitle : t.subtitle}</p></div>
+    {accountDeletion ? null : <div className="form-intro"><span className="eyebrow">{t.eyebrow}</span><h1>{register ? registration.title : t.title}</h1><p>{register ? registration.subtitle : t.subtitle}</p></div>}
     <form onSubmit={submit}>
       {register ? <div className="auth-names">
         <div><label htmlFor="firstName">{registration.firstName}</label><input id="firstName" name="firstName" autoComplete="given-name" maxLength={80} required disabled={busy}/></div>
@@ -84,7 +84,9 @@ export function LoginForm({ register = false }: { register?: boolean }) {
       {waiting && <p className="support-note" role="status">{language === "sq" ? "Po presim që shërbimi të bëhet gati. Ndezja pas pasivitetit mund të zgjasë 1–2 minuta; hyrja vazhdon automatikisht." : "Waiting for the service to become ready. Starting after inactivity can take 1–2 minutes; sign-in will continue automatically."}</p>}
       <button className="button-primary" type="submit" disabled={busy}>{busy ? t.busy : register ? registration.create : t.signIn}<span aria-hidden="true">↗</span></button>
     </form>
-    <p className="access-note"><span aria-hidden="true">◇</span>{t.note}</p>
-    <p className="auth-link"><Link href={register ? "/" : "/register"}>{register ? registration.signIn : registration.signUp}</Link></p>
+    {!accountDeletion && <>
+      <p className="access-note"><span aria-hidden="true">◇</span>{t.note}</p>
+      <p className="auth-link"><Link href={register ? "/" : "/register"}>{register ? registration.signIn : registration.signUp}</Link></p>
+    </>}
   </div>;
 }

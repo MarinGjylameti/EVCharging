@@ -17,6 +17,8 @@ public sealed record LoginRequest(string Email, string Password);
 
 public sealed record PasswordRequest(string CurrentPassword, string NewPassword);
 
+public sealed record DeleteAccountRequest(string CurrentPassword);
+
 public sealed record ProfileRequest(
     string FirstName,
     string LastName,

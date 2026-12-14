@@ -7,10 +7,15 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- Korrigjon kërkesën e analizës në panelin e administratorit: gjatë rifreskimit, ndryshimit të periudhës dhe riprovimit dërgon veçmas parametrat `resource=analytics` dhe `period`. Më parë ato bashkoheshin dhe API-ja kthente `400 invalid_resource`.
-- Testi i panelit riprodhoi URL-në e gabuar përpara korrigjimit dhe verifikoi kërkesën e butonit «Provo përsëri» pas një përgjigjeje 503. Kaluan të 203 testet web dhe kontrolli TypeScript.
+- Shton faqen e privatësisë dhe fshirjen e llogarisë së drejtuesit nga Android, profili në web dhe faqja publike `/account-deletion`. Kërkon fjalëkalimin aktual dhe pret përfundimin e karikimit aktiv. Heq kredencialet, sesionet dhe lidhjet personale nga llogaria, ndërsa historiku ruan matjet, tarifat dhe kostot pa referencë te drejtuesi.
+- Kaluan 204 testet web, 117 testet mobile, kontrollet TypeScript dhe 31 rastet backend të ekzekutuara përmes runner-it lokal. U verifikua SQL-ja e migrimit. Testet PostgreSQL mbeten për një bazë testimi të dedikuar.
 
 ## 2026-11-11
+
+### `3e93dbd` — Fix dashboard analytics retry URL
+
+- Korrigjon kërkesën e analizës në panelin e administratorit: gjatë rifreskimit, ndryshimit të periudhës dhe riprovimit dërgon veçmas parametrat `resource=analytics` dhe `period`. Më parë ato bashkoheshin dhe API-ja kthente `400 invalid_resource`.
+- Testi i panelit riprodhoi URL-në e gabuar përpara korrigjimit dhe verifikoi kërkesën e butonit «Provo përsëri» pas një përgjigjeje 503. Kaluan të 203 testet web dhe kontrolli TypeScript.
 
 ### `2c271fa` — Change name
 

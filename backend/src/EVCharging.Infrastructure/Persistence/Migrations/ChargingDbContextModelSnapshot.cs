@@ -265,7 +265,7 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
-                    b.Property<Guid>("DriverId")
+                    b.Property<Guid?>("DriverId")
                         .HasColumnType("uuid")
                         .HasColumnName("driver_id");
 
@@ -1859,8 +1859,7 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                     b.HasOne("EVCharging.Domain.Identity.Account", null)
                         .WithMany()
                         .HasForeignKey("DriverId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EVCharging.Domain.Charging.ChargingStation", "Station")
                         .WithMany()

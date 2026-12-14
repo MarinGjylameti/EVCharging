@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/backend";
 import { AccountForm } from "@/features/account/account-form";
+import { DeleteAccountForm } from "@/features/account/delete-account-form";
 import { NavigationSettings } from "@/features/driver/navigation-settings";
 
 export default async function DriverAccountPage() {
@@ -11,5 +12,6 @@ export default async function DriverAccountPage() {
     <AccountForm key={user.version} initial={user}>
       <NavigationSettings language={user.language}/>
     </AccountForm>
+    <DeleteAccountForm language={user.language}/>
   </div>;
 }

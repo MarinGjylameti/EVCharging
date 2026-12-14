@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
 
-function mount(t, register = true) {
+function mount(t, register = true, accountDeletion = false) {
   const original = { fetch: globalThis.fetch, FormData: globalThis.FormData };
   t.after(() => Object.assign(globalThis, original));
   const state = [], refs = [], redirects = [];
@@ -19,7 +19,7 @@ function mount(t, register = true) {
     "next/link": { default: ({ href, children }) => React.createElement("a", { href }, children) },
     "./wait-for-api": { waitForApi: async () => { readyCalls++; return true; } },
   });
-  const render = () => { cursor = 0; refCursor = 0; return LoginForm({ register }); };
+  const render = () => { cursor = 0; refCursor = 0; return LoginForm({ register, accountDeletion }); };
   function find(node, predicate) {
     if (!node || typeof node !== "object") return undefined;
     if (predicate(node)) return node;
@@ -118,4 +118,15 @@ test("login keeps its existing credentials payload and exposes registration navi
   };
   await form.submit(fields);
   assert.deepEqual(form.redirects, ["/dashboard"]);
+});
+
+test("browser deletion sign-in returns to the public deletion form", async t => {
+  const form = mount(t, false, true);
+  assert.doesNotMatch(form.html(), /href="\/register"/);
+  globalThis.fetch = async url => {
+    assert.equal(url, "/api/auth/login");
+    return Response.json({ user: { role: "DRIVER" } });
+  };
+  await form.submit(fields);
+  assert.deepEqual(form.redirects, ["/account-deletion"]);
 });

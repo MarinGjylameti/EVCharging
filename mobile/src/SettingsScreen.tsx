@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Linking, View, Text, Switch } from "react-native";
+import { Alert, Linking, View, Text, Switch } from "react-native";
 import type { Language, User } from "../../contracts/account";
 import { request } from "./api";
 import { registerPush, pushAvailable } from "./push";
@@ -8,10 +8,12 @@ import { Field, Button, Notice, Card, Chip, Screen, styles, colors } from "./ui"
 import { PrivacyLinks } from "./PrivacyLinks";
 import { NavigationSettings } from "./NavigationSettings";
 
-export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, refresh, onBack }: { user: User; token: string; onUpdate: (value: User) => void; onLogout: () => Promise<void>; onExpired: () => Promise<void>; refresh: () => Promise<void>; onBack: () => void }) {
+export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onDeleted, refresh, onBack }: { user: User; token: string; onUpdate: (value: User) => void; onLogout: () => Promise<void>; onExpired: () => Promise<void>; onDeleted: () => Promise<void>; refresh: () => Promise<void>; onBack: () => void }) {
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [currentPassword, setCurrentPassword] = useState(""), [newPassword, setNewPassword] = useState(""), [confirmation, setConfirmation] = useState("");
+  const [deletionPassword, setDeletionPassword] = useState("");
+  const sq = user.language === "sq";
   const t = messages[user.language];
   async function perform(action: () => Promise<void>) {
     if (busyRef.current) return;
@@ -49,6 +51,23 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, ref
     </Card>
     <Button title={t.refresh} secondary disabled={busy} onPress={() => void perform(refresh)}/>
     <PrivacyLinks language={user.language} account/>
+    <Card>
+      <Text style={styles.label}>{sq ? "Fshi llogarinë" : "Delete account"}</Text>
+      <Field label={t.currentPassword} value={deletionPassword} onChangeText={setDeletionPassword} secureTextEntry autoComplete="current-password" maxLength={128} editable={!busy}/>
+      <Button title={sq ? "Fshi llogarinë" : "Delete account"} secondary disabled={busy || !deletionPassword} onPress={() => Alert.alert(
+        sq ? "Të fshihet llogaria?" : "Delete your account?",
+        sq ? "Fshirja është e pakthyeshme. Matjet dhe tarifat mbeten pa lidhje me profilin tënd." : "Deletion is permanent. Charging measurements and tariffs are kept without a link to your profile.",
+        [
+          { text: sq ? "Anulo" : "Cancel", style: "cancel" },
+          { text: sq ? "Fshi llogarinë" : "Delete account", style: "destructive", onPress: () => void perform(async () => {
+            await request("/auth/delete-account", token, "POST", { currentPassword: deletionPassword });
+            setDeletionPassword("");
+            await onDeleted();
+            Alert.alert(sq ? "Llogaria u fshi" : "Account deleted");
+          }) },
+        ],
+      )}/>
+    </Card>
     <Button title={t.logout} secondary disabled={busy} onPress={() => void perform(onLogout)}/>
   </Screen>;
 }
