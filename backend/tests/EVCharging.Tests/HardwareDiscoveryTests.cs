@@ -54,6 +54,25 @@ public sealed partial class OperationsManagementTests
         );
         var started = DateTimeOffset.UtcNow;
         var transaction = await StartPhysicalAsync(socket, 1, "UNMAPPED-CARD", started);
+        var logs = (
+            await admin.GetFromJsonAsync<ApplicationLogPage>(
+                "/api/v1/admin/logs?source=OCPP&identity=" + identity
+            )
+        )!.Entries;
+        var committed = Assert.Single(
+            logs,
+            entry =>
+                entry.Context?.Action == "StartTransaction"
+                && entry.Context.EventName == "message_committed"
+        );
+        Assert.Null(committed.Context!.StationId);
+        Assert.Null(committed.Context.SessionId);
+        Assert.Contains(
+            logs,
+            entry =>
+                entry.Message.Contains("mapped=False") && entry.Message.Contains("meterWh=1000")
+        );
+        Assert.DoesNotContain(logs, entry => entry.Message.Contains("UNMAPPED-CARD"));
         Assert.Equal(3, (
                 await CallAsync(
                     socket,

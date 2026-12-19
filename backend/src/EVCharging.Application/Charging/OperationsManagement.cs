@@ -156,6 +156,8 @@ public sealed record PriceRevisionDto(
     DateTimeOffset RecordedAt
 );
 
+public sealed record DriverCardInput(long Version, string? CardId);
+
 public sealed record DriverDirectoryEntry(
     Guid Id,
     string FirstName,
@@ -163,7 +165,9 @@ public sealed record DriverDirectoryEntry(
     string Email,
     string? Phone,
     bool IsActive,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? CardId,
+    long Version
 );
 
 public interface IOperationsManagement
@@ -198,6 +202,12 @@ public interface IOperationsManagement
         CancellationToken ct
     );
     Task<IReadOnlyList<DriverDirectoryEntry>> DriversAsync(Guid actorId, CancellationToken ct);
+    Task<DriverDirectoryEntry> SetDriverCardAsync(
+        Guid actorId,
+        Guid driverId,
+        DriverCardInput input,
+        CancellationToken ct
+    );
     Task<DeviceDto?> DeviceAsync(Guid actorId, Guid stationId, CancellationToken ct);
     Task<DeviceConnectionDetails> ProvisionDeviceAsync(
         Guid actorId,

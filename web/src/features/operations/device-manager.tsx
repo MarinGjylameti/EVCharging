@@ -5,6 +5,7 @@ import type { DeviceConnectionDetails, Device } from "../../../../contracts/oper
 import { failure, mutate, operations } from "./api";
 import { useOperationsLive } from "./use-operations-live";
 import { DeviceDriverForm } from "./device-driver-form";
+import { ConnectorLabels } from "./connector-labels";
 
 export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canAssignDriver=false}:{stationId:string;language:Language;webSocketBaseUrl:string;disabled:boolean;canAssignDriver?:boolean}) {
   const sq=language==="sq";const [device,setDevice]=useState<Device|null>(null);const [loaded,setLoaded]=useState(false);
@@ -47,7 +48,13 @@ export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canA
       <p>{sq?"Vendos vetëm këtë URL në karikues. Lidhja nuk kërkon username ose fjalëkalim.":"Configure only this URL on the charger. The connection does not require a username or password."}</p>
       {canAssignDriver&&<a className="button-outline inline-link" href="/dashboard/logs">{sq?"Hap loget e lidhjes OCPP":"Open OCPP connection logs"}</a>}
       <div className="operations-actions"><button type="button" className="button-outline" disabled={busy||disabled} onClick={()=>void control()}>{device.isEnabled?(sq?"Çaktivizo lidhjen":"Disable connection"):(sq?"Aktivizo lidhjen":"Enable connection")}</button></div>
-      {canAssignDriver && <DeviceDriverForm device={device} stationId={stationId} sq={sq} disabled={disabled||busy} onSaved={setDevice}/>}
+      <ConnectorLabels stationId={stationId} identity={device.identity} connectors={device.connectors} sq={sq}/>
+      {canAssignDriver && <>
+        <p><a className="button-outline inline-link" href="/dashboard/drivers">{sq ? "Lidh kartën me llogarinë për QR" : "Link a card to a driver for QR"}</a></p>
+        <details><summary>{sq ? "Caktim vetëm për këtë pajisje" : "Assignment for this device only"}</summary>
+          <DeviceDriverForm device={device} stationId={stationId} sq={sq} disabled={disabled||busy} onSaved={setDevice}/>
+        </details>
+      </>}
     </>:<form onSubmit={e=>{e.preventDefault();void provision();}}><fieldset disabled={busy||disabled} className="station-form-fields">
       <p>{sq?"Karikuesi mund të lidhet vetëm me URL-në dhe regjistrohet automatikisht. Shkruaj këtu ID-në që përdor pajisja për ta lidhur me këtë pikë; mesazhet e marra ruhen. Nuk nevojitet username ose fjalëkalim. Zgjidh E lirë te forma e pikës për të hequr kufizimin manual.":"A charger can connect using only its URL and is registered automatically. Enter the device's ID here to associate it with this station; received messages are preserved. No username or password is needed. Select Available in the station form to clear a manual restriction."}</p>
       <label>Charge Point ID<input required pattern="[A-Za-z0-9_-]{2,40}" maxLength={40} placeholder="CP-001" value={identity} onChange={e=>setIdentity(e.target.value)}/></label>

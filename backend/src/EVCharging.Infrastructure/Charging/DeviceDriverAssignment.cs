@@ -8,6 +8,16 @@ namespace EVCharging.Infrastructure.Charging;
 
 internal static class DeviceDriverAssignment
 {
+    // Serialize writes across the legacy station assignments and the account directory.
+    public static async Task LockCardAsync(ChargingDbContext db, string tag, CancellationToken ct)
+    {
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({tag}, 0))",
+                ct
+            );
+    }
+
     public static string? ParseCard(string? input)
     {
         if (string.IsNullOrWhiteSpace(input))

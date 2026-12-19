@@ -54,6 +54,16 @@ public sealed partial class OperationsManagementService
             throw new RequestFailure(400, "invalid_driver", "Choose an active Driver account.");
         if (device.AssignedDriverId == input.DriverId && device.DriverCardIdTag == tag)
             return await DeviceDetailsAsync(device, ct);
+        if (tag is not null)
+        {
+            await DeviceDriverAssignment.LockCardAsync(db, tag, ct);
+            if (await db.Accounts.AnyAsync(x => x.ChargingCardId == tag, ct))
+                throw new RequestFailure(
+                    409,
+                    "card_in_use",
+                    "This card already belongs to a Driver account."
+                );
+        }
         if (
             await db.ChargingSessions.AnyAsync(s => s.PointId == stationId && s.EndedAt == null, ct)
         )

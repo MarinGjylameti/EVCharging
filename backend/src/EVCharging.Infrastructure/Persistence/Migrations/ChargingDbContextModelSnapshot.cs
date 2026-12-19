@@ -751,6 +751,11 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("battery_type");
 
+                    b.Property<string>("ChargingCardId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("charging_card_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -826,6 +831,9 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ChargingCardId")
+                        .IsUnique();
 
                     b.HasIndex("NormalizedEmail")
                         .IsUnique();
@@ -1447,6 +1455,14 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("error_info");
 
+                    b.Property<Guid?>("RemoteStartDriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("remote_start_driver_id");
+
+                    b.Property<DateTimeOffset?>("RemoteStartUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("remote_start_until");
+
                     b.Property<string>("ReportedStatus")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -1473,6 +1489,8 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BusinessConnectorId")
                         .IsUnique();
+
+                    b.HasIndex("RemoteStartDriverId");
 
                     b.HasIndex("StationId");
 
@@ -2014,6 +2032,11 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ChargePointId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("EVCharging.Domain.Identity.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RemoteStartDriverId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("EVCharging.Domain.Charging.ChargingStation", null)
                         .WithMany()

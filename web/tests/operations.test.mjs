@@ -6,6 +6,9 @@ import { loadTypescript } from "./helpers/load-typescript.mjs";
 import { analyticsDependencies, analyticsFixture } from "./helpers/analytics.mjs";
 
 const id="14eedf70-4774-4b4d-808e-8f91dbbc13ce";
+const labels = loadTypescript(new URL("../src/features/operations/connector-labels.tsx", import.meta.url), {
+  "../../../../shared/charging-qr": loadTypescript(new URL("../../shared/charging-qr.ts", import.meta.url)),
+});
 function bff(t,token="private-session"){
   const previous={fetch:globalThis.fetch,api:process.env.EVCHARGING_API_BASE_URL,origin:process.env.EVCHARGING_WEB_ORIGIN};
   process.env.EVCHARGING_API_BASE_URL="https://api.example.test";process.env.EVCHARGING_WEB_ORIGIN="https://web.example.test";
@@ -16,6 +19,65 @@ function bff(t,token="private-session"){
   return path=>loadTypescript(new URL("../src/app/api/"+path+"/route.ts",import.meta.url),{...headers,"@/lib/backend":backend,"@/lib/request-body":body});
 }
 const request=(body,origin="https://web.example.test")=>new Request("https://web.example.test/api/operations",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify(body)});
+test("driver card updates are versioned and limited to same-origin writes", async t => {
+  const route = bff(t)("operations");
+  const update = { resource: "drivers", operation: "card", id, input: { version: 2, cardId: "0012" } };
+  let calls = 0;
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    assert.equal(url, `https://api.example.test/api/v1/admin/drivers/${id}/card`);
+    assert.equal(init.method, "PUT");
+    assert.deepEqual(JSON.parse(init.body), update.input);
+    return Response.json({ id, version: 3, cardId: "0012" });
+  };
+  assert.equal((await route.POST(request(update, "https://other.test"))).status, 403);
+  assert.equal((await route.POST(request(update))).status, 200);
+  assert.equal(calls, 1);
+});
+test("card editor preserves leading zeroes, refuses stale edits and unlinks explicitly", async () => {
+  const state = [], calls = [];
+  let index = 0;
+  const { DriverCardForm } = component("driver-card-form", {
+    react: { useState(initial) {
+      const i = index++;
+      if (!(i in state)) state[i] = initial;
+      return [state[i], value => { state[i] = value; }];
+    }},
+    "./api": { failure: e => e.message, mutate: async (...args) => {
+      calls.push(args);
+      return { ...driver, version: driver.version + 1, cardId: args[2].cardId };
+    }},
+  });
+  let driver = { id, version: 1, cardId: null, email: "driver@test.invalid" };
+  const render = () => { index = 0; return DriverCardForm({ driver, sq: false, onSaved: value => { driver = value; } }); };
+  const edit = value => render().props.children[0].props.onChange({ target: { value } });
+  async function submit() {
+    render().props.onSubmit({ preventDefault() {} });
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  edit("0012");
+  await submit();
+  assert.deepEqual(calls[0], ["drivers", "card", { version: 1, cardId: "0012" }, id]);
+  assert.match(renderToStaticMarkup(render()), /Saved/);
+  edit("");
+  assert.match(renderToStaticMarkup(render()), /Unlink card/);
+  await submit();
+  assert.equal(calls[1][2].cardId, null);
+  edit("1234");
+  driver.version++;
+  await submit();
+  assert.equal(calls.length, 2);
+  assert.match(renderToStaticMarkup(render()), /version_conflict/);
+});
+
+test("physical connectors have distinct downloadable QR codes generated locally", () => {
+  const html = renderToStaticMarkup(React.createElement(labels.ConnectorLabels, {
+    stationId: id, identity: "CP-1", connectors: [1, 2], sq: false,
+  }));
+  assert.match(html, /greencharge-CP-1-1.svg/);
+  assert.match(html, /greencharge-CP-1-2.svg/);
+  assert.equal(new Set(html.match(/src="data:image\/svg\+xml[^"]+"/g)).size, 2);
+});
 test("device provisioning returns the connection path through the authenticated same-origin BFF",async t=>{
   const route=bff(t)("operations");let calls=0;
   globalThis.fetch=async(url,init)=>{calls++;assert.equal(url,"https://api.example.test/api/v1/admin/stations/"+id+"/device");assert.equal(init.headers.get("Authorization"),"Bearer private-session");assert.equal(init.method,"POST");return Response.json({device:{identity:"CP-001"},webSocketPath:"/ws/cs/CP-001"});};
@@ -49,6 +111,7 @@ test("an anonymous operations SSE subscriber cannot contact the backend",async t
   assert.equal((await route.GET(new Request("https://web.example.test/api/operations/events"))).status,401);
 });
 function component(name,dependencies={}){
+  if (name === "device-manager") dependencies["./connector-labels"] = labels;
   return loadTypescript(new URL("../src/features/operations/"+name+".tsx",import.meta.url),{react:{...React,useEffect:()=>{},useState:initial=>[initial,()=>{}]},"./api":{},"./use-operations-live":{useOperationsLive:()=>true},"./device-driver-form":{DeviceDriverForm:()=>null},...analyticsDependencies,...dependencies});
 }
 test("administrator form exposes contact data, initial password and separate location and station grants",()=>{

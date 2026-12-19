@@ -32,6 +32,8 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         e.Property(x => x.FirstName).HasMaxLength(80);
         e.Property(x => x.LastName).HasMaxLength(80);
         e.Property(x => x.Phone).HasMaxLength(32);
+        e.Property(x => x.ChargingCardId).HasMaxLength(20);
+        e.HasIndex(x => x.ChargingCardId).IsUnique();
         e.Property(x => x.VehicleMake).HasMaxLength(80);
         e.Property(x => x.VehicleModel).HasMaxLength(80);
         e.Property(x => x.BatteryType).HasMaxLength(80);

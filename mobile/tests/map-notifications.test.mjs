@@ -8,7 +8,7 @@ const directions = compile("../../../shared/map-directions.ts");
 const geometry = compile("../../../shared/map-geometry.ts");
 const scene = compile("../../src/map-scene.ts", { "../../shared/map-geometry": geometry });
 const camera = compile("../../src/map-camera.ts", { "../../shared/map-geometry": geometry });
-const mapModules = { "./map-camera": camera };
+const mapModules = { "./map-camera": camera, "./MapTile": { MapTile: "MapTile" } };
 const locationModule = { "./map-location": { readInitialLocation: async () => null } };
 const stationsData = compile("../../src/station-data.ts", { "../../shared/map-directions": directions });
 const notificationsData = compile("../../src/notification-data.ts", { "../../shared/history": history });
@@ -83,10 +83,45 @@ test("native map renders only valid stations, fits their coordinates and exposes
   const markers = nodes(tree, n => n.type === "Pressable" && n.props.accessibilityLabel?.includes("Central"));
   assert.equal(markers.length, 1); markers[0].props.onPress(); assert.deepEqual(selected, ["station"]);
   assert.equal(markers[0].props.accessibilityState.selected, true);
-  const tiles = nodes(tree, n => n.type === "Image"); assert.ok(tiles.length > 0 && tiles.length < 16);
-  assert.match(tiles[0].props.source.headers["User-Agent"], /^greencharge\//);
+  const tiles = nodes(tree, n => n.type === "MapTile"); assert.ok(tiles.length > 0 && tiles.length < 16);
+  assert.match(tiles[0].props.url, /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
   assert.match(JSON.stringify(tree), /OpenStreetMap contributors/);
   assert.match(JSON.stringify(tree), /no valid coordinates/);
+});
+
+test("map tiles identify GreenCharge, reuse HTTP caching and never render a 403 image", async t => {
+  const state = hooks(), requests = [], url = "https://tile.openstreetmap.org/15/18188/12242.png";
+  let effect, errors = 0, closed = 0, decoded = 0;
+  const responses = [200, 403].map(status => ({
+    ok: status === 200, headers: new Headers({ "content-type": "image/png" }),
+    blob: async () => ({ size: 4, type: "", close: () => { closed++; }, slice: (start, end, type) => new Blob(["tile".slice(start, end)], { type }) }),
+  }));
+  t.mock.method(globalThis, "fetch", async (target, options) => {
+    requests.push({ target, options });
+    return responses.shift();
+  });
+  const fileReader = globalThis.FileReader;
+  globalThis.FileReader = class {
+    readAsDataURL(blob) { decoded++; assert.equal(blob.type, "image/png"); this.result = "data:image/png;base64,dGlsZQ=="; this.onload(); }
+  };
+  t.after(() => {
+    if (fileReader) globalThis.FileReader = fileReader;
+    else delete globalThis.FileReader;
+  });
+  const { MapTile } = compile("../../src/MapTile.tsx", {
+    react: { ...state.react, useEffect: run => { effect = run; } }, "react/jsx-runtime": jsx, "react-native": native,
+  });
+  const onError = () => { errors++; };
+  const render = () => { state.reset(); return MapTile({ url, style: {}, onError }); };
+  assert.equal(render(), null);
+  const cleanup = effect(); await tick();
+  assert.match(render().props.source.uri, /^data:image\/png/);
+  assert.equal(requests[0].target, url);
+  assert.match(requests[0].options.headers["User-Agent"], /^greencharge .*al\.evcharging\.mobile/);
+  assert.equal(requests[0].options.cache, undefined);
+  cleanup(); assert.equal(requests[0].options.signal.aborted, true);
+  const retry = effect(); await tick(); retry();
+  assert.deepEqual({ decoded, errors, closed }, { decoded: 1, errors: 1, closed: 2 });
 });
 
 function stationsScreen() {
@@ -186,16 +221,16 @@ test("map gestures pan and pinch continuously, coalesce frames and release page 
   assert.equal(responder.onStartShouldSetPanResponder(pinch(100, 200)), true);
   responder.onPanResponderGrant(pinch(100, 200)); responder.onPanResponderMove(pinch(90, 210)); drawFrame();
   tree = render();
-  const scaledTile = nodes(tree, n => n.type === "Image")[0];
-  assert.match(scaledTile.props.source.uri, /\/15\//);
+  const scaledTile = nodes(tree, n => n.type === "MapTile")[0];
+  assert.match(scaledTile.props.url, /\/15\//);
   assert.ok(Math.abs(scaledTile.props.style.width - 256 * 1.2) < .001);
   responder.onPanResponderMove(pinch(50, 250)); drawFrame();
-  tree = render(); assert.match(nodes(tree, n => n.type === "Image")[0].props.source.uri, /\/16\//);
+  tree = render(); assert.match(nodes(tree, n => n.type === "MapTile")[0].props.url, /\/16\//);
   responder.onPanResponderMove(pinch(70, 230)); responder.onPanResponderTerminate();
   assert.equal(frames.size, 0); assert.equal(interactions.at(-1), false);
   tree = render();
-  const releasedTile = nodes(tree, n => n.type === "Image")[0];
-  assert.match(releasedTile.props.source.uri, /\/15\//);
+  const releasedTile = nodes(tree, n => n.type === "MapTile")[0];
+  assert.match(releasedTile.props.url, /\/15\//);
   assert.ok(Math.abs(releasedTile.props.style.width - 256 * 1.6) < .001);
 });
 

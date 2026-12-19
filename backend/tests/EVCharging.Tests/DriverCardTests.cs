@@ -1,0 +1,256 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.WebSockets;
+using System.Text.Json;
+using EVCharging.Application.Charging;
+using EVCharging.Domain.Identity;
+
+namespace EVCharging.Tests;
+
+public sealed partial class OperationsManagementTests
+{
+    private async Task<DriverDirectoryEntry> LinkCardAsync(
+        HttpClient admin,
+        Guid driverId,
+        string card
+    )
+    {
+        var response = await admin.PutAsJsonAsync(
+            $"/api/v1/admin/drivers/{driverId}/card",
+            new DriverCardInput(1, card),
+            timeout.Token
+        );
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<DriverDirectoryEntry>(timeout.Token))!;
+    }
+
+    private async Task<JsonElement> RemoteCommandAsync(WebSocket socket)
+    {
+        var buffer = new byte[2048];
+        var result = await socket.ReceiveAsync(buffer, timeout.Token);
+        Assert.True(result.EndOfMessage);
+        var command = JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, result.Count));
+        Assert.Equal(2, command[0].GetInt32());
+        Assert.Equal("RemoteStartTransaction", command[2].GetString());
+        return command;
+    }
+
+    private Task ReplyAsync(WebSocket socket, string callId, string status) =>
+        socket.SendAsync(
+            new ArraySegment<byte>(
+                JsonSerializer.SerializeToUtf8Bytes(new object[] { 3, callId, new { status } })
+            ),
+            WebSocketMessageType.Text,
+            true,
+            timeout.Token
+        );
+
+    [Fact]
+    public async Task DirectoryCardIsPrivilegedUniqueAndNotIncludedInDriverResponsesOrAudit()
+    {
+        var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);
+        var (driver, id) = await UserAsync("one@test.com", UserRole.Driver);
+        var (_, other) = await UserAsync("two@test.com", UserRole.Driver);
+        var url = $"/api/v1/admin/drivers/{id}/card";
+        var input = new DriverCardInput(1, "00123XYZ");
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await driver.PutAsJsonAsync(url, input)).StatusCode
+        );
+        var saved = await LinkCardAsync(admin, id, " 00123XYZ ");
+        Assert.Equal(input.CardId!, saved.CardId);
+        Assert.Equal(
+            HttpStatusCode.PreconditionFailed,
+            (await admin.PutAsJsonAsync(url, input)).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await admin.PutAsJsonAsync($"/api/v1/admin/drivers/{other}/card", input)).StatusCode
+        );
+        Assert.DoesNotContain(input.CardId!, await driver.GetStringAsync("/api/v1/me"));
+        Assert.DoesNotContain(input.CardId!, await admin.GetStringAsync("/api/v1/admin/audit"));
+        Assert.Contains(input.CardId!, await admin.GetStringAsync("/api/v1/admin/drivers"));
+        (
+            await admin.PutAsJsonAsync(url, new DriverCardInput(saved.Version, null))
+        ).EnsureSuccessStatusCode();
+        await LinkCardAsync(admin, other, input.CardId!);
+    }
+
+    [Fact]
+    public async Task RemoteStartTargetsOnlyScannedConnectorAndWaitsForRealCardAndStop()
+    {
+        UseProductionFeatures();
+        var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);
+        var (one, id) = await UserAsync("one@test.com", UserRole.Driver);
+        var (two, second) = await UserAsync("two@test.com", UserRole.Driver);
+        var station = await StationAsync(admin, "QR-POINT");
+        var device = (await DeviceAsync(admin, station.Id)).Device;
+        var path = $"/api/v1/driver/stations/{station.Id}/connectors/2/start";
+        var deviceUrl = $"/api/v1/admin/stations/{station.Id}/device";
+        await LinkCardAsync(admin, id, "00123XYZ");
+        Assert.Equal(HttpStatusCode.Conflict, (await one.PostAsync(path, null)).StatusCode);
+        using var socket = await SocketAsync(device.Identity);
+        await CallAsync(
+            socket,
+            "StatusNotification",
+            new
+            {
+                connectorId = 2,
+                status = "Available",
+                errorCode = "NoError",
+            }
+        );
+        Assert.True((await admin.GetFromJsonAsync<DeviceDto>(deviceUrl))!.IsOnline);
+        Assert.Equal(HttpStatusCode.Conflict, (await two.PostAsync(path, null)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await one.PostAsync(path.Replace("/2/", "/0/"), null)).StatusCode
+        );
+        await LinkCardAsync(admin, second, "SECOND");
+        var request = one.PostAsJsonAsync(
+            path,
+            new { driverId = second, idTag = "SECOND" },
+            timeout.Token
+        );
+        var command = await RemoteCommandAsync(socket);
+        Assert.Equal(2, command[3].GetProperty("connectorId").GetInt32());
+        Assert.Equal("00123XYZ", command[3].GetProperty("idTag").GetString());
+        await ReplyAsync(socket, "wrong", "Accepted");
+        await CallAsync(socket, "Heartbeat", new { });
+        Assert.False(request.IsCompleted);
+        Assert.Equal(HttpStatusCode.Conflict, (await two.PostAsync(path, null)).StatusCode);
+        await ReplyAsync(socket, command[1].GetString()!, "Accepted");
+        Assert.Equal(HttpStatusCode.Accepted, (await request).StatusCode);
+        var pending = await ViewAsync(one, station.Id, 2);
+        Assert.True(pending.RemoteStartPending);
+        var disable = await admin.PatchAsJsonAsync(
+            deviceUrl,
+            new DeviceControlInput(device.Version, false)
+        );
+        Assert.Equal(HttpStatusCode.Conflict, disable.StatusCode);
+        Assert.Null(pending.Session);
+        Assert.False((await ViewAsync(two, station.Id, 2)).RemoteStartPending);
+        Assert.Equal(HttpStatusCode.Conflict, (await one.PostAsync(path, null)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (
+                await admin.PutAsJsonAsync(
+                    $"/api/v1/admin/drivers/{id}/card",
+                    new DriverCardInput(2, null)
+                )
+            ).StatusCode
+        );
+        var auth = await CallAsync(socket, "Authorize", new { idTag = "00123XYZ" });
+        Assert.Equal(
+            "Accepted",
+            auth[2].GetProperty("idTagInfo").GetProperty("status").GetString()
+        );
+        var tx = await StartPhysicalAsync(socket, 2, "00123XYZ", DateTimeOffset.UtcNow);
+        var active = await ViewAsync(one, station.Id, 2);
+        Assert.False(active.RemoteStartPending);
+        Assert.Equal(2, active.Session!.ConnectorId);
+        Assert.Null((await ViewAsync(two, station.Id, 2)).Session);
+        await CallAsync(
+            socket,
+            "StopTransaction",
+            new
+            {
+                transactionId = tx,
+                meterStop = 2500,
+                timestamp = DateTimeOffset.UtcNow,
+                reason = "Local",
+            }
+        );
+        Assert.Equal(
+            1.5m,
+            Assert
+                .Single((await one.GetFromJsonAsync<DriverHistoryDto[]>("/api/v1/driver/history"))!)
+                .EnergyKWh
+        );
+        Assert.Empty((await two.GetFromJsonAsync<DriverHistoryDto[]>("/api/v1/driver/history"))!);
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", timeout.Token);
+        Assert.False((await admin.GetFromJsonAsync<DeviceDto>(deviceUrl))!.IsOnline);
+    }
+
+    [Fact]
+    public async Task LostStartReplyDoesNotSendAnotherCommandOrInventASessionOnReconnect()
+    {
+        UseProductionFeatures();
+        var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);
+        var (driver, id) = await UserAsync("one@test.com", UserRole.Driver);
+        var station = await StationAsync(admin, "QR-RECONNECT");
+        var device = (await DeviceAsync(admin, station.Id)).Device;
+        await LinkCardAsync(admin, id, "FIRST");
+        using var socket = await SocketAsync(device.Identity);
+        var path = $"/api/v1/driver/stations/{station.Id}/connectors/1/start";
+        var status = new
+        {
+            connectorId = 1,
+            status = "Available",
+            errorCode = "NoError",
+        };
+        await CallAsync(socket, "StatusNotification", status);
+        var request = driver.PostAsync(path, null, timeout.Token);
+        await RemoteCommandAsync(socket);
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", timeout.Token);
+        Assert.Equal(HttpStatusCode.GatewayTimeout, (await request).StatusCode);
+        using var replacement = await SocketAsync(device.Identity);
+        await CallAsync(replacement, "StatusNotification", status);
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await driver.PostAsync(path, null, timeout.Token)).StatusCode
+        );
+        Assert.Null((await ViewAsync(driver, station.Id)).Session);
+        await StartPhysicalAsync(replacement, 1, "FIRST", DateTimeOffset.UtcNow);
+        Assert.NotNull((await ViewAsync(driver, station.Id)).Session);
+        await replacement.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", timeout.Token);
+    }
+
+    [Fact]
+    public async Task RejectedStartReleasesConnectorAndScanningNeverClaimsAnotherCard()
+    {
+        var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);
+        var (one, id) = await UserAsync("one@test.com", UserRole.Driver);
+        var (two, second) = await UserAsync("two@test.com", UserRole.Driver);
+        var station = await StationAsync(admin, "QR-REJECT");
+        var device = (await DeviceAsync(admin, station.Id)).Device;
+        await LinkCardAsync(admin, id, "FIRST");
+        await LinkCardAsync(admin, second, "SECOND");
+        using var socket = await SocketAsync(device.Identity);
+        var path = $"/api/v1/driver/stations/{station.Id}/connectors/1/start";
+        await CallAsync(
+            socket,
+            "StatusNotification",
+            new
+            {
+                connectorId = 1,
+                status = "Faulted",
+                errorCode = "OtherError",
+            }
+        );
+        Assert.Equal(HttpStatusCode.Conflict, (await one.PostAsync(path, null)).StatusCode);
+        await CallAsync(
+            socket,
+            "StatusNotification",
+            new
+            {
+                connectorId = 1,
+                status = "Preparing",
+                errorCode = "NoError",
+            }
+        );
+        var request = one.PostAsync(path, null, timeout.Token);
+        var command = await RemoteCommandAsync(socket);
+        await ReplyAsync(socket, command[1].GetString()!, "Rejected");
+        Assert.Equal(HttpStatusCode.Conflict, (await request).StatusCode);
+        Assert.False((await ViewAsync(one, station.Id)).RemoteStartPending);
+        request = one.PostAsync(path, null, timeout.Token);
+        command = await RemoteCommandAsync(socket);
+        await ReplyAsync(socket, command[1].GetString()!, "Accepted");
+        Assert.Equal(HttpStatusCode.Accepted, (await request).StatusCode);
+        await StartPhysicalAsync(socket, 1, "SECOND", DateTimeOffset.UtcNow);
+        Assert.Null((await ViewAsync(one, station.Id)).Session);
+        Assert.NotNull((await ViewAsync(two, station.Id)).Session);
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", timeout.Token);
+    }
+}

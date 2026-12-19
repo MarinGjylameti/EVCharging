@@ -73,7 +73,10 @@ export async function POST(request:Request) {
   if(!input || typeof input!=="object" || Array.isArray(input)) return NextResponse.json({code:"invalid_body"},{status:400});
   const validId=typeof id==="string"&&guid.test(id);
   let path:string; let method="POST";
-  if(resource==="device" && validId && (operation==="provision"||operation==="control"||operation==="assignDriver"||operation==="updateIdentity")) {
+  if (resource === "drivers" && validId && operation === "card") {
+    path = `/admin/drivers/${id}/card`;
+    method = "PUT";
+  } else if(resource==="device" && validId && (operation==="provision"||operation==="control"||operation==="assignDriver"||operation==="updateIdentity")) {
     path=`/admin/stations/${id}/device`; if(operation==="control") method="PATCH";
     if(operation==="assignDriver") {path+="/driver";method="PUT";}
     if(operation==="updateIdentity") {path+="/identity";method="PUT";}

@@ -75,7 +75,7 @@ test("push rejects Expo Go and missing project IDs; denied permissions never reg
 const ui = Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Field", "Notice", "Screen"].map(name => [name, name]));
 ui.styles = {}; ui.colors = { ink: "green", muted: "gray", green: "green", border: "gray" };
 const historyData = compile("../../../shared/history.ts"), i18n = compile("../../src/i18n.ts");
-const native = { Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text", View: "View" };
+const native = { Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text", View: "View", StyleSheet: { create: styles => styles } };
 
 test("UI preview explains unavailable push and language changes retain the account's push preference", async () => {
   const state = hooks(), requests = [];
@@ -153,4 +153,27 @@ test("registration checks confirmation before health/API and coalesces repeated 
   tree = render(); const submit = nodes(tree, item => item.type === "Button" && item.props.title === "Create account")[0]; submit.props.onPress(); submit.props.onPress(); await tick();
   assert.equal(health, 1); assert.equal(requests.length, 1); assert.equal(authenticated.length, 1);
   assert.equal(requests[0][3].email, "arta@example.com"); assert.equal(requests[0][3].confirmation, undefined);
+});
+
+test("Android authentication scrolls to the focused password after the keyboard appears", () => {
+  const state = hooks(), effects = [], scrolls = [], password = {};
+  let show, removed = false;
+  const { AuthScreen } = compile("../../src/AuthScreen.tsx", {
+    react: { ...state.react, useEffect: run => effects.push(run) }, "react/jsx-runtime": jsx,
+    "react-native": {
+      ...native, Platform: { OS: "android" }, TextInput: { State: { currentlyFocusedInput: () => password } },
+      Keyboard: { addListener: (event, listener) => { assert.equal(event, "keyboardDidShow"); show = listener; return { remove: () => { removed = true; } }; } },
+    },
+    "./PrivacyLinks": { PrivacyLinks: "PrivacyLinks" }, "./i18n": i18n, "./ui": { ...ui, Brand: "Brand" }, "./wait-for-api": {}, "./api": {},
+  });
+  const tree = AuthScreen({ language: "en", setLanguage() {}, async onAuthenticated() {} });
+  tree.props.scrollRef.current = { scrollResponderScrollNativeHandleToKeyboard: (...args) => scrolls.push(args) };
+  const cleanup = effects.map(run => run());
+  show();
+  assert.equal(scrolls.length, 1);
+  assert.equal(scrolls[0][0], password);
+  assert.ok(scrolls[0][1] > 0);
+  assert.equal(scrolls[0][2], true);
+  cleanup.forEach(remove => remove?.());
+  assert.equal(removed, true);
 });

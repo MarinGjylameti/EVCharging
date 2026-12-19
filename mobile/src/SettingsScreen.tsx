@@ -8,7 +8,7 @@ import { Field, Button, Notice, Card, Chip, Screen, styles, colors } from "./ui"
 import { PrivacyLinks } from "./PrivacyLinks";
 import { NavigationSettings } from "./NavigationSettings";
 
-export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onDeleted, refresh, onBack }: { user: User; token: string; onUpdate: (value: User) => void; onLogout: () => Promise<void>; onExpired: () => Promise<void>; onDeleted: () => Promise<void>; refresh: () => Promise<void>; onBack: () => void }) {
+export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onDeleted, refresh, onBack, onOpenWorkspace }: { user: User; token: string; onUpdate: (value: User) => void; onLogout: () => Promise<void>; onExpired: () => Promise<void>; onDeleted: () => Promise<void>; refresh: () => Promise<void>; onBack: () => void; onOpenWorkspace?: () => void }) {
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [currentPassword, setCurrentPassword] = useState(""), [newPassword, setNewPassword] = useState(""), [confirmation, setConfirmation] = useState("");
@@ -35,6 +35,7 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
     <Card><Text style={styles.label}>{t.language}</Text><View style={styles.wrap}>{(["sq", "en"] as const).map(language => <Chip title={language === "sq" ? "Shqip" : "English"} selected={language === user.language} disabled={busy} key={language} onPress={() => void update(language, user.pushEnabled)}/>)}</View></Card>
     <Card><View style={styles.row}><Text style={[styles.label, { flex: 1 }]}>{t.push}</Text><Switch accessibilityLabel={t.push} value={pushAvailable && user.pushEnabled} disabled={busy || !pushAvailable} onValueChange={value => void update(user.language, value)} trackColor={{ true: colors.green }}/></View><Text style={styles.body}>{pushAvailable ? t.pushHint : user.language === "sq" ? "Njoftimet push nuk janë aktive në këtë version prove." : "Push notifications are not enabled in this preview build."}</Text></Card>
     <NavigationSettings language={user.language}/>
+    {onOpenWorkspace && <Button title={sq ? "Hap panelin e plotë" : "Open full workspace"} secondary onPress={onOpenWorkspace}/>}
     <Notice text={error ? errorText(new Error(error), user.language) : ""}/>
     {error === "pushDenied" && <Button title={user.language === "sq" ? "Hap cilësimet e telefonit" : "Open phone settings"} secondary onPress={() => void Linking.openSettings().catch(() => setError("genericError"))}/>}
     <Card><Text style={[styles.label, { fontSize: 18 }]}>{t.changePassword}</Text>

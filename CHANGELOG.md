@@ -7,6 +7,22 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Korrigjon gjendjen «I lidhur» në panelin e karikuesit fizik. Kontrolli përdor intervalin e konfiguruar që prej mesazhit të fundit dhe lidhjen ende të hapur. Në logun OCPP shfaqen lidhja me pikën, ora e pajisjes, matësi, arsyeja e ndalimit dhe kodi i gabimit të prodhuesit kur dërgohet.
+- Shton migrimin `DriverChargingCards`. Superadmin lidh një ID karte unike me llogarinë te Drejtuesit. Karikuesit fizikë të regjistruar njohin kartën në të dy lidhësit. Historiku i vjetër ruan pronarin dhe kartat e lejuara pa llogari mund të përdoren pa caktim personal.
+- Gjeneron etiketa QR për secilin lidhës në panelin web me `toqr`. Android përdor skanerin e Google Play Services dhe kërkon nisjen me kartën e llogarisë. API-ja pret përgjigjen e karikuesit dhe pengon përsëritjen e kërkesës për një minutë kur mungon konfirmimi. Vetëm `StartTransaction` përcakton pronarin e seancës. README përshkruan konfigurimin dhe provën fizike.
+- Kaluan 344 teste backend, 207 web dhe 129 mobile, kontrollet TypeScript, build-i production i web-it, kontrolli i konfigurimit Android dhe eksporti Hermes për Android. U verifikuan SQL-ja e migrimit dhe zbulimi i modulit Android nga Expo. U anashkaluan 18 teste PostgreSQL. Mbeten për t’u verifikuar migrimi në databazë, build-i nativ dhe prova në telefon me karikues real.
+
+- Dokumenton në README komandat e PowerShell-it për AAB-në e GreenCharge, versionimin në Expo EAS dhe ngarkimin në Closed testing → Alpha. Kontrolli lokal `check:store:android` kaloi.
+- Përgatit versionin mobile 0.1.1 për Android dhe iOS. Kërkesat e hartës identifikojnë GreenCharge te OpenStreetMap dhe përdorin cache-in HTTP të platformës. Nëse serveri kthen 403, harta shfaq mundësinë e riprovimit. Formulari i hyrjes lëviz te fusha aktive kur hapet tastiera në Android dhe përdor rregullimin automatik të hapësirës së tastierës në iOS.
+- Kaluan 124 teste mobile, TypeScript, kontrolli i konfigurimit për Google Play dhe eksportet Hermes Android/iOS. Konfigurimi i gjeneruar i Android konfirmoi `adjustResize`. Prova në pajisje mbetet e hapur. AAB-ja nuk u krijua pasi Expo EAS nuk arriti të zgjidhte adresën `api.expo.dev`.
+- Aktivizon R8 dhe zvogëlimin e burimeve në build-et Android release me Android Gradle Plugin 8.12.3. Heq kufizimin e orientimit në manifestin Android, përditëson Material Components në 1.14.0 dhe përdor zonat e sigurta të vetë dritareve për panelin dhe zgjedhësin. Kaluan 122 teste mobile, kontrolli TypeScript dhe verifikimi i Gradle e i manifestit të gjeneruar nga Expo Prebuild. Matjet DEX dhe sjellja në pajisje verifikohen me AAB-në e re.
+- Shton «Paneli i plotë» në aplikacionin mobile. Drejtuesit, administratorët dhe superadministratorët hapin brenda aplikacionit panelin web që është tashmë online dhe hyjnë me të drejtat e rolit të tyre. Harta përdor lejen e vendndodhjes së telefonit dhe raportet JSON hapen në dialogun e ndarjes së sistemit. Kaluan 122 teste mobile, kontrolli TypeScript, kontrolli i konfigurimit për Google Play dhe eksporti Android i Expo.
+- Shton `docs/Google-Play-Console.txt` me listën e kontrollit për publikim në Google Play, shembullin e GreenCharge dhe modelin për regjistrimin e problemeve, kthimeve dhe ridërgimeve. Kontrollon përmbajtjen kundrejt rrjedhës së ndjekur dhe udhëzimeve zyrtare për testimin, API-në e synuar dhe deklaratat e të dhënave.
+
+## 2026-12-14
+
+### `47ab986` — changes
+
 - Shton faqen e privatësisë dhe fshirjen e llogarisë së drejtuesit nga Android, profili në web dhe faqja publike `/account-deletion`. Kërkon fjalëkalimin aktual dhe pret përfundimin e karikimit aktiv. Heq kredencialet, sesionet dhe lidhjet personale nga llogaria, ndërsa historiku ruan matjet, tarifat dhe kostot pa referencë te drejtuesi.
 - Kaluan 204 testet web, 117 testet mobile, kontrollet TypeScript dhe 31 rastet backend të ekzekutuara përmes runner-it lokal. U verifikua SQL-ja e migrimit. Testet PostgreSQL mbeten për një bazë testimi të dedikuar.
 

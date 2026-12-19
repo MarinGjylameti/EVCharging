@@ -271,12 +271,31 @@ public sealed class OcppGateway(
                 );
             if (action == "StatusNotification")
                 logger.LogInformation(
-                    "OCPP status for {Identity}: connector={Connector}, status={Status}, error={ErrorCode}.",
+                    "OCPP status for {Identity}: connector={Connector}, status={Status}, error={ErrorCode}, vendorError={VendorError}.",
                     device.Identity,
                     root[3].GetProperty("connectorId").GetInt32(),
                     root[3].GetProperty("status").GetString(),
-                    root[3].GetProperty("errorCode").GetString()
+                    root[3].GetProperty("errorCode").GetString(),
+                    OcppPayload.OptionalText(root[3], "vendorErrorCode", 50)
                 );
+            if (action is "StartTransaction" or "StopTransaction")
+            {
+                var charge = db.OcppChargingTransactions.Local.FirstOrDefault(t =>
+                    t.StartMessageId == message.Id || t.StopMessageId == message.Id
+                );
+                if (charge is not null)
+                    logger.LogInformation(
+                        "OCPP {Action} for {Identity}: connector={Connector}, transaction={TransactionId}, mapped={Mapped}, deviceTime={DeviceTime:O}, meterWh={MeterWh}, stopReason={StopReason}.",
+                        action,
+                        device.Identity,
+                        charge.ConnectorNumber,
+                        charge.Ocpp16TransactionId,
+                        charge.SessionId.HasValue,
+                        charge.StoppedAt ?? charge.StartedAt,
+                        charge.MeterStopWh ?? charge.MeterStartWh,
+                        charge.StopReason
+                    );
+            }
             return response;
         }
         catch (OcppFault fault)

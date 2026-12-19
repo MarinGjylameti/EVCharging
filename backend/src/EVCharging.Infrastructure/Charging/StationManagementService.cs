@@ -165,6 +165,10 @@ public sealed class StationManagementService(
         if (
             station.Status is PointState.Charging or PointState.Occupied
             || await db.ChargingSessions.AnyAsync(x => x.PointId == id && x.EndedAt == null, ct)
+            || await db.OcppConnectors.AnyAsync(
+                c => c.StationId == id && c.RemoteStartUntil > clock.GetUtcNow(),
+                ct
+            )
             || await db.ChargingConnectionRequests.AnyAsync(
                 x =>
                     x.StationId == id

@@ -7,6 +7,7 @@ using EVCharging.Infrastructure.Charging.Ocpp;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EVCharging.Infrastructure.Charging;
 
@@ -17,7 +18,8 @@ public sealed partial class OperationsManagementService(
     TimeProvider clock,
     StationEventSignal signal,
     StationProjection projection,
-    OcppStationProjection hardwareProjection
+    OcppStationProjection hardwareProjection,
+    IOptions<OcppOptions> ocpp
 ) : IOperationsManagement
 {
     private static LocationDto Location(ChargingLocation x) =>
@@ -424,15 +426,94 @@ public sealed partial class OperationsManagementService(
             .Accounts.AsNoTracking()
             .Where(x => x.Role == UserRole.Driver)
             .OrderBy(x => x.LastName)
-            .Select(x => new DriverDirectoryEntry(
-                x.Id,
-                x.FirstName,
-                x.LastName,
-                x.Email,
-                x.Phone,
-                x.IsActive,
-                x.CreatedAt
-            ))
+            .Select(x => DirectoryEntry(x))
             .ToListAsync(ct);
+    }
+
+    private static DriverDirectoryEntry DirectoryEntry(Account x) =>
+        new(
+            x.Id,
+            x.FirstName,
+            x.LastName,
+            x.Email,
+            x.Phone,
+            x.IsActive,
+            x.CreatedAt,
+            x.ChargingCardId,
+            x.Version
+        );
+
+    public async Task<DriverDirectoryEntry> SetDriverCardAsync(
+        Guid actorId,
+        Guid driverId,
+        DriverCardInput input,
+        CancellationToken ct
+    )
+    {
+        var actor = await access.ActorAsync(actorId, ct, true);
+        var tag = DeviceDriverAssignment.ParseCard(input.CardId);
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+        if (transaction is not null)
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM accounts WHERE id = {driverId} FOR UPDATE",
+                ct
+            );
+        var driver =
+            await db.Accounts.SingleOrDefaultAsync(
+                x =>
+                    x.Id == driverId
+                    && x.Role == UserRole.Driver
+                    && x.IsActive
+                    && x.ArchivedAt == null,
+                ct
+            )
+            ?? throw new RequestFailure(400, "invalid_driver", "Choose an active Driver account.");
+        Version(driver.Version, input.Version);
+        if (tag == driver.ChargingCardId)
+            return DirectoryEntry(driver);
+        var now = clock.GetUtcNow();
+        if (
+            await db.ChargingConnectionRequests.AnyAsync(
+                x => x.DriverId == driverId && x.State == "Linked",
+                ct
+            )
+            || await db.OcppConnectors.AnyAsync(
+                x => x.RemoteStartDriverId == driverId && x.RemoteStartUntil > now,
+                ct
+            )
+        )
+            throw new RequestFailure(
+                409,
+                "active_charge",
+                "Finish charging before changing this card."
+            );
+        if (tag is not null)
+        {
+            await DeviceDriverAssignment.LockCardAsync(db, tag, ct);
+            if (
+                await db.Accounts.AnyAsync(x => x.ChargingCardId == tag, ct)
+                || await db.OcppChargePoints.AnyAsync(d => d.DriverCardIdTag == tag, ct)
+            )
+                throw new RequestFailure(
+                    409,
+                    "card_in_use",
+                    "Remove the existing account or device assignment first."
+                );
+        }
+        access.Audit(
+            actor,
+            driverId,
+            "DriverCardChanged",
+            new { Linked = driver.ChargingCardId != null },
+            new { Linked = tag != null }
+        );
+        driver.ChargingCardId = tag;
+        driver.Version++;
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null)
+            await transaction.CommitAsync(ct);
+        return DirectoryEntry(driver);
     }
 }

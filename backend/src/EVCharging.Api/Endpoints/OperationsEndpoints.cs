@@ -115,6 +115,17 @@ public static class OperationsEndpoints
                     Results.Ok(await s.DriversAsync(u.UserId(), ct))
             )
             .RequireAuthorization("Superadmin");
+        ops.MapPut(
+                "/drivers/{id:guid}/card",
+                async (
+                    Guid id,
+                    DriverCardInput input,
+                    ClaimsPrincipal u,
+                    IOperationsManagement s,
+                    CancellationToken ct
+                ) => Results.Ok(await s.SetDriverCardAsync(u.UserId(), id, input, ct))
+            )
+            .RequireAuthorization("Superadmin");
         ops.MapGet(
             "/summary",
             async (ClaimsPrincipal u, IOperationsManagement s, CancellationToken ct) =>

@@ -1,0 +1,126 @@
+GOOGLE PLAY CONSOLE — LISTA E KONTROLLIT DHE REGJISTRI I RISHIKIMEVE
+
+Përdore këtë dokument për çdo aplikacion të ri. Për çdo pikë shëno datën,
+versionin dhe provën e verifikimit. Përgjigjet e GreenCharge vlejnë për
+versionin e dorëzuar të tij. Për aplikacione të tjera, kontrollo funksionet,
+SDK-të dhe kërkesat aktuale para se t'i deklarosh.
+
+1. PARA DORËZIMIT TË PARË
+
+[ ] Llogaria e zhvilluesit. Zgjidh llojin e duhur të llogarisë dhe përfundo
+    verifikimet që kërkon Console, si identiteti, telefoni dhe pajisja Android.
+[ ] Identiteti i aplikacionit. Kontrollo emrin publik, gjuhën, kategorinë,
+    vendet ku do të shpërndahet dhe emailin publik të kontaktit. Sigurohu që
+    package name përputhet në kod, Play Console dhe Firebase, nëse përdoret.
+[ ] AAB-ja. Ndërto një Android App Bundle të nënshkruar. Ruaj çelësin e
+    ngarkimit, kontrollo Play App Signing dhe përdor versionCode më të lartë
+    për çdo ngarkim të ri. Kontrollo target API aktual dhe lejet në manifestin
+    e AAB-së. Kontrollo që API-ja dhe linket publike janë ato të prodhimit.
+[ ] Listimi. Plotëso përshkrimet, ikonën, feature graphic dhe pamjet që
+    përfaqësojnë aplikacionin real. Ndiq përmasat dhe minimumin e shfaqur nga
+    formulari. Plotëso deklaratën për asetet e krijuara ose modifikuara me AI
+    kur kërkohet dhe etiketo asetet përkatëse individualisht.
+[ ] Privacy policy. Publiko një faqe HTTPS që hapet pa hyrje dhe pa kufizim
+    gjeografik. Përfshi emrin e operatorit, kontaktin, të dhënat, qëllimet,
+    palët që i marrin, afatet reale të ruajtjes dhe fshirjen. Vendos linkun
+    si në Play Console, ashtu edhe brenda aplikacionit.
+[ ] Fshirja e llogarisë. Nëse përdoruesit mund të krijojnë llogari nga app-i,
+    siguro një mënyrë për fshirje brenda app-it dhe një faqe publike për
+    kërkesën nga web-i. Verifiko që faqja hapet, funksioni punon me një
+    llogari testuese dhe backend-i ka migrimet përkatëse. Shpjego çdo të
+    dhënë që ruhet pas fshirjes dhe arsyen e ruajtjes.
+[ ] Data safety. Inventarizo çfarë dërgon app-i dhe çfarë dërgojnë SDK-të.
+    Për secilin lloj deklaro mbledhjen, ndarjen, përpunimin e përkohshëm,
+    qëllimin dhe nëse është opsional. Krahaso deklaratën me AAB-në, API-në
+    dhe dokumentacionin e SDK-ve. Konfirmo enkriptimin gjatë transmetimit
+    dhe kontrollo linkun e fshirjes në përmbledhje.
+[ ] Sign in details. Për funksionet me hyrje krijo një llogari të dedikuar
+    për reviewer-in dhe jep udhëzime në anglisht. Provoje nga fillimi, me
+    rolin e duhur dhe me çdo hap shtesë të dokumentuar. Vendos kredencialet
+    vetëm në Play Console.
+[ ] Deklaratat. Plotëso Ads, Advertising ID, Content rating, Target audience,
+    Government apps, Financial features dhe Health apps sipas aplikacionit.
+    Vlerësimi i përmbajtjes dhe mosha e audiencës janë deklarata të veçanta.
+    Kontrollo lejen AD_ID dhe SDK-të përpara deklarimit të Advertising ID.
+[ ] Publishing overview. Kontrollo që release-i, listimi dhe deklaratat
+    e fundit janë në dërgesën e duhur. Zgjidh çdo problem të raportuar te
+    kontrollet e shpejta dhe ndiq statusin deri në Published.
+
+2. CLOSED TESTING DHE PRODUCTION
+
+[ ] Konfiguro vendet dhe testerët në track-un e duhur. Mund të përdorësh
+    listë email-esh ose Google Groups. Në rastin e grupit, aprovo kërkesat
+    për anëtarësim dhe përdor të njëjtën llogari Google për të dy hapat.
+[ ] Ngarko AAB-në, jepi emër release-it, plotëso shënimet dhe dërgoje për
+    shqyrtim. Kur track-u të bëhet aktiv, dërgo linkun Join on the web për
+    regjistrim në test dhe linkun e instalimit në Android.
+[ ] Për llogaritë personale të reja që i nënshtrohen këtij kriteri, mbaj
+    të paktën 12 testerë të regjistruar në Closed testing për 14 ditë rresht.
+    Numërimi nis nga regjistrimi në test në Google Play. Anëtarësimi në
+    Google Groups dhe Internal testing nuk numërohen për këtë kriter.
+[ ] Mblidh feedback konkret. Shëno çfarë provuan testerët, çfarë raportuan
+    dhe çfarë ndryshoi në aplikacion si rezultat i provës.
+[ ] Kur të aktivizohet Apply for production, plotëso kërkesën për akses.
+    Pas miratimit të aksesit, përgatit dhe dërgo release-in e Production.
+
+3. RASTI GREENCHARGE
+
+- Aplikacioni Android al.evcharging.mobile. AAB e nënshkruar me Expo EAS,
+  versioni 0.1.0, versionCode 2 dhe Target SDK 36, sipas Play Console.
+- U plotësuan listimi në shqip, kategoria Auto & Vehicles, kontakti dhe
+  deklarata për asetet e përgatitura me AI. Për aplikacionet e ardhshme,
+  përgatit pamje nga versioni real në Android sa më herët.
+- U plotësuan Sign in details për një Driver, Ads, Content rating, Target
+  audience 18+, Government apps, Financial features, Health dhe Data safety.
+  Vlerësimet e përmbajtjes të shfaqura ishin PEGI 3 dhe ESRB Everyone.
+- Faqet publike janë https://ocppgreencharge.al/privacy dhe
+  https://ocppgreencharge.al/account-deletion. Linket u ndryshuan në Play
+  Console nga adresa e përkohshme e Firebase te domeni përfundimtar.
+- Për Data safety u shqyrtuan të dhënat e llogarisë dhe profilit të
+  automjetit, zonat që kërkon harta nga OpenStreetMap, veprimet e karikimit
+  dhe identifikuesit e njoftimeve Expo/Firebase. Për formularë të ardhshëm,
+  përdor sjelljen e build-it përkatës dhe mos kopjo përgjigjet automatikisht.
+- Për fshirjen, migrimi që shkëput lidhjen me drejtuesin nga historiku u
+  aplikua në Cloud SQL. Pas rikthimit të migrimeve në nisje në false, API-ja
+  u konfirmua ready. Fshirja nga fillimi në fund dhe një sesion fizik
+  karikimi mbetën pa u provuar në këtë fazë.
+- Closed testing – Alpha u publikua. U përzgjodh Shqipëria dhe grupi
+  GreenCharge Testers. Linket e regjistrimit dhe instalimit u shfaqën në
+  Console. Numri përfundimtar i testerëve, 14 ditët dhe Production mbeten
+  për t'u konfirmuar.
+
+4. REGJISTRI I PROBLEMEVE DHE KTHIMEVE NGA GOOGLE PLAY
+
+GreenCharge · 0.1.0 (2) · Closed testing – Alpha
+- Kontrolli para shqyrtimit shfaqi View 1 issue për deklaratën Advertising
+  ID. Në AAB nuk u gjet leja AD_ID dhe nuk u gjet Google Mobile Ads ose
+  AdvertisingIdClient. U zgjodh No dhe problemi u hoq. Release-i u publikua
+  në Closed testing. Ky ishte një bllokim para shqyrtimit.
+- Në këtë fazë nuk është raportuar ndonjë refuzim nga shqyrtimi i Google.
+  Dërgesat e anuluara shënohen si anulime kur Console nuk jep refuzim.
+
+Për çdo kthim të ri, shto një hyrje këtu dhe përditëso pikën përkatëse në
+listën e kontrollit nëse mësimi vlen edhe për aplikacione të tjera.
+
+  Data dhe aplikacioni
+  Track-u, versioni, versionCode dhe ID-ja e dërgesës
+  Lloji dhe statusi i problemit
+  Seksioni i Console, mesazhi i Google dhe linku i politikës
+  Shkaku i verifikuar
+  Çfarë ndryshuam dhe ku
+  Si e verifikuam para ridërgimit
+  Data dhe rezultati i ridërgimit
+  Çfarë të kontrollojmë më herët te aplikacioni tjetër
+
+BURIMET ZYRTARE
+
+Përgatitja për shqyrtim — https://support.google.com/googleplay/android-developer/answer/9859455
+Target API — https://support.google.com/googleplay/android-developer/answer/11926878
+Assetet e listimit — https://support.google.com/googleplay/android-developer/answer/9866151
+Deklarimi i aseteve me AI — https://support.google.com/googleplay/android-developer/answer/17262077
+Data safety — https://support.google.com/googleplay/android-developer/answer/10787469
+Privatësia dhe të dhënat — https://support.google.com/googleplay/android-developer/answer/10144311
+Fshirja e llogarisë — https://support.google.com/googleplay/android-developer/answer/13327111
+Advertising ID — https://support.google.com/googleplay/android-developer/answer/6048248
+Konfigurimi i testimit — https://support.google.com/googleplay/android-developer/answer/9845334
+Closed testing dhe Production — https://support.google.com/googleplay/android-developer/answer/14151465

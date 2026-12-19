@@ -1,6 +1,5 @@
 using EVCharging.Api.Endpoints;
 using EVCharging.Api.Hosting;
-using EVCharging.Api.Ocpp;
 using EVCharging.Api.Security;
 using EVCharging.Api.Startup;
 using EVCharging.Infrastructure;
@@ -16,7 +15,6 @@ builder.Logging.AddJsonConsole(options =>
 var configuration = ApiRuntimeConfiguration.Load(builder.Configuration, builder.Environment);
 builder.Services.AddChargingInfrastructure(configuration.ConnectionString);
 builder.Services.AddApiSecurity();
-builder.Services.AddSingleton<OcppConnectionRegistry>();
 builder.ConfigureApiHttp(configuration.AllowedOrigins);
 
 var app = builder.Build();

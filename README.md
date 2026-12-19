@@ -365,34 +365,80 @@ Before submission, the release owner must complete:
   Test iPad too while `supportsTablet` remains enabled.
 - Verify the newly implemented mobile map on physical devices: filtering,
   dragging/pinching, station taps, saved Google/Apple preference and unavailable
-  external apps/tiles. QR scanning, payments and remote start remain outside the
-  implemented native features.
+  external apps/tiles. Test QR starts on the Android build with the physical
+  charger as described below. Payments remain outside the app.
+
+### GreenCharge Android releases
+
+For a mobile-only update, build a signed AAB for `al.evcharging.mobile` using
+the existing GreenCharge Expo project. Git push and a Firebase App Hosting
+rollout are unnecessary for this workflow. The EAS `production` build profile
+produces an AAB. The Play Console track for testers is **Closed testing → Alpha**.
+
+From the repository root in Windows PowerShell, check the mobile configuration:
+
+```powershell
+Set-Location .\mobile
+npm.cmd run check:store:android
+```
+
+After the configuration check passes, start the build from the same directory:
+
+```powershell
+npx.cmd --yes eas-cli build --platform android --profile production
+```
+
+The app version is set in `mobile/package.json`. EAS manages the Android
+`versionCode` remotely and increments it for this profile. Once Expo shows
+**Build finished**, download the `.aab` and open **Play Console → GreenCharge →
+Closed testing → Alpha → Manage track → Create new release**. Upload the bundle
+and confirm the app version and a `versionCode` higher than the latest uploaded
+bundle. Send the release for review from **Publishing overview** when ready.
+
+If Codex PowerShell reports `ENOTFOUND api.expo.dev` before giving you a build
+ID, retry from the laptop's regular PowerShell terminal.
 
 ## QR, card and ownership boundary
 
-The implemented physical flow is:
+Apply the `DriverChargingCards` migration before running the updated API. Existing
+accounts start without a network card. Earlier station assignments and historical
+owners are preserved. The current service routes commands through the API instance
+holding the charger socket. Use the existing single-instance setup.
 
-```text
-Registered card -> charger sends idTag -> backend matches assigned Driver
-               -> StartTransaction creates the owned session
-               -> MeterValues/StopTransaction update that session and its history
-Signed-in Driver -> authenticated API/live updates -> own session only
-```
+1. In **Stations → Physical charger**, map the exact charge point identity to
+   the physical station with its actual number of connectors. Wait for any open
+   transaction to finish first. A discovered WebSocket alone can receive messages
+   without creating driver history. Check `mapped=True` on new transaction logs.
+2. After the driver registers, open **Superadmin → Drivers → Card ID** and enter
+   the exact case-sensitive OCPP `idTag` (up to 20 characters, including leading
+   zeroes). One card belongs to one active driver across physical stations.
+   Remove any older device-only assignment of that tag before linking it here.
+   Clearing the field unlinks it. The independent device allowlist can still
+   authorize a card without a personal owner. Existing history never transfers.
+3. In **Physical charger → Charging QR labels**, download each SVG and place it
+   on the matching connector. Labels contain only `greencharge:<station UUID>:<connector number>`.
+   Check the label and physical connector numbers before testing.
+4. Sign in as that driver in a new Android build and select **Scan QR to start
+   charging**. Scanning a valid GreenCharge label immediately requests a start.
+   The Android scanner uses Google Play services and needs a native build.
+   Expo Go and iOS can still follow charges started with the physical card.
 
-The current station configuration supports **one assigned Driver/card per physical
-charger**, plus an allowed-card list whose charges have no personal Driver owner.
-It is not a general multi-customer RFID registry. Do not change assignments during
-a charge; past history retains its original owner. Confirm this operational model
-with the client before treating it as a shared public charging network.
-The decision about a different physical-charger ownership model is deferred;
-the October 21 review retains this behavior until that model is defined.
+The API supplies the signed-in driver's card to `RemoteStartTransaction` on the
+selected available or preparing connector. Only use trusted chargers and routes.
+Physical device admission still relies on the URL identity, so protect access to
+the charger endpoint before sharing real card identifiers with devices.
+An accepted request waits for `StartTransaction`. A rejection releases the
+connector. A missing reply leaves a one-minute duplicate-start guard. Check
+the device before retrying. Both paths use the tag reported at the actual
+start to assign the session. `StopTransaction` finalizes history. A disconnect,
+an Available report or a button press alone cannot finalize a charge.
 
-A QR printed on a charger should identify only the station and connector. The
-authenticated app already identifies the person; scanning a public label must not
-grant ownership of an existing or subsequent charge. QR resolution/scanning and
-QR-initiated charging are not implemented in this refinement. If later required,
-their server-verified authorization must be designed from the actual charger
-capabilities, without accepting an arbitrary user ID from a QR or HTTP body.
+For intermittent outages compare the connection IDs, duration, last heartbeat
+and close reason against the API deployment and the upstream connection logs.
+The device panel checks an open connection with current permissions and the
+configured offline interval. Compare `deviceTime` with the log receipt time,
+`meterWh`, transaction ID and `stopReason` to identify queued reports. Check
+`vendorError` for device-specific detail when the charger reports OtherError.
 
 In OCPP 1.6, card authorization and transaction identity are separate from a
 vendor's prepaid balance or payment system. An `idTag` alone does not establish a
@@ -496,8 +542,7 @@ If the physical device permanently loses the stop, the current implementation
 can leave that connector blocked for another start and its final history/cost
 unresolved. An audited operator reconciliation procedure with actual device/meter
 evidence is still a production requirement; no such endpoint or remote-stop
-workflow has been added. Separately, the current one-assigned-Driver/card-per-device
-model described above must be confirmed with the client before multi-customer use.
+workflow has been added.
 
 Before production, record acceptance evidence for lost start/stop acknowledgements,
 long reconnects, API and charger restart, offline message delivery, two connectors,
@@ -545,8 +590,8 @@ Stored demo data is retained, so enabling test mode makes it visible again. No
 physical history or existing session ownership is deleted. With testing OFF,
 new physical charges at a mapped station require a matching assigned card or an explicitly allowed
 card; an allowed card without an assigned Driver does not expose its session to
-another account. Configure the Driver's card in the station's device settings
-before testing the normal user experience.
+another account. Configure the account card in **Superadmin → Drivers** before
+testing either a physical card or an Android QR start.
 
 The master switch overrides the old `EVCHARGING_Ocpp__SimulatorEnabled` and
 `EVCHARGING_Ocpp__AllowAnonymousSimulators` settings when OFF. With the master ON,
@@ -563,10 +608,9 @@ Development. Existing explicitly configured host environments remain authoritati
 An explicit Production host can run test tools with the flag ON, but cannot seed
 demo accounts. Production database and HTTPS CORS checks remain enforced.
 
-This switch prepares the normal product experience; it does not implement QR or
-payment-provider verification, change physical device admission/credentials,
-or certify unattended hardware reconnection. Those are separate production
-requirements. Operational logs remain available to Superadmin to investigate them.
+The switch does not control physical QR starts, payment-provider verification
+or device credentials. Verify unattended reconnection on the actual hardware.
+Operational logs remain available to Superadmin.
 
 ## Three-route charger test — 17 October 2026
 

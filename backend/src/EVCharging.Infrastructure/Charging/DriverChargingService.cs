@@ -54,6 +54,19 @@ public sealed class DriverChargingService(
             .ChargingConnectors.AsNoTracking()
             .SingleOrDefaultAsync(x => x.StationId == stationId && x.Number == selectedNumber, ct);
         var now = clock.GetUtcNow();
+        var cardAccess =
+            !station.IsDemo
+            && await db.Accounts.AnyAsync(a => a.Id == driverId && a.ChargingCardId != null, ct);
+        var pending =
+            cardAccess
+            && connector is not null
+            && await db.OcppConnectors.AnyAsync(
+                c =>
+                    c.BusinessConnectorId == connector.Id
+                    && c.RemoteStartDriverId == driverId
+                    && c.RemoteStartUntil > now,
+                ct
+            );
         var claim = await db
             .ChargingConnectionRequests.AsNoTracking()
             .SingleOrDefaultAsync(
@@ -75,7 +88,7 @@ public sealed class DriverChargingService(
             || activeSessionId is not null && own?.Id != activeSessionId;
         // A previous personal charge must not look like the other vehicle's
         // current charge. Its summary remains available in personal history.
-        if (inUse)
+        if (inUse || pending && activeSessionId is null)
             own = null;
         // Mirror the manual demo-connect guard, including unstarted waiting requests.
         // This is an owner-only navigation hint, never permission to end a transaction.
@@ -134,10 +147,12 @@ public sealed class DriverChargingService(
                             ?? claim?.CreatedAt
                 )
                 : null,
-            assigned is null ? null
+            cardAccess ? "Card"
+                : assigned is null ? null
                 : demoAccess ? "Demo"
                 : "Card",
-            blockingConnection
+            blockingConnection,
+            pending && !inUse && activeSessionId is null
         );
     }
 

@@ -9,6 +9,20 @@ public static class DriverEndpoints
     public static void MapDriverEndpoints(this WebApplication app)
     {
         var driver = app.MapGroup("/api/v1/driver").RequireAuthorization("Driver");
+        driver.MapPost(
+            "/stations/{stationId:guid}/connectors/{connector:int}/start",
+            async (
+                Guid stationId,
+                int connector,
+                ClaimsPrincipal user,
+                IDriverRemoteStart start,
+                CancellationToken ct
+            ) =>
+            {
+                await start.RequestAsync(user.UserId(), stationId, connector, ct);
+                return Results.Accepted(value: new { status = "Pending" });
+            }
+        );
         driver.MapGet(
             "/stations/{stationId:guid}/charging",
             async (

@@ -98,6 +98,13 @@ public sealed partial class OperationsManagementTests
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
         var session = await db.ChargingSessions.SingleAsync();
+        Assert.Contains(
+            logs,
+            entry =>
+                entry.Message.Contains("mapped=True")
+                && entry.Message.Contains("stopReason=Local")
+                && entry.Message.Contains("meterWh=2000")
+        );
         foreach (var action in new[] { "StartTransaction", "StopTransaction" })
         {
             var entry = Assert.Single(

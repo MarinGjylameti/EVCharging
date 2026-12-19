@@ -48,6 +48,8 @@ public sealed class OcppConnector
     // A physical connector can be provisioned before its public station is known.
     public Guid? StationId { get; set; }
     public Guid? BusinessConnectorId { get; set; }
+    public Guid? RemoteStartDriverId { get; set; }
+    public DateTimeOffset? RemoteStartUntil { get; set; }
     public string? ReportedStatus { get; set; }
     public string? ErrorCode { get; set; }
     public DateTimeOffset? StatusObservedAt { get; set; }

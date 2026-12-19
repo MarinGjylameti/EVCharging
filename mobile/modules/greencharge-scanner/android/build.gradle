@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'al.evcharging.scanner'
+version = '1.0.0'
+
+android {
+  namespace 'al.evcharging.scanner'
+}
+
+dependencies {
+  implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+}

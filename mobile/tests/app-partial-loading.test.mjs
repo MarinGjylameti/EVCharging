@@ -6,10 +6,11 @@ const tick = async () => { for (let i = 0; i < 30; i++) await Promise.resolve();
 const user = { id: "driver", role: "DRIVER", language: "sq", version: 1, pushEnabled: false };
 const defaults = path => path === "/me" ? user : path === "/driver/charging-sessions" ? { sessions: [{ id: "session", stationId: "station", connectorId: 1 }] } : [{ id: path }];
 const find = (tree, type) => nodes(tree, node => node.type === type);
-async function harness(response) {
+async function harness(response, startSignedIn = true) {
   const state = hooks(), effects = [];
   let captureEffects = true, poll;
-  const api = { request: response, readSession: async () => ({ token: "token", expiresAt: "2099-01-01T00:00:00Z" }), clearSession: async () => {}, saveSession: async () => {}, subscribeSessionExpiry: () => () => {} };
+  const savedSessions = [];
+  const api = { request: response, readSession: async () => startSignedIn ? { token: "token", expiresAt: "2099-01-01T00:00:00Z" } : null, clearSession: async () => {}, saveSession: async session => savedSessions.push(session), subscribeSessionExpiry: () => () => {} };
   const dependencies = {
     react: { ...state.react, useEffect: fn => { if (captureEffects) effects.push(fn); } },
     "react/jsx-runtime": jsx,
@@ -21,6 +22,9 @@ async function harness(response) {
     "./src/use-foreground-poll": { useForegroundPoll: callback => { poll = callback; } },
     "./src/push": { pushAvailable: false },
     "./src/wait-for-api": { waitForMobileApi: async () => true },
+    "./src/workspace-config": { workspaceOrigin: () => "https://ocppgreencharge.al" },
+    "./src/FullWorkspace": { FullWorkspace: "FullWorkspace" },
+    "./src/ScanToCharge": { ScanToCharge: "ScanToCharge" },
     "./src/i18n": compile("../../src/i18n.ts"),
     "./src/ui": { ...Object.fromEntries(["Brand", "Button", "Notice", "Screen"].map(name => [name, name])), styles: {}, colors: {} },
   };
@@ -31,8 +35,32 @@ async function harness(response) {
   render(); captureEffects = false;
   const cleanup = effects[0](); // Real startup flow with controlled storage and network.
   await tick();
-  return { render, refresh: async () => { await poll(new AbortController().signal); await tick(); }, cleanup };
+  return { render, refresh: async () => { await poll(new AbortController().signal); await tick(); }, cleanup, savedSessions };
 }
+
+test("administrative sign-in opens the complete workspace without retaining an admin token in the driver session", async () => {
+  const requests = [];
+  const app = await harness(async (...args) => requests.push(args), false);
+  const authScreen = find(app.render(), "AuthScreen")[0];
+  await authScreen.props.onAuthenticated({ user: { role: "ADMIN" }, accessToken: "admin-token" });
+  assert.deepEqual(requests, [["/auth/logout", "admin-token", "POST"]]);
+  assert.deepEqual(app.savedSessions, []);
+  const workspace = find(app.render(), "FullWorkspace")[0];
+  assert.equal(workspace.props.origin, "https://ocppgreencharge.al");
+  workspace.props.onClose();
+  assert.equal(find(app.render(), "FullWorkspace").length, 0);
+  app.cleanup();
+});
+
+test("a successful QR request opens the scanned connector and leaves session confirmation to the station", async () => {
+  const app = await harness(async path => defaults(path));
+  find(app.render(), "ScanToCharge")[0].props.onPending("target", 2);
+  const screen = find(app.render(), "StationChargingScreen")[0];
+  assert.equal(screen.props.stationId, "target");
+  assert.equal(screen.props.initialConnector, 2);
+  assert.equal(find(app.render(), "ScanToCharge").length, 0);
+  app.cleanup();
+});
 
 test("cold start reveals stations and charging while the inbox is still pending", async () => {
   let finishInbox;

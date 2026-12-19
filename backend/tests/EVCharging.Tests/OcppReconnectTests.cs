@@ -2,7 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
-using EVCharging.Api.Ocpp;
+using EVCharging.Infrastructure.Charging.Ocpp;
 using EVCharging.Infrastructure.Hosting;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;

@@ -66,6 +66,10 @@ internal sealed class OcppConnectorConfiguration : IEntityTypeConfiguration<Ocpp
             .HasForeignKey(x => x.BusinessConnectorId)
             .OnDelete(DeleteBehavior.Restrict);
         e.HasIndex(x => x.BusinessConnectorId).IsUnique();
+        e.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(x => x.RemoteStartDriverId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

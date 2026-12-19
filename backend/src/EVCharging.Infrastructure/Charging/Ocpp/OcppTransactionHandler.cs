@@ -28,14 +28,23 @@ public sealed class OcppTransactionHandler(
         var meter = OcppPayload.Integer(payload, "meterStart");
         var started = OcppPayload.Timestamp(payload);
         var connector = await discovery.ConnectorAsync(device.Id, number, ct);
-        if (
-            connector.BusinessConnectorId is not null
-            && !DeviceTagAuthorization.Accepted(device, idTag, options.Value)
-        )
-            throw new OcppFault(
-                "SecurityError",
-                "The authorization tag is not registered for this charge point."
+        Guid? driverId = null;
+        if (connector.BusinessConnectorId is not null)
+        {
+            var authorization = await DeviceTagAuthorization.ResolveAsync(
+                db,
+                device,
+                idTag,
+                options.Value,
+                ct
             );
+            if (!authorization.Accepted)
+                throw new OcppFault(
+                    "SecurityError",
+                    "The authorization tag is not registered for this charge point."
+                );
+            driverId = authorization.DriverId;
+        }
         if (
             connector.BusinessConnectorId is not null
             && !await db.Stations.AnyAsync(x => x.Id == connector.StationId && !x.IsArchived, ct)
@@ -111,7 +120,9 @@ public sealed class OcppTransactionHandler(
                 idTagInfo = new { status = "Accepted" },
             };
         }
-        // Stable normalized session identity; protocol records link to it explicitly.
+        // Only the actual card identifies the owner, even if somebody else scanned this plug.
+        connector.RemoteStartDriverId = null;
+        connector.RemoteStartUntil = null;
         transaction.SessionId = transaction.Id;
         await receiver.ReceiveAsync(
             new(
@@ -128,13 +139,7 @@ public sealed class OcppTransactionHandler(
                 transaction.SessionId,
                 connector.BusinessConnectorId,
                 now,
-                AssignedDriverId: device.ProvisionedSerialNumber is not null
-                && (
-                    options.Value.TestMode && device.DriverCardIdTag is null
-                    || device.DriverCardIdTag == idTag
-                )
-                    ? device.AssignedDriverId
-                    : null
+                AssignedDriverId: driverId
             ),
             ct
         );

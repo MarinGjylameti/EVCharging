@@ -22,6 +22,7 @@ public sealed class Account
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
     public string? Phone { get; set; }
+    public string? ChargingCardId { get; set; }
     public string? VehicleMake { get; set; }
     public string? VehicleModel { get; set; }
     public string? BatteryType { get; set; }

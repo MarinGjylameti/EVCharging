@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, Linking, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Animated, Linking, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import type { Language, Station } from "../../contracts/account";
 import { fromWorldPixels, pinchMapView, toWorldPixels, validCoordinates, type Coordinates, type MapView, type WorldPoint } from "../../shared/map-geometry";
 import { mapScene, mapTranslation } from "./map-scene";
 import { fitMobileMap, initialMapView, type MapSession } from "./map-camera";
 import { stationState } from "./station-data";
+import { MapTile } from "./MapTile";
 import { Button, Notice, colors } from "./ui";
 
 const height = 360;
-const tileHeaders = { "User-Agent": "greencharge/0.1.0 (al.evcharging.mobile)" };
 type Gesture = { view: MapView; points: WorldPoint[] };
 const midpoint = (points: WorldPoint[]) => ({ x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 });
 const distance = (points: WorldPoint[]) => Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
@@ -20,6 +20,7 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
   const sq = language === "sq", mapRef = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;
   const [width, setWidth] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  const tileFailed = useCallback(() => setFailed(true), []);
   const points = useMemo(() => stations.filter(validCoordinates), [stations]);
   const key = useMemo(() => `${width}:${points.map(point => `${point.id}:${point.latitude}:${point.longitude}`).join(";")}`, [width, points]);
   // Gesture frames change the camera, not its initial fit or nearest station.
@@ -121,9 +122,9 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
       onTouchEnd={event => { if (!event.nativeEvent.touches.length) finishGesture(); }} onTouchCancel={finishGesture}
       style={{ height, overflow: "hidden", borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: "#e5ebdf" }} {...responder.panHandlers}>
       <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: scene.left, top: scene.top, width: scene.right - scene.left, height: scene.bottom - scene.top, transform: translation.getTranslateTransform() }}>
-        <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>{scene.tiles.map(tile => <Image key={`${attempt}:${scene.zoom}:${tile.x}:${tile.y}`} accessible={false} fadeDuration={0}
-          source={{ uri: `https://tile.openstreetmap.org/${scene.zoom}/${tile.x}/${tile.y}.png`, headers: tileHeaders, cache: "default" }}
-          style={{ position: "absolute", left: tile.left - scene.left, top: tile.top - scene.top, width: scene.size, height: scene.size }} onError={() => setFailed(true)}/>)}</View>
+        <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>{scene.tiles.map(tile => <MapTile key={`${attempt}:${scene.zoom}:${tile.x}:${tile.y}`}
+          url={`https://tile.openstreetmap.org/${scene.zoom}/${tile.x}/${tile.y}.png`}
+          style={{ position: "absolute", left: tile.left - scene.left, top: tile.top - scene.top, width: scene.size, height: scene.size }} onError={tileFailed}/>)}</View>
       {width > 0 && points.map(station => {
         const point = toWorldPixels(station, view.zoom), left = point.x - center.x + width / 2 - 22, top = point.y - center.y + height / 2 - 22;
         if (left < scene.left - 44 || left > scene.right || top < scene.top - 44 || top > scene.bottom) return null;

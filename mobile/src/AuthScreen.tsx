@@ -1,20 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ScrollView } from "react-native";
 import type { Language, AuthResult } from "../../contracts/account";
 import { request } from "./api";
 import { waitForMobileApi } from "./wait-for-api";
 import { messages, errorText } from "./i18n";
-import { Brand, Field, Button, Chip, Notice, Screen, styles } from "./ui";
+import { Brand, Field, Button, Chip, Notice, Screen, styles, colors } from "./ui";
 import { PrivacyLinks } from "./PrivacyLinks";
 
-export function AuthScreen({ language, setLanguage, onAuthenticated }: { language: Language; setLanguage: (value: Language) => void; onAuthenticated: (result: AuthResult) => Promise<void> }) {
+export function AuthScreen({ language, setLanguage, onAuthenticated, onOpenWorkspace }: {
+  language: Language; setLanguage: (value: Language) => void; onAuthenticated: (result: AuthResult) => Promise<void>; onOpenWorkspace?: () => void;
+}) {
   const [register, setRegister] = useState(false);
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [confirmation, setConfirmation] = useState("");
   const [firstName, setFirstName] = useState(""), [lastName, setLastName] = useState(""), [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false), [warming, setWarming] = useState(false), [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
+  const scroll = useRef<ScrollView>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const subscription = Keyboard.addListener("keyboardDidShow", () => {
+      const focused = TextInput.State.currentlyFocusedInput();
+      if (focused) scroll.current?.scrollResponderScrollNativeHandleToKeyboard(focused, 32, true);
+    });
+    return () => subscription.remove();
+  }, []);
   const t = messages[language];
+  const sq = language === "sq";
   async function submit() {
     if (pending.current) return;
     const controller = new AbortController(); pending.current = controller;
@@ -33,9 +45,17 @@ export function AuthScreen({ language, setLanguage, onAuthenticated }: { languag
     } catch (failure) { if (!controller.signal.aborted) setError(errorText(failure, language)); }
     finally { if (pending.current === controller) { pending.current = null; setBusy(false); setWarming(false); } }
   }
-  return <Screen language={language}>
+  return <Screen language={language} scrollRef={scroll}>
     <View style={[styles.row, { flexWrap: "wrap" }]}><Brand/><View style={styles.wrap}>{(["sq", "en"] as const).map(value => <Chip key={value} title={value.toUpperCase()} selected={language === value} disabled={busy} onPress={() => { setLanguage(value); setError(""); }}/>)}</View></View>
     <Text style={styles.eyebrow}>CONNECTED ENERGY</Text><Text style={styles.title}>{t.welcome}</Text><Text style={styles.body}>{t.intro}</Text>
+    {onOpenWorkspace && !register && <Pressable accessibilityRole="button" disabled={busy} style={({ pressed }) => [entry.card, (pressed || busy) && entry.pressed]}
+      onPress={() => { setPassword(""); setConfirmation(""); setError(""); onOpenWorkspace(); }}>
+      <View style={entry.copy}>
+        <Text style={entry.title}>{sq ? "Paneli i plotë" : "Full workspace"}</Text>
+        <Text style={entry.description}>{sq ? "Për drejtuesit dhe administratorët" : "For drivers and administrators"}</Text>
+      </View>
+      <Text accessible={false} style={entry.arrow}>›</Text>
+    </Pressable>}
     <View style={styles.wrap}><Chip title={t.signIn} selected={!register} onPress={() => { setRegister(false); setPassword(""); setConfirmation(""); setError(""); }} disabled={busy}/><Chip title={t.register} selected={register} onPress={() => { setRegister(true); setPassword(""); setError(""); }} disabled={busy}/></View>
     {register && <><Field label={t.firstName} value={firstName} onChangeText={setFirstName} autoComplete="given-name" maxLength={80} editable={!busy}/><Field label={t.lastName} value={lastName} onChangeText={setLastName} autoComplete="family-name" maxLength={80} editable={!busy}/></>}
     <Field label={t.email} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" maxLength={254} editable={!busy}/>
@@ -47,3 +67,12 @@ export function AuthScreen({ language, setLanguage, onAuthenticated }: { languag
     <PrivacyLinks language={language}/>
   </Screen>;
 }
+
+const entry = StyleSheet.create({
+  card: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, backgroundColor: colors.ink, borderRadius: 16, padding: 14 },
+  copy: { flex: 1, gap: 4 },
+  title: { color: colors.white, fontSize: 16, fontWeight: "700" },
+  description: { color: colors.lime, fontSize: 12, lineHeight: 18 },
+  arrow: { color: colors.lime, fontSize: 26, paddingHorizontal: 6 },
+  pressed: { opacity: .72 },
+});

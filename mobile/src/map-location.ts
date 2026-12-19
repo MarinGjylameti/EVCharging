@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import { validCoordinates, type Coordinates } from "../../shared/map-geometry";
 import type { MapSession } from "./map-camera";
 
-async function locate(): Promise<Coordinates | null> {
+export async function readForegroundLocation(): Promise<Coordinates | null> {
   try {
     let permission = await Location.getForegroundPermissionsAsync();
     if (!permission.granted && permission.canAskAgain) permission = await Location.requestForegroundPermissionsAsync();
@@ -20,5 +20,5 @@ async function locate(): Promise<Coordinates | null> {
 
 export function readInitialLocation(session: MapSession) {
   // One foreground fix per app session; no watcher, persistence or API upload.
-  return session.locationRequest ??= locate().then(location => { session.location = location; return location; });
+  return session.locationRequest ??= readForegroundLocation().then(location => { session.location = location; return location; });
 }

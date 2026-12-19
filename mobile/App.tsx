@@ -11,6 +11,7 @@ import { AuthScreen } from "./src/AuthScreen";
 import { ProfileScreen } from "./src/ProfileScreen";
 import { SettingsScreen } from "./src/SettingsScreen";
 import { StationsScreen } from "./src/StationsScreen";
+import { ScanToCharge } from "./src/ScanToCharge";
 import { StationChargingScreen } from "./src/StationChargingScreen";
 import { ActiveChargingShortcut } from "./src/ActiveChargingShortcut";
 import { BottomNavigation } from "./src/BottomNavigation";
@@ -20,10 +21,15 @@ import { NotificationsScreen } from "./src/NotificationsScreen";
 import { registerPush, pushAvailable } from "./src/push";
 import { waitForMobileApi } from "./src/wait-for-api";
 import { Brand, Button, Notice, Screen, styles, colors } from "./src/ui";
+import { FullWorkspace } from "./src/FullWorkspace";
+import { workspaceOrigin } from "./src/workspace-config";
 
 type Tab = "stations" | "history" | "profile" | "notifications" | "settings";
+const fullWorkspaceOrigin = workspaceOrigin(process.env.EXPO_PUBLIC_ACCOUNT_DELETION_URL);
+
 function AppContent() {
   const [language, setLanguage] = useState<Language>("sq");
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const userRef = useRef<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -126,9 +132,14 @@ function AppContent() {
     });
     return () => back.remove();
   }, [stationId, tab]);
+  const onOpenWorkspace = fullWorkspaceOrigin ? () => setWorkspaceOpen(true) : undefined;
+  const workspace = workspaceOpen && fullWorkspaceOrigin
+    ? <FullWorkspace origin={fullWorkspaceOrigin} language={language} onClose={() => setWorkspaceOpen(false)}/>
+    : null;
   async function login(auth: AuthResult) {
     if (auth.user.role !== "DRIVER") {
       await request("/auth/logout", auth.accessToken, "POST").catch(() => {});
+      if (onOpenWorkspace) { onOpenWorkspace(); return; }
       throw new Error("administratorAccount");
     }
     await saveSession({ token: auth.accessToken, expiresAt: auth.expiresAt });
@@ -140,7 +151,7 @@ function AppContent() {
   }
   if (loading) return <View style={[styles.content, { justifyContent: "center" }]}><Brand/><ActivityIndicator color={colors.green}/><Text accessibilityLiveRegion="polite" style={styles.body}>{warming ? t.warming : t.loading}</Text></View>;
   if (!user && token) return <Screen><Brand/><Notice text={errorText(new Error(error), language)}/><Button title={t.retry} onPress={() => void boot()}/><Button title={t.logout} secondary onPress={() => void expire().catch(() => setError("genericError"))}/></Screen>;
-  if (!user || !token) return <View style={{ flex: 1 }}>{error && <View style={{ paddingHorizontal: 20 }}><Notice text={errorText(new Error(error), language)}/></View>}<AuthScreen language={language} setLanguage={setLanguage} onAuthenticated={login}/></View>;
+  if (!user || !token) return <View style={{ flex: 1 }}>{error && <View style={{ paddingHorizontal: 20 }}><Notice text={errorText(new Error(error), language)}/></View>}<AuthScreen language={language} setLanguage={setLanguage} onAuthenticated={login} onOpenWorkspace={onOpenWorkspace}/>{workspace}</View>;
   const section = !stationId && (tab === "stations" || tab === "notifications") ? data.sections[tab] : null;
   const sectionError = section?.error ? errorText(new Error(section.error), language) : "";
   const retry = () => void refresh().catch(failure => setError(failure instanceof Error ? failure.message : "genericError"));
@@ -151,17 +162,20 @@ function AppContent() {
     </View>
     {error ? <View style={{ paddingHorizontal: 20 }}><Notice text={errorText(new Error(error), language)}/></View> : null}
     {section?.loaded && sectionError ? <View style={{ paddingHorizontal: 20 }}><Notice text={`${sectionError} ${language === "sq" ? "Po shfaqen të dhënat e fundit të ngarkuara." : "Showing the last loaded data."}`}/><Button title={t.retry} secondary onPress={retry}/></View> : null}
+    {!stationId && tab === "stations" && section?.loaded && <ScanToCharge key={token} token={token} stations={data.stations} language={language}
+      onPending={(id, connector) => { if (tokenRef.current === token) { setChargingConnector(connector); setStationId(id); } }}/>}
     {section && !section.loaded ? <Screen language={language}>{section.pending && <ActivityIndicator color={colors.green}/>}<Notice text={sectionError}/>{!sectionError && <Text style={styles.body}>{t.loading}</Text>}<Button title={t.retry} secondary onPress={retry}/></Screen> :
       stationId ? <StationChargingScreen key={`${token}:${stationId}:${chargingConnector}`} stationId={stationId} token={token} language={language} initialConnector={chargingConnector} onConnectorChange={setChargingConnector} onSessionEnded={sessionEnded} onOpenConnection={(id, connector) => { setChargingConnector(connector); setStationId(id); }} onBack={() => setStationId(null)} onOpenProfile={() => { setStationId(null); setTab("profile"); }}/> :
       tab === "stations" ? <StationsScreen stations={data.stations} stale={networkStale || !!data.sections.stations.error} language={language} refresh={refresh} mapSession={mapSession.current} onSelect={id => { setChargingConnector(1); setStationId(id); }}/> :
       tab === "history" ? <HistoryScreen key={token} token={token} language={language}/> :
       tab === "profile" ? <Screen language={language}><View style={styles.row}><Text style={styles.title}>{t.overview}</Text><Button title={t.settings} secondary onPress={() => setTab("settings")}/></View><ProfileScreen key={user.id} user={user} token={token} onUpdate={updateUser} language={language}/></Screen> :
-      tab === "settings" ? <SettingsScreen user={user} token={token} onUpdate={updateUser} onExpired={() => expire("passwordChanged")} onDeleted={() => expire()} onBack={() => setTab("profile")} refresh={refresh} onLogout={async () => { try { await request("/auth/logout", token, "POST"); } finally { await expire(); } }}/> :
+      tab === "settings" ? <SettingsScreen user={user} token={token} onUpdate={updateUser} onExpired={() => expire("passwordChanged")} onDeleted={() => expire()} onBack={() => setTab("profile")} onOpenWorkspace={onOpenWorkspace} refresh={refresh} onLogout={async () => { try { await request("/auth/logout", token, "POST"); } finally { await expire(); } }}/> :
       <NotificationsScreen notifications={data.notifications} language={language} refresh={refresh}/>}
     <ActiveChargingShortcut sessions={data.sessions} language={language} currentStationId={stationId} currentConnector={chargingConnector} stale={networkStale || !data.sections.sessions.loaded || !!data.sections.sessions.error}
       onOpen={session => { setChargingConnector(session.connectorId); setStationId(session.stationId); setTab("stations"); }}/>
     <BottomNavigation active={tab === "settings" || tab === "notifications" ? "profile" : tab} language={language}
       onSelect={value => { setStationId(null); setTab(value); }}/>
+    {workspace}
   </View>;
 }
 export default function App() { return <SafeAreaProvider><SafeAreaView style={styles.screen}><StatusBar barStyle="dark-content"/><AppContent/></SafeAreaView></SafeAreaProvider>; }

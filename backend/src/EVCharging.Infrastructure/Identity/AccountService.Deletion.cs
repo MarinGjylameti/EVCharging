@@ -37,8 +37,13 @@ public sealed partial class AccountService
 
         var claims = db.ChargingConnectionRequests.Where(x => x.DriverId == userId);
         var devices = db.OcppChargePoints.Where(x => x.AssignedDriverId == userId);
+        var now = clock.GetUtcNow();
         if (
-            await db.ChargingSessions.AnyAsync(
+            await db.OcppConnectors.AnyAsync(
+                c => c.RemoteStartDriverId == userId && c.RemoteStartUntil > now,
+                ct
+            )
+            || await db.ChargingSessions.AnyAsync(
                 s =>
                     s.EndedAt == null
                     && (

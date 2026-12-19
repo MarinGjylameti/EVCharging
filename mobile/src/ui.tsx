@@ -1,6 +1,6 @@
 import { useRef, useState, type PropsWithChildren, type Ref } from "react";
 import { Image, KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, Pressable, View, type TextInputProps } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { Language } from "../../contracts/account";
 import { errorText } from "./i18n";
 
@@ -31,8 +31,9 @@ export function Screen({ children, language = "sq", refresh, scrollEnabled = tru
     try { await refresh(); } catch (failure) { setError(errorText(failure, language)); }
     finally { pending.current = false; setBusy(false); }
   }
-  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+  return <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS === "android"}>
     <ScrollView ref={scrollRef} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       refreshControl={refresh ? <RefreshControl refreshing={busy} onRefresh={() => void reload()} tintColor={colors.green} /> : undefined}>
       <Notice text={error}/>{children}
     </ScrollView>
@@ -45,18 +46,17 @@ export function ChoiceField({ label, value, options, onChange, language }: {
   label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; language: Language;
 }) {
   const [open, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
   const close = language === "sq" ? "Mbyll" : "Close";
   return <View style={styles.field}><Text style={styles.label}>{label}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${options.find(item => item.value === value)?.label ?? value}`} onPress={() => setOpen(true)} style={[styles.input, styles.row]}><Text style={[styles.body, { color: colors.ink, flex: 1 }]}>{options.find(item => item.value === value)?.label ?? value}</Text><Text>⌄</Text></Pressable>
     <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <SafeAreaProvider style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityRole="button" accessibilityLabel={close} onPress={() => setOpen(false)} style={[StyleSheet.absoluteFill, { backgroundColor: "#0006" }]}/>
-        <View accessibilityViewIsModal style={{ maxHeight: "80%", backgroundColor: colors.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: insets.bottom + 20 }}>
+        <SafeAreaView edges={["left", "right", "bottom"]} accessibilityViewIsModal style={{ maxHeight: "80%", backgroundColor: colors.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20 }}>
           <View style={styles.row}><Text style={[styles.label, { fontSize: 18, flex: 1 }]}>{label}</Text><Button title={close} secondary onPress={() => setOpen(false)}/></View>
           <ScrollView>{options.map(item => <Pressable key={item.value} accessibilityRole="button" accessibilityState={{ selected: item.value === value }} onPress={() => { onChange(item.value); setOpen(false); }} style={[styles.row, { minHeight: 52, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }]}><Text style={[styles.body, { flex: 1, color: colors.ink }]}>{item.label}</Text>{item.value === value && <Text style={styles.label}>✓</Text>}</Pressable>)}</ScrollView>
-        </View>
-      </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   </View>;
 }

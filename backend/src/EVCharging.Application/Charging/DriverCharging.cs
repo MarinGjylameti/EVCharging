@@ -20,8 +20,14 @@ public sealed record DriverStationCharging(
     DriverConnectorState? Connector = null,
     ChargingDiagnostics? Diagnostics = null,
     string? DriverAccessMode = null,
-    BlockingChargingConnection? BlockingConnection = null
+    BlockingChargingConnection? BlockingConnection = null,
+    bool RemoteStartPending = false
 );
+
+public interface IDriverRemoteStart
+{
+    Task RequestAsync(Guid driverId, Guid stationId, int connectorNumber, CancellationToken ct);
+}
 
 public interface IDriverCharging
 {

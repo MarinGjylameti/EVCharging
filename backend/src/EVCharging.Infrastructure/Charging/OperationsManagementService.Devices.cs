@@ -30,15 +30,20 @@ public sealed partial class OperationsManagementService
             device.ProtocolVersion,
             device.IsEnabled,
             device.IsEnabled
-                && device.LastSeenAt > clock.GetUtcNow().AddSeconds(120)
+                && device.LastSeenAt >= clock.GetUtcNow().AddSeconds(-ocpp.Value.OfflineSeconds)
                 && await db.OcppConnections.AnyAsync(
-                    c => c.ChargePointId == device.Id && c.DisconnectedAt == null,
+                    c =>
+                        c.ChargePointId == device.Id
+                        && c.DisconnectedAt == null
+                        && c.CredentialVersion == device.CredentialVersion,
                     ct
                 ),
             device.LastSeenAt,
             device.LastBootAt,
             await db
-                .OcppConnectors.Where(c => c.ChargePointId == device.Id)
+                .OcppConnectors.Where(c =>
+                    c.ChargePointId == device.Id && c.BusinessConnectorId != null
+                )
                 .OrderBy(c => c.ConnectorNumber)
                 .Select(c => c.ConnectorNumber)
                 .ToArrayAsync(ct),
@@ -217,7 +222,10 @@ public sealed partial class OperationsManagementService
             station: ChargingRealtime.StationDto(station, clock.GetUtcNow())
         );
         await db.SaveChangesAsync(ct);
-        if (device.IsEnabled && device.LastSeenAt > clock.GetUtcNow().AddSeconds(-120))
+        if (
+            device.IsEnabled
+            && device.LastSeenAt >= clock.GetUtcNow().AddSeconds(-ocpp.Value.OfflineSeconds)
+        )
         {
             var reports = await db
                 .OcppConnectors.Where(c =>
@@ -268,9 +276,15 @@ public sealed partial class OperationsManagementService
         // An administrative disconnect must never interrupt an active customer.
         if (
             !input.Enabled
-            && await db.ChargingSessions.AnyAsync(
-                s => s.PointId == stationId && s.EndedAt == null,
-                ct
+            && (
+                await db.ChargingSessions.AnyAsync(
+                    s => s.PointId == stationId && s.EndedAt == null,
+                    ct
+                )
+                || await db.OcppConnectors.AnyAsync(
+                    c => c.StationId == stationId && c.RemoteStartUntil > clock.GetUtcNow(),
+                    ct
+                )
             )
         )
             throw new RequestFailure(

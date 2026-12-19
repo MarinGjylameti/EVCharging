@@ -33,21 +33,24 @@ public sealed class OcppActionHandler(
                 return new { currentTime = clock.GetUtcNow() };
             case "Authorize":
                 var tag = OcppPayload.Text(payload, "idTag", 20);
-                return new
-                {
-                    idTagInfo = new
-                    {
-                        status = (
-                            device.ProvisionedSerialNumber is not null
-                            && !await db.OcppConnectors.AnyAsync(
-                                x => x.ChargePointId == device.Id && x.BusinessConnectorId != null,
-                                ct
-                            )
-                        ) || DeviceTagAuthorization.Accepted(device, tag, options.Value)
-                            ? "Accepted"
-                            : "Invalid",
-                    },
-                };
+                var discoveryOnly =
+                    device.ProvisionedSerialNumber is not null
+                    && !await db.OcppConnectors.AnyAsync(
+                        x => x.ChargePointId == device.Id && x.BusinessConnectorId != null,
+                        ct
+                    );
+                var accepted =
+                    discoveryOnly
+                    || (
+                        await DeviceTagAuthorization.ResolveAsync(
+                            db,
+                            device,
+                            tag,
+                            options.Value,
+                            ct
+                        )
+                    ).Accepted;
+                return new { idTagInfo = new { status = accepted ? "Accepted" : "Invalid" } };
             case "StatusNotification":
                 return await StatusAsync(device, message, payload, ct);
             case "StartTransaction":

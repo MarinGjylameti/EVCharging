@@ -112,6 +112,7 @@ public static class OcppEndpoints
         {
             if (connectionId is { } id)
             {
+                await registration.DetachAsync();
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 await using var scope = scopes.CreateAsyncScope();
                 await scope
@@ -129,6 +130,7 @@ public static class OcppEndpoints
             connectionId = await gateway.OpenAsync(deviceId.Value, context.RequestAborted);
             connectionScope = diagnostics.BeginScope(new(ConnectionId: connectionId));
             socket = await context.WebSockets.AcceptWebSocketAsync("ocpp1.6");
+            registration.Attach(connectionId.Value, socket);
             logger.LogInformation(
                 new EventId(1001, "websocket_connected"),
                 "OCPP device {Identity} connected.",
@@ -229,22 +231,22 @@ public static class OcppEndpoints
                     return;
                 }
                 var frame = Utf8.GetString(message.ToArray());
+                using var callDocument = JsonDocument.Parse(
+                    frame,
+                    new JsonDocumentOptions { MaxDepth = 16 }
+                );
+                if (registration.HandleResponse(callDocument.RootElement))
+                    continue;
                 var reply = await processor.ProcessAsync(
                     deviceId.Value,
                     connectionId.Value,
                     frame,
                     idle.Token
                 );
-                await socket.SendAsync(
-                    Utf8.GetBytes(reply),
-                    WebSocketMessageType.Text,
-                    true,
-                    idle.Token
-                );
+                await registration.SendAsync(Utf8.GetBytes(reply), idle.Token);
                 sentReplies++;
                 // Processing commits before SendAsync. This separate event records the successful send.
                 using var replyDocument = JsonDocument.Parse(reply);
-                using var callDocument = JsonDocument.Parse(frame);
                 var action = callDocument.RootElement[2].GetString();
                 var replyType = replyDocument.RootElement[0].GetInt32();
                 logger.Log(

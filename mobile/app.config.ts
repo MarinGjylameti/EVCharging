@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { version } from "./package.json";
 import { buildEnvironment } from "./config/build-environment.cjs";
 import { linkedProjectId } from "./config/project-link.cjs";
 
@@ -8,7 +9,7 @@ const environment = buildEnvironment(process.env, linkedProjectId());
 const localHttp = !["preview", "preview-ui", "production"].includes(environment.profile) && environment.api.startsWith("http:");
 const googleServices = process.env.GOOGLE_SERVICES_JSON || "./google-services.json";
 const config: ExpoConfig = {
-  name: "greencharge", slug: "evcharging", version: "0.1.0",
+  name: "greencharge", slug: "evcharging", version,
   platforms: ["ios", "android"], orientation: "portrait", userInterfaceStyle: "light",
   scheme: "evcharging", icon: "./assets/icon.png",
   ios: {
@@ -28,7 +29,8 @@ const config: ExpoConfig = {
     blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.CAMERA", "android.permission.ACCESS_BACKGROUND_LOCATION", "android.permission.FOREGROUND_SERVICE_LOCATION", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
   },
   plugins: [
-    "expo-secure-store", "expo-dev-client", "@react-native-community/datetimepicker",
+    "./config/with-android-release.cjs",
+    "expo-secure-store", "expo-dev-client", "expo-sharing", "@react-native-community/datetimepicker",
     ["expo-location", {
       locationWhenInUsePermission: "greencharge përdor vendndodhjen për të treguar në hartë ku je dhe pikën më të afërt të karikimit. / Show your location and the nearest charging station.",
       locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false, motionUsagePermission: false,

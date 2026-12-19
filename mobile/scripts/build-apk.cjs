@@ -62,7 +62,7 @@ try {
     const init = join(local, "evcharging-eas-init");
     const appFile = join(init, "app.json");
     mkdirSync(init, { recursive: true });
-    if (!existsSync(appFile)) writeFileSync(appFile, JSON.stringify({ expo: { name: "greencharge", slug: "evcharging", version: "0.1.0", sdkVersion: "57.0.0" } }, null, 2) + "\n");
+    if (!existsSync(appFile)) writeFileSync(appFile, JSON.stringify({ expo: { name: "greencharge", slug: "evcharging", version: require("../package.json").version, sdkVersion: "57.0.0" } }, null, 2) + "\n");
     const app = JSON.parse(readFileSync(appFile, "utf8"));
     if (app.expo?.slug !== "evcharging") throw new Error("The initialization folder belongs to a different Expo project.");
     if (!existsSync(join(init, "package.json"))) writeFileSync(join(init, "package.json"), JSON.stringify({ name: "evcharging-project-init", private: true }, null, 2) + "\n");
