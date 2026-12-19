@@ -278,9 +278,12 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               <div><span>{sq ? "ÇMIMI" : "PRICE"}</span><strong>€{euro(active.pricePerKWh)} / kWh</strong></div>
               <div><span>ID</span><strong>{active.code}</strong></div>
             </div>
-            {active.statusSource === "Device" && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
+            {(!active.isDemo || active.statusSource === "Device") && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
               {sq ? "Hap pikën e karikimit" : "Open charge point"} ↗
             </Link>}
+            {!active.isDemo && <p className="station-footnote">{sq
+              ? "Skano QR-në e lidhësit në aplikacionin Android ose përdor kartën fizike te karikuesi."
+              : "Scan the connector QR code in the Android app or use your physical card at the charger."}</p>}
             {active.isDemo&&<div className="station-footnote">{sq ? "Vendndodhja dhe gjendja janë të dhëna demo. Mos udhëto drejt kësaj pike pa e verifikuar." : "Location and status are demo data. Verify before travelling."}</div>}
           </> : <p className="station-address">{city ?
             (sq?`Nuk ka ende pika karikimi të regjistruara në ${city}.`:`No charging stations are registered in ${city} yet.`) :

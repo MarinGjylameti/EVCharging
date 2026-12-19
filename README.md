@@ -405,6 +405,14 @@ accounts start without a network card. Earlier station assignments and historica
 owners are preserved. The current service routes commands through the API instance
 holding the charger socket. Use the existing single-instance setup.
 
+For the GreenCharge Cloud Run service, apply the migration to the API's Cloud SQL
+database before redeploying the API. The verified configuration on 19 December
+2026 had `EVCHARGING_MIGRATE_ON_START=false`. The API reads `ocpp_connectors`
+before opening the HTTP port, so a missing `remote_start_driver_id` column
+(PostgreSQL `42703`) aborts startup and Cloud Run reports a port probe failure.
+Use the EF migration and verify its entry in `__EFMigrationsHistory`. Then check
+the new revision and `/health/ready` before testing QR on Android.
+
 1. In **Stations → Physical charger**, map the exact charge point identity to
    the physical station with its actual number of connectors. Wait for any open
    transaction to finish first. A discovered WebSocket alone can receive messages
@@ -423,6 +431,10 @@ holding the charger socket. Use the existing single-instance setup.
    The Android scanner uses Google Play services and needs a native build.
    Expo Go and iOS can still follow charges started with the physical card.
 
+On the driver web map, **Open charge point** opens the physical station's
+connectors and session details even before the station has reported a live status.
+Use the printed QR in the Android app or present your card at the charger to start.
+
 The API supplies the signed-in driver's card to `RemoteStartTransaction` on the
 selected available or preparing connector. Only use trusted chargers and routes.
 Physical device admission still relies on the URL identity, so protect access to
@@ -435,6 +447,11 @@ an Available report or a button press alone cannot finalize a charge.
 
 For intermittent outages compare the connection IDs, duration, last heartbeat
 and close reason against the API deployment and the upstream connection logs.
+Cloud Run's request timeout also applies to WebSockets. The live GreenCharge
+revision checked on 19 December 2026 had a 300-second limit, consistent with the
+observed OCPP disconnections after about 301 seconds. A longer timeout increases
+the connection lifetime. The charger still needs to reconnect when it expires.
+[Cloud Run WebSockets](https://docs.cloud.google.com/run/docs/triggering/websockets#handling_request_timeouts_and_client_reconnects)
 The device panel checks an open connection with current permissions and the
 configured offline interval. Compare `deviceTime` with the log receipt time,
 `meterWh`, transaction ID and `stopReason` to identify queued reports. Check

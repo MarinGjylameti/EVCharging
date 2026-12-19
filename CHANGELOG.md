@@ -7,6 +7,13 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Shfaq «Hap pikën e karikimit» për pikat fizike në hartën web edhe kur statusi është manual ose pajisja ende nuk ka raportuar. Karta e pikës tregon ku përdoren QR-ja dhe karta fizike. Testi riprodhoi mungesën e lidhjes para korrigjimit. Kaluan 209 teste web, kontrolli TypeScript dhe build-i production.
+- Dokumenton rendin e migrimit në Cloud SQL dhe të deploy-t në Cloud Run. Logu i nisjes konfirmoi gabimin PostgreSQL `42703` për kolonën e re kur migrimi mungon. U gjenerua dhe u kontrollua skripti SQL nga EF Core. Nga konsola u verifikua edhe kufiri 300 sekonda që zbatohet për WebSocket-et.
+
+## 2026-12-19
+
+### `31d2b69` — changes
+
 - Korrigjon gjendjen «I lidhur» në panelin e karikuesit fizik. Kontrolli përdor intervalin e konfiguruar që prej mesazhit të fundit dhe lidhjen ende të hapur. Në logun OCPP shfaqen lidhja me pikën, ora e pajisjes, matësi, arsyeja e ndalimit dhe kodi i gabimit të prodhuesit kur dërgohet.
 - Shton migrimin `DriverChargingCards`. Superadmin lidh një ID karte unike me llogarinë te Drejtuesit. Karikuesit fizikë të regjistruar njohin kartën në të dy lidhësit. Historiku i vjetër ruan pronarin dhe kartat e lejuara pa llogari mund të përdoren pa caktim personal.
 - Gjeneron etiketa QR për secilin lidhës në panelin web me `toqr`. Android përdor skanerin e Google Play Services dhe kërkon nisjen me kartën e llogarisë. API-ja pret përgjigjen e karikuesit dhe pengon përsëritjen e kërkesës për një minutë kur mungon konfirmimi. Vetëm `StartTransaction` përcakton pronarin e seancës. README përshkruan konfigurimin dhe provën fizike.
