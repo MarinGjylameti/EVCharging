@@ -1,1 +1,1 @@
-export { remainingChargingMinutes } from "../../../shared/availability";
+export { connectorAvailability, connectorStatus, hasAvailableConnector, remainingChargingMinutes } from "../../../shared/availability";

@@ -14,6 +14,7 @@ export type Station = {
   latitude: number; longitude: number; connectorType: string; connectorCount: number;
   powerKW: number; pricePerKWh: number; currency: string;
   status: "Available" | "Occupied" | "Charging" | "OutOfService" | "Maintenance" | "Unknown";
+  connectors?: { number: number; status: Station["status"] }[] | null;
   statusSource?: string;
   warningCode?: string | null;
   statusObservedAt?: string | null;

@@ -22,6 +22,8 @@ public sealed record StationInput(
 
 public sealed record ArchiveStationInput(long Version);
 
+public sealed record StationConnectorDto(int Number, string Status);
+
 public sealed record StationDto(
     Guid Id,
     string Code,
@@ -43,7 +45,8 @@ public sealed record StationDto(
     string? StatusSource,
     DateTimeOffset? StatusObservedAt,
     DateTimeOffset? StatusReceivedAt,
-    Guid? LocationId = null
+    Guid? LocationId = null,
+    IReadOnlyList<StationConnectorDto>? Connectors = null
 )
 {
     public static StationDto From(ChargingStation station) =>

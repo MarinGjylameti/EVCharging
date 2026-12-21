@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, jsx, nodes } from "./helpers/compile.mjs";
 
 const now = Date.parse("2026-10-18T10:00:00Z");
 const session = {
@@ -14,7 +14,7 @@ function card(platform = "ios") {
     "react/jsx-runtime": jsx,
     "react-native": { Platform: { OS: platform }, Text: "Text", View: "View", StyleSheet: { create: styles => styles } },
     "../../shared/charging-estimate": compile("../../../shared/charging-estimate.ts"),
-    "./station-data": compile("../../src/station-data.ts", { "../../shared/map-directions": compile("../../../shared/map-directions.ts") }),
+    "./station-data": compileStationData(),
     "./i18n": compile("../../src/i18n.ts"),
     "./ui": { Button: "Button", Notice: "Notice", colors: {}, styles: {} },
   });

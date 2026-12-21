@@ -20,6 +20,14 @@ test("stale data takes priority over a previously ready card and does not instru
   assert.match(guidance.body, /Wait for an update/);
 });
 
+test("a busy second connector without an assigned session never prompts a new start", () => {
+  for (const status of ["Charging", "PausedByCharger", "PausedByVehicle"]) {
+    const guidance = chargingGuidance({ ...base, connector: { number: 2, status } }, "en", false);
+    assert.equal(guidance.steps.length, 0);
+    assert.match(guidance.body, /once your session on this connector is confirmed/);
+  }
+});
+
 test("opening a station without a linked card never promises ownership or remote start", () => {
   const guidance = chargingGuidance({ ...base, driverAccessMode: null }, "en", false);
   assert.equal(guidance.steps.length, 0);

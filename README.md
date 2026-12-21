@@ -398,6 +398,11 @@ bundle. Send the release for review from **Publishing overview** when ready.
 If Codex PowerShell reports `ENOTFOUND api.expo.dev` before giving you a build
 ID, retry from the laptop's regular PowerShell terminal.
 
+Expo SDK 57 uses `android.defaultConfig.versionName` from each local Android
+module when Gradle configures the release. The QR scanner uses its module version
+for that field. A successful Hermes export or Expo prebuild still needs a native
+Gradle build to verify this configuration.
+
 ## QR, card and ownership boundary
 
 Apply the `DriverChargingCards` migration before running the updated API. Existing
@@ -434,6 +439,30 @@ the new revision and `/health/ready` before testing QR on Android.
 On the driver web map, **Open charge point** opens the physical station's
 connectors and session details even before the station has reported a live status.
 Use the printed QR in the Android app or present your card at the charger to start.
+
+### Test a two-connector charger
+
+1. With the charger idle, open **Stations → Physical charger**. Match the Charge
+   Point ID to the identity in the OCPP logs and set the station's connector count
+   to two. Verify that the device panel lists connectors 1 and 2. Connector 0
+   reports whole-device status. A warning in a historical log page describes
+   the mapping at the time of the message.
+2. Start on connector 2 with a registered card. Confirm that the new
+   `StartTransaction` log shows `connector=2` and `mapped=True`. With connector
+   1 free and connector 2 charging, the driver map should show **1/2 available**.
+   Open each connector and verify its status. A linked card lets its driver
+   open the personal session on connector 2.
+3. In **Sessions → Active**, look for connector 2 while charging. Compare the
+   last energy reading and its timestamp against the charger display. Heartbeats
+   confirm connectivity. Live kWh require periodic energy readings from the
+   device. Successful `MeterValues` frames are normally omitted from the
+   application log view. If only the final amount appears, check the charger's
+   metering interval (`MeterValueSampleInterval`) and configured measurands
+   (`MeterValuesSampledData`, including `Energy.Active.Import.Register`).
+4. After `StopTransaction`, check the final kWh in Sessions and the linked
+   driver's history. A later `Available` report releases the connector on the map.
+   For an incident export, narrow the history to the charging period and use
+   **Older** for additional pages. Each JSON export contains one page.
 
 The API supplies the signed-in driver's card to `RemoteStartTransaction` on the
 selected available or preparing connector. Only use trusted chargers and routes.

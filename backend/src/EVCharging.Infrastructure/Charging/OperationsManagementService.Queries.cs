@@ -187,6 +187,7 @@ public sealed partial class OperationsManagementService
                         s.StartedAt,
                         s.EndedAt,
                         s.EnergyKWh,
+                        s.EnergyObservedAt,
                         power,
                         s.StateOfCharge,
                         s.UnitPriceSnapshot,

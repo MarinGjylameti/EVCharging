@@ -6,12 +6,14 @@ import * as availability from "../../shared/availability.ts";
 import * as mapDirections from "../../shared/map-directions.ts";
 import * as mapGeometry from "../../shared/map-geometry.ts";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
+import { stationConnectors } from "./helpers/station-connectors.mjs";
 
 const compile = (path, dependencies) => loadTypescript(new URL(path, import.meta.url), dependencies);
 const { DriverMap } = compile("../src/features/driver/driver-map.tsx", {
   "./use-driver-live-data": { useDriverLiveData: (stations, history) => ({ stations, history, connected: true, unavailable: false }) },
   "./charging-fault": compile("../src/features/driver/charging-fault.tsx"),
   "./station-availability": compile("../src/features/driver/station-availability.tsx", { "@/lib/availability": availability }),
+  "../stations/station-connectors": stationConnectors,
   "@/lib/albanian-cities": compile("../src/lib/albanian-cities.ts"),
   "@/lib/availability": availability,
   "@/lib/map-directions": mapDirections,
@@ -46,6 +48,20 @@ test("a real station links to charging details even without live device status",
     assert.ok(html.includes(`href="/driver/stations/${station.id}"`), `statusSource = ${statusSource}`);
     assert.match(html, /Skano QR-në e lidhësit në aplikacionin Android/);
   }
+});
+
+test("the map labels partial availability and links to the exact physical connector in numerical order", () => {
+  const connectors = [{ number: 2, status: "Charging" }, { number: 1, status: "Available" }];
+  const html = renderPoint({ ...station, connectors });
+  assert.match(html, /aria-label="Green Charge, 1\/2 të lirë"/);
+  assert.match(html, /class="connector-count"[^>]*>1\/2</);
+  assert.match(html, /\?connector=1"[^>]*><strong>Lidhësi 1<\/strong>.*?status-available[^>]*><\/i>I lirë<\/span>/);
+  assert.match(html, /\?connector=2"[^>]*><strong>Lidhësi 2<\/strong>.*?status-charging[^>]*><\/i>Në karikim<\/span>/);
+  assert.ok(html.indexOf("?connector=1") < html.indexOf("?connector=2"));
+  assert.ok(!html.includes(`href="/driver/stations/${station.id}"`));
+  const restricted = renderPoint({ ...station, connectors, status: "Maintenance" });
+  assert.doesNotMatch(restricted, /1\/2 të lirë/);
+  assert.match(restricted, /<strong>Lidhësi 1<\/strong><span><i[^>]*><\/i>Në mirëmbajtje<\/span>/);
 });
 
 test("only telemetry-backed demo points link to charging details and demo points omit real charging instructions", () => {

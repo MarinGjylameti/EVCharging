@@ -10,7 +10,7 @@ import type { MapSession } from "./map-camera";
 import { StationSummaryCard } from "./StationSummaryCard";
 import { Button, Card, ChoiceField, Chip, Notice, Screen, colors, styles } from "./ui";
 
-export function StationsScreen({ stations, language, refresh, onSelect, stale = false, mapSession }: { stations: Station[]; language: Language; refresh: () => Promise<void>; onSelect: (stationId: string) => void; stale?: boolean; mapSession?: MapSession }) {
+export function StationsScreen({ stations, language, refresh, onSelect, stale = false, mapSession }: { stations: Station[]; language: Language; refresh: () => Promise<void>; onSelect: (stationId: string, connector: number) => void; stale?: boolean; mapSession?: MapSession }) {
   const t = messages[language], sq = language === "sq";
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;
   const [location, setLocation] = useState(session.location);
@@ -85,12 +85,12 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
       {selected ? <View key={selected.id} onLayout={event => {
         detailY.current = event.nativeEvent.layout.y;
         if (pendingReveal.current) { pendingReveal.current = false; revealDetails(detailY.current); }
-      }}><StationSummaryCard station={selected} language={language} stale={stale} onOpen={() => onSelect(selected.id)} onNavigate={() => void openMap(selected)} onClose={() => { setSelectedId(null); pendingReveal.current = false; }}/></View>
+      }}><StationSummaryCard station={selected} language={language} stale={stale} onOpen={connector => onSelect(selected.id, connector)} onNavigate={() => void openMap(selected)} onClose={() => { setSelectedId(null); pendingReveal.current = false; }}/></View>
         : <Text style={layout.mapHint}>{sq ? "Prek një pikë në hartë për detajet dhe karikimin." : "Tap a station on the map for details and charging."}</Text>}
     </> : shown.map(station => <StationSummaryCard key={station.id} station={station} language={language} stale={stale}
       actionsVisible={shown.length === 1 || expandedListId === station.id}
       onToggleActions={shown.length > 1 ? () => setExpandedListId(current => current === station.id ? null : station.id) : undefined}
-      onOpen={() => onSelect(station.id)} onNavigate={() => void openMap(station)}/>)
+      onOpen={connector => onSelect(station.id, connector)} onNavigate={() => void openMap(station)}/>)
       : <Card><Text style={styles.body}>{stations.some(item => !item.isArchived) ? t.noStations : (sq ? "Ende nuk ka pika të publikuara. Provo përsëri më vonë." : "No stations have been published yet. Please try again later.")}</Text>{filterCount > 0 && <Button title={sq ? "Pastro filtrat" : "Reset filters"} secondary onPress={resetFilters}/>}</Card>}
   </Screen>;
 }

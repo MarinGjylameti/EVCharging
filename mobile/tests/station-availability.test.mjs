@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
 
 const availability = compile("../../../shared/availability.ts");
 const native = { Text: "Text", View: "View", Pressable: "Pressable", StyleSheet: { create: value => value } };
@@ -26,16 +26,39 @@ for (const platform of ["ios", "android"]) test(`${platform}: public station est
   assert.match(JSON.stringify(render({ ...station, availabilityForecast: { ...forecast(now), source: "Simulator" } })), /simulation target/);
 });
 
-test("the selected station card exposes the public estimate; collapsed list cards stay compact", () => {
-  const data = compile("../../src/station-data.ts", { "../../shared/map-directions": compile("../../../shared/map-directions.ts") });
+function summaryCard() {
+  const data = compileStationData();
   const { StationSummaryCard } = compile("../../src/StationSummaryCard.tsx", {
     "react/jsx-runtime": jsx, "react-native": native, "./station-data": data, "./i18n": compile("../../src/i18n.ts"),
     "./StationAvailability": { StationAvailability: "StationAvailability" }, "./ui": { colors: {}, styles: {}, Button: "Button" },
   });
+  return StationSummaryCard;
+}
+
+test("the selected station card exposes the public estimate; collapsed list cards stay compact", () => {
+  const StationSummaryCard = summaryCard();
   const station = { status: "Charging", name: "Station", pricePerKWh: .35, currency: "EUR", availabilityForecast: forecast(Date.now()) };
   const props = { station, language: "sq", stale: false, onOpen() {}, onNavigate() {} };
   assert.equal(nodes(StationSummaryCard({ ...props, actionsVisible: false }), n => n.type === "StationAvailability").length, 0);
   const detail = nodes(StationSummaryCard(props), n => n.type === "StationAvailability")[0];
   assert.equal(detail.props.station, station);
   assert.equal(detail.props.stale, false);
+});
+
+test("a two-connector card shows independent statuses and opens the exact number", () => {
+  const StationSummaryCard = summaryCard(), opened = [];
+  const station = { status: "Available", name: "Central", pricePerKWh: .35, connectorCount: 2,
+    connectors: [{ number: 2, status: "Charging" }, { number: 1, status: "Available" }] };
+  const props = { station, language: "sq", stale: false, onOpen: number => opened.push(number), onNavigate() {} };
+  const tree = StationSummaryCard(props);
+  const rows = nodes(tree, n => n.type === "Pressable");
+  assert.equal(rows.length, 2);
+  assert.match(JSON.stringify(tree), /1\/2 të lirë/);
+  assert.match(JSON.stringify(rows[0]), /I lirë/);
+  assert.match(JSON.stringify(rows[1]), /Në karikim/);
+  rows[1].props.onPress();
+  assert.deepEqual(opened, [2]);
+  const single = StationSummaryCard({ ...props, station: { ...station, connectorCount: 1, connectors: null } });
+  nodes(single, n => n.type === "Button" && n.props.title === "Hap karikimin")[0].props.onPress();
+  assert.deepEqual(opened, [2, 1]);
 });

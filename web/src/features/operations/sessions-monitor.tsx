@@ -42,7 +42,12 @@ export function SessionsMonitor({initial,stations,locations,language}:{initial:S
       <td role="cell" data-label={sq?"Gjendja":"Status"}><span className="session-status" data-status={s.status}>{states[s.status]?.[sq?0:1]??s.status}</span></td>
       <td role="cell" data-label={sq?"Fillimi / Fundi":"Start / End"}>{fmt(s.startedAt)}<small>{s.endedAt?fmt(s.endedAt):"—"}</small></td>
       <td role="cell" data-label={sq?"Kohëzgjatja":"Duration"}>{Math.max(0,Math.floor(((s.endedAt?Date.parse(s.endedAt):now)-Date.parse(s.startedAt))/60000))} min</td>
-      <td role="cell" data-label={sq?"Energjia (kWh)":"Energy (kWh)"}>{s.energyKWh?.toFixed(3)??"—"}</td>
+      <td role="cell" data-label={sq?"Energjia (kWh)":"Energy (kWh)"}>
+        {!s.endedAt && s.energyObservedAt === null && !s.energyKWh
+          ? <small>{sq ? "Në pritje të matjes së energjisë" : "Waiting for energy reading"}</small>
+          : s.energyKWh?.toFixed(3) ?? "—"}
+        {!s.endedAt && s.energyObservedAt && <small>{sq ? "Matja e fundit" : "Last reading"} <time dateTime={s.energyObservedAt}>{fmt(s.energyObservedAt)}</time></small>}
+      </td>
       <td role="cell" data-label={sq?"Fuqia (kW)":"Power (kW)"}>{s.powerKW??"—"}</td>
       <td role="cell" data-label={sq?"Bateria":"Battery"}>{s.stateOfCharge===null?"—":s.stateOfCharge+"%"}</td>
       <td role="cell" data-label={sq?"Tarifa / Kosto":"Tariff / Cost"}>{s.unitPriceSnapshot} {s.currency}/kWh<small>{s.cost?.toFixed(2)??"—"} {s.currency}</small></td>

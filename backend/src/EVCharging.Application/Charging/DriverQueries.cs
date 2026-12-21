@@ -22,7 +22,8 @@ public sealed record DriverStationDto(
     string? StatusSource,
     DateTimeOffset? StatusObservedAt,
     DateTimeOffset? StatusReceivedAt,
-    string? WarningCode = null
+    string? WarningCode = null,
+    IReadOnlyList<StationConnectorDto>? Connectors = null
 );
 
 public sealed record DriverHistoryDto(

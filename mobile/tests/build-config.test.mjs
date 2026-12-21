@@ -34,3 +34,8 @@ test("preview builds use installable APKs; store builds use Android App Bundles"
   assert.equal(eas.build.simulator.ios.simulator, true); assert.equal(eas.build.development.developmentClient, true);
   assert.equal(eas.cli.appVersionSource, "remote"); assert.equal(eas.build.production.autoIncrement, true);
 });
+
+test("the QR scanner defines an Android library version for Expo's release configuration", () => {
+  const gradle = readFileSync(new URL("../modules/greencharge-scanner/android/build.gradle", import.meta.url), "utf8");
+  assert.match(gradle, /\bdefaultConfig\s*\{[^{}]*\bversionName\s+\S/);
+});

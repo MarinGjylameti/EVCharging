@@ -40,6 +40,9 @@ export function chargingGuidance(view: StationCharging, language: Language, stal
     sq ? "Presim rilidhjen e pajisjes. Nëse vonon, zgjidh një pikë tjetër ose kontakto operatorin." : "Waiting for the charger to reconnect. If it takes too long, choose another station or contact the operator.");
   if (view.remoteStartPending) return message(sq ? "Në pritje të nisjes" : "Waiting for the charger",
     sq ? "Kërkesa u dërgua. Kontrollo lidhjen e makinës. Seanca shfaqet kur karikuesi konfirmon nisjen." : "Start requested. Check the cable. The session will appear when the charger confirms the start.");
+  if (view.connector?.status === "Charging" || view.connector?.status === "PausedByVehicle" || view.connector?.status === "PausedByCharger")
+    return message(sq ? "Lidhësi është në përdorim" : "Connector in use",
+      sq ? "Matjet shfaqen këtu kur konfirmohet seanca jote në këtë lidhës." : "Readings appear here once your session on this connector is confirmed.");
   if (view.station.status === "Unknown" || view.connector?.status === "Unknown")
     return message(sq ? "Në pritje të gjendjes së lidhësit" : "Waiting for connector status",
       sq ? "Pajisja është lidhur, por ende nuk ka konfirmuar gjendjen. Prit përditësimin." : "The charger is connected but has not confirmed its status yet. Wait for an update.");

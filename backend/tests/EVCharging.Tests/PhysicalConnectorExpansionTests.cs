@@ -60,6 +60,10 @@ public sealed partial class OperationsManagementTests
             }
         );
         Assert.Equal(3, unregistered[0].GetInt32());
+        var deviceUrl = $"/api/v1/admin/stations/{station.Id}/device";
+        var detected = (await admin.GetFromJsonAsync<DeviceDto>(deviceUrl))!;
+        Assert.Equal([1], detected.Connectors);
+        Assert.Equal([2], detected.UnmappedConnectors);
         station = Assert.Single(
             (await admin.GetFromJsonAsync<StationDto[]>("/api/v1/admin/stations"))!
         );
@@ -71,6 +75,12 @@ public sealed partial class OperationsManagementTests
             }
         );
         response.EnsureSuccessStatusCode();
+        var expanded = (await response.Content.ReadFromJsonAsync<StationDto>())!;
+        Assert.Equal("Available", Assert.Single(expanded.Connectors!, x => x.Number == 2).Status);
+        Assert.True((await ViewAsync(driver, station.Id, 2)).DeviceConnected);
+        var mapped = (await admin.GetFromJsonAsync<DeviceDto>(deviceUrl))!;
+        Assert.Equal([1, 2], mapped.Connectors);
+        Assert.Empty(mapped.UnmappedConnectors);
         for (var connector = 0; connector <= 2; connector++)
         {
             var status = await CallAsync(

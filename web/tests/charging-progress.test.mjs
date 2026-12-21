@@ -1,19 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
+import { stationConnectors } from "./helpers/station-connectors.mjs";
+import * as sharedAvailability from "../../shared/availability.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 function compile(path, dependencies = {}) {
-  return loadTypescript(new URL(path, import.meta.url), { "../../components/runtime-features": { useTestMode: () => true }, "../../../../shared/charging-guidance": loadTypescript(new URL("../../shared/charging-guidance.ts", import.meta.url)), ...dependencies });
+  return loadTypescript(new URL(path, import.meta.url), { "../../components/runtime-features": { useTestMode: () => true }, "../../../../shared/charging-guidance": loadTypescript(new URL("../../shared/charging-guidance.ts", import.meta.url)), "../stations/station-connectors": stationConnectors, "@/lib/availability": sharedAvailability, ...dependencies });
 }
 
 const fault = compile("../src/features/driver/charging-fault.tsx");
 const diagnostics = compile("../src/features/driver/simulator-diagnostics.tsx");
 const report = compile("../src/features/driver/charging-test-report.ts");
-const availability = compile("../src/features/driver/station-availability.tsx", {
-  "@/lib/availability": compile("../../shared/availability.ts"),
-});
+const availability = compile("../src/features/driver/station-availability.tsx");
 const estimate = compile("../../shared/charging-estimate.ts");
 const progress = compile("../src/features/driver/charging-progress.tsx", { "./charging-fault": fault, "./charging-estimate": estimate });
 const { ChargingProgress, formatChargingDuration } = progress;
@@ -191,6 +191,7 @@ test("assigned physical charger shows idle signals without a Connect action and 
   const live = { station: { id: "physical-1", code: "CP-001", name: "Real charger", address: "Address", city: "Tirana", connectorType: "CCS2", connectorCount: 2, isDemo: false, powerKW: 22, pricePerKWh: .35, currency: "EUR" },
     canConnect: false, driverAccessMode: "Demo", inUse: false, deviceConnected: true, connectionRequest: null, session: null,
     connector: { number: 2, status: "Available" }, diagnostics: { samples: [], lastCommand: { action: "Heartbeat", accepted: true, receivedAt: "2026-10-05T10:00:00Z", version: 1 } } };
+  live.station.connectors = [{ number: 1, status: "Charging" }, { number: 2, status: "Available" }];
   const { StationChargingView } = compile("../src/features/driver/station-charging-view.tsx", {
     "next/link": { default: ({ href, children }) => createElement("a", { href }, children) },
     "./use-live-snapshot": { useLiveSnapshot: (_initial, url) => { assert.match(url, /connector=2$/); return { snapshot: live, setSnapshot: () => {}, connected: true, unavailable: false }; } },
@@ -203,7 +204,20 @@ test("assigned physical charger shows idle signals without a Connect action and 
   assert.match(html, /Heartbeat/);
   assert.match(html, /assigned to you automatically/);
   assert.match(html, /href="\/driver\/stations\/physical-1\?connector=1"/);
+  assert.match(html, /<strong>Connector 1<\/strong>.*?status-charging[^>]*><\/i>Charging<\/span>/);
+  assert.match(html, /aria-current="page"[^>]*><strong>Connector 2<\/strong>.*?status-available[^>]*><\/i>Available<\/span>/);
   assert.doesNotMatch(html, /Connect to charger|only for test charge points|Open automatic simulator/);
+});
+
+test("the selected connector never inherits a different vehicle's remaining time", () => {
+  const nowMs = Date.parse("2026-12-19T19:29:00Z");
+  const station = { status: "Charging", connectorCount: 2, connectors: [{ number: 1, status: "Charging" }, { number: 2, status: "Charging" }],
+    availabilityForecast: { source: "Device", connectorId: 1, observedAt: "2026-12-19T19:29:00Z", estimatedAvailableAt: "2026-12-19T19:49:00Z" } };
+  const render = connectorNumber => renderToStaticMarkup(createElement(availability.AvailabilityCard, { station, connectorNumber, nowMs, language: "en", stale: false }));
+  assert.match(render(1), /About 20 min remaining/);
+  assert.match(render(2), /No remaining-time estimate/);
+  station.connectors[1].status = "Available";
+  assert.equal(render(2), "");
 });
 
 test("100 percent reports battery level without inventing a stop or completion time", () => {
@@ -368,7 +382,7 @@ test("another driver's charge page hides private cost, energy, battery and diagn
     "./live-update-policy": compile("../src/features/driver/live-update-policy.ts"),
   });
   const html = renderToStaticMarkup(createElement(StationChargingView, { initial: live, language: "en" }));
-  assert.match(html, /Another driver is using this charger/);
+  assert.match(html, /Another driver is using connector 1/);
   assert.match(html, /TIME REMAINING/);
   assert.doesNotMatch(html, /123.45|987.65|secret-transaction|Battery level|ESTIMATED COST|Download diagnostics|Connect to charger/);
 });

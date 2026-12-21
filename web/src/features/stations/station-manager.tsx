@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Language, Station } from "../../../../contracts/account";
+import { hasAvailableConnector } from "@/lib/availability";
 import { StationMapPicker } from "./station-map-picker";
+import { StationConnectors, stationLabels, stationStatusLabel } from "./station-connectors";
 import type { Location } from "../../../../contracts/operations";
 import { DeviceManager } from "../operations/device-manager";
 import { useOperationsLive } from "../operations/use-operations-live";
@@ -12,11 +14,6 @@ type Draft = Pick<Station, "code"|"name"|"city"|"address"|"latitude"|"longitude"
 const blank: Draft = {code:"",name:"",city:"",address:"",latitude:41.3275,longitude:19.8187,
   connectorType:"CCS2",connectorCount:1,powerKW:50,pricePerKWh:0.35,status:"Available",version:0,locationId:null,reason:""};
 const statuses: Station["status"][] = ["Available","Occupied","Charging","OutOfService","Maintenance","Unknown"];
-const labels: Record<Station["status"],{sq:string;en:string}> = {
-  Available:{sq:"E lirë",en:"Available"}, Occupied:{sq:"E zënë",en:"Occupied"},
-  Charging:{sq:"Në karikim",en:"Charging"}, OutOfService:{sq:"Jashtë funksionit",en:"Out of service"},
-  Maintenance:{sq:"Në mirëmbajtje",en:"Maintenance"}, Unknown:{sq:"Pa informacion aktual",en:"No current information"}
-};
 const formOf = (station: Station): Draft => ({code:station.code,name:station.name,city:station.city,
   address:station.address,latitude:station.latitude,longitude:station.longitude,connectorType:station.connectorType,
   connectorCount:station.connectorCount,powerKW:station.powerKW,pricePerKWh:station.pricePerKWh,
@@ -44,7 +41,7 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
   const selected = stations.find(x=>x.id===selectedId);
   const shown = stations.filter(x=>(x.name+" "+x.code+" "+x.city).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
   const active = stations.filter(x=>!x.isArchived).length;
-  const available = stations.filter(x=>!x.isArchived&&x.status==="Available").length;
+  const available = stations.filter(x=>!x.isArchived&&hasAvailableConnector(x)).length;
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(previous=>({...previous,[key]:value}));
   useEffect(() => {
     if (!selected || dirty || selected.version === draft.version) return;
@@ -104,12 +101,14 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
         aria-pressed={station.id===selectedId} disabled={busy} onClick={()=>select(station)}>
         <span className={`station-dot status-${station.status.toLowerCase()}`}/>
         <span className="station-admin-name"><strong>{station.name}</strong><small>{station.city} · {station.code}{station.isDemo?" · Demo":""}</small></span>
-        <span className="station-admin-meta">{station.powerKW} kW<small>{station.isArchived?(sq?"Arkivuar":"Archived"):labels[station.status][language]}</small></span>
+        <span className="station-admin-meta">{station.powerKW} kW<small>{station.isArchived?(sq?"Arkivuar":"Archived"):stationStatusLabel(station,language)}</small></span>
       </button>) : <p className="station-empty">{sq?"Nuk u gjet asnjë pikë.":"No stations found."}</p>}
     </section><section className="station-edit-card" ref={editorRef} tabIndex={-1} aria-label={sq ? "Detajet e pikës" : "Station details"}>
       <button type="button" className="button-outline station-mobile-back" disabled={busy} onClick={backToList}>← {sq ? "Lista e pikave" : "Station list"}</button>
       <div className="station-form-head"><span className="eyebrow">{selectedId?(sq?"DETAJET E PIKËS":"STATION DETAILS"):(sq?"PIKË E RE":"NEW STATION")}</span>
         <h2>{selected?.name ?? (sq?"Shto pikë karikimi":"Add charging station")}</h2></div>
+      {selected && !selected.isArchived && !!selected.connectors?.length &&
+        <StationConnectors station={selected} language={language} view="operations" />}
       {error&&<p role="alert" className="form-error">{error}</p>}{message&&<p role="status" className="form-success">{message}</p>}
       {(canEdit || selected) ? <form onSubmit={event=>{event.preventDefault();void send(selectedId?"update":"create");}}>
         <fieldset disabled={busy||!canEdit||selected?.isArchived} className="station-form-fields">
@@ -124,11 +123,11 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
             <small>{sq?"Kliko vendin e saktë në hartë; adresa shkruhet veçmas.":"Click the exact spot on the map; enter the address separately."}</small></div>}
           <div className="station-form-pair"><label>Latitude<input required type="number" min="-90" max="90" step="any" readOnly={!selectedId} value={locationChosen?draft.latitude:""} onChange={e=>setField("latitude",Number(e.target.value))}/></label>
             <label>Longitude<input required type="number" min="-180" max="180" step="any" readOnly={!selectedId} value={locationChosen?draft.longitude:""} onChange={e=>setField("longitude",Number(e.target.value))}/></label></div>
-          <div className="station-form-pair"><label>{sq?"Numri i lidhësve":"Connector count"}<input required type="number" min="1" max="100" value={draft.connectorCount} onChange={e=>setField("connectorCount",Number(e.target.value))}/></label>
+          <div className="station-form-pair"><label>{sq?"Numri i lidhësve":"Connector count"}<input id="station-connector-count" required type="number" min="1" max="100" value={draft.connectorCount} onChange={e=>setField("connectorCount",Number(e.target.value))}/></label>
             <label>{sq?"Fuqia (kW)":"Power (kW)"}<input required type="number" min="0.01" step="0.01" value={draft.powerKW} onChange={e=>setField("powerKW",Number(e.target.value))}/></label></div>
           <div className="station-form-pair"><label>{sq?"Çmimi (EUR/kWh)":"Price (EUR/kWh)"}<input required type="number" min="0" step="0.0001" value={draft.pricePerKWh} onChange={e=>setField("pricePerKWh",Number(e.target.value))}/></label>
             <label>{sq?"Gjendja":"Status"}<select value={draft.status} onChange={e=>setField("status",e.target.value as Station["status"])}>
-              {statuses.map(status=><option value={status} key={status}>{labels[status][language]}</option>)}</select></label></div>
+              {statuses.map(status=><option value={status} key={status}>{stationLabels[status][language]}</option>)}</select></label></div>
           <label>{sq?"Arsyeja e ndryshimit të gjendjes/çmimit":"Reason for status/price change"}<textarea required={!!selected&&(draft.status!==selected.status||draft.pricePerKWh!==selected.pricePerKWh)} minLength={3} maxLength={500} value={draft.reason} onChange={e=>setField("reason",e.target.value)}/></label>
           {selected&&selected.version!==draft.version&&<div className="form-error" role="status"><p>{sq?"Pika ka ndryshuar. Ngarko versionin e ri përpara ruajtjes.":"The station changed. Load its current version before saving."}</p><button type="button" className="button-outline" onClick={()=>select(selected)}>{sq?"Ngarko versionin e ri":"Load current version"}</button></div>}
           {canEdit&&!selected?.isArchived&&<button className="button-primary" type="submit" disabled={!selectedId&&!locationChosen || !!selected && selected.version!==draft.version}>{busy?(sq?"Duke ruajtur…":"Saving…"):(sq?"Ruaj pikën":"Save station")}</button>}

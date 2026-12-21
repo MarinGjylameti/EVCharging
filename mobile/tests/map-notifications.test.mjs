@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
 
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const history = compile("../../../shared/history.ts");
@@ -10,7 +10,7 @@ const scene = compile("../../src/map-scene.ts", { "../../shared/map-geometry": g
 const camera = compile("../../src/map-camera.ts", { "../../shared/map-geometry": geometry });
 const mapModules = { "./map-camera": camera, "./MapTile": { MapTile: "MapTile" } };
 const locationModule = { "./map-location": { readInitialLocation: async () => null } };
-const stationsData = compile("../../src/station-data.ts", { "../../shared/map-directions": directions });
+const stationsData = compileStationData();
 const notificationsData = compile("../../src/notification-data.ts", { "../../shared/history": history });
 const ui = Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Notice", "Screen"].map(name => [name, name]));
 ui.styles = {}; ui.colors = { ink: "green", muted: "gray", border: "gray", white: "white" };
@@ -77,11 +77,13 @@ test("native map renders only valid stations, fits their coordinates and exposes
     react: mapReact(state), "react/jsx-runtime": jsx, "react-native": { ...native, PanResponder: { create: () => ({ panHandlers: {} }) } },
     "../../shared/map-geometry": geometry, "./map-scene": scene, "./station-data": stationsData, "./ui": ui,
   });
-  const all = [station, { ...station, id: "invalid", latitude: NaN }];
+  const all = [{ ...station, connectors: [{ number: 1, status: "Available" }, { number: 2, status: "Charging" }] }, { ...station, id: "invalid", latitude: NaN }];
   const render = () => { state.reset(); return StationMap({ stations: all, language: "en", stale: false, selectedId: station.id, onSelect: value => selected.push(value.id), onInteraction() {} }); };
   let tree = render(); nodes(tree, n => n.type === "View" && n.props.onLayout)[0].props.onLayout({ nativeEvent: { layout: { width: 360 } } }); tree = render();
   const markers = nodes(tree, n => n.type === "Pressable" && n.props.accessibilityLabel?.includes("Central"));
   assert.equal(markers.length, 1); markers[0].props.onPress(); assert.deepEqual(selected, ["station"]);
+  assert.match(markers[0].props.accessibilityLabel, /1\/2 available/);
+  assert.equal(nodes(markers[0], n => n.type === "Text")[0].props.children, "1/2");
   assert.equal(markers[0].props.accessibilityState.selected, true);
   const tiles = nodes(tree, n => n.type === "MapTile"); assert.ok(tiles.length > 0 && tiles.length < 16);
   assert.match(tiles[0].props.url, /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
@@ -132,7 +134,7 @@ function stationsScreen() {
     "./ui": ui, "./i18n": i18n, "./station-data": stationsData, "./StationMap": { StationMap: "StationMap" },
     "./StationSummaryCard": { StationSummaryCard: "StationSummaryCard" }, "./map-preference": { readMapProvider: async () => "google" },
   });
-  return { opened, render: stations => { state.reset(); return StationsScreen({ stations, language: "en", refresh() {}, onSelect: id => opened.push(id) }); } };
+  return { opened, render: stations => { state.reset(); return StationsScreen({ stations, language: "en", refresh() {}, onSelect: (id, connector) => opened.push([id, connector]) }); } };
 }
 
 test("all station filters start hidden, preserve applied choices when collapsed, and can be reset", () => {
@@ -171,7 +173,7 @@ test("station selection reveals current details and only the explicit charging a
   tree = render([station, { ...stations[1], status: "Occupied" }]);
   assert.equal(nodes(tree, n => n.type === "StationSummaryCard")[0].props.station.status, "Occupied");
   assert.equal(scrolls.length, 1);
-  detail.props.onOpen(); assert.deepEqual(opened, ["second"]);
+  detail.props.onOpen(2); assert.deepEqual(opened, [["second", 2]]);
   detail.props.onClose(); assert.equal(nodes(render(stations), n => n.type === "StationSummaryCard").length, 0);
 });
 

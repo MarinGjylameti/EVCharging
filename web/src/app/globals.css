@@ -262,6 +262,13 @@
 }
 .charging-waiting{display:flex;justify-content:space-between;gap:12px;padding:14px;margin:10px 0;border-radius:8px;background:#edf4e8;font-size:13px;line-height:1.6}
 .station-dot.status-unknown{background:#a1aba5}.status-text-unknown{color:#68766d}.map-pin.status-unknown{background:#778880}
+.map-pin .connector-count { background: #fff; color: #17362d; border-radius: 7px; padding: 2px 3px; font-size: 12px; font-weight: 700; letter-spacing: -.4px; }
+.station-connectors { list-style: none; display: grid; gap: 8px; margin: 0 0 18px; padding: 0; }
+.charge-point-page .station-connectors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.station-connectors > * { display: flex; align-items: center; gap: 10px; padding: 11px 12px; min-height: 46px; border-radius: 9px; border: 1px solid #dce6dc; background: #fff; color: #204637; font-size: 12px; text-decoration: none; }
+.station-connectors a:hover, .station-connectors a[aria-current=page] { background: #edf8f0; border-color: #347950; }
+.station-connectors span { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 11px; line-height: 1.4; }
+.station-connectors b { font-size: 18px; line-height: 1; }
 @media(max-width:650px){.charging-panel{padding:18px;margin-bottom:20px}.charging-panel .driver-section-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}.charging-session{padding:16px}.charging-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.charging-test-controls button{width:100%}.charging-waiting{align-items:flex-start}.charging-state{line-height:1.5}}
 
 /* Public account registration */

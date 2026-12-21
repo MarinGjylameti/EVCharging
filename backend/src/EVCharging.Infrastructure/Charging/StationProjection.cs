@@ -1,3 +1,4 @@
+using EVCharging.Application.Charging;
 using EVCharging.Domain.Charging;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -6,10 +7,68 @@ namespace EVCharging.Infrastructure.Charging;
 
 public sealed class StationProjection(ChargingDbContext db, TimeProvider clock)
 {
+    internal static async Task<Dictionary<Guid, StationConnectorDto[]>> ReadConnectorsAsync(
+        ChargingDbContext context,
+        IReadOnlyCollection<ChargingStation> stations,
+        CancellationToken ct
+    )
+    {
+        var physical = stations.Where(x => !x.IsDemo && !x.IsArchived).ToDictionary(x => x.Id);
+        if (physical.Count == 0)
+            return [];
+        var ids = physical.Keys.ToArray();
+        var ports = await context
+            .ChargingConnectors.AsNoTracking()
+            .Where(c => ids.Contains(c.StationId))
+            .Select(c => new
+            {
+                Connector = c,
+                Active = context.ChargingSessions.Any(s =>
+                    s.ConnectorId == c.Id && s.EndedAt == null
+                ),
+            })
+            .ToListAsync(ct);
+        return ports
+            .GroupBy(x => x.Connector.StationId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    g.OrderBy(x => x.Connector.Number)
+                        .Select(x => new StationConnectorDto(
+                            x.Connector.Number,
+                            PublicState(physical[g.Key], x.Connector, x.Active).ToString()
+                        ))
+                        .ToArray()
+            );
+    }
+
+    private static PointState PublicState(
+        ChargingStation station,
+        ChargingConnector port,
+        bool active
+    )
+    {
+        if (station.ManualRestriction == ManualRestriction.Maintenance)
+            return PointState.Maintenance;
+        if (station.ManualRestriction == ManualRestriction.OutOfService)
+            return PointState.OutOfService;
+        if (!port.IsOnline)
+            return PointState.Unknown;
+        if (port.Status == ChargingState.Available && active)
+            return PointState.Occupied;
+        if (
+            port.Status == ChargingState.Available
+            && port.DeviceStatus is "Unavailable" or "Faulted"
+        )
+            return PointState.OutOfService;
+        return Map(port.Status);
+    }
+
     public async Task RefreshAsync(
         Guid stationId,
         CancellationToken ct,
-        AvailabilityForecast? reportedEstimate = null
+        AvailabilityForecast? reportedEstimate = null,
+        bool connectorChanged = false
     )
     {
         var station = await db.Stations.SingleOrDefaultAsync(
@@ -34,13 +93,10 @@ public sealed class StationProjection(ChargingDbContext db, TimeProvider clock)
             .DistinctBy(x => x.Id)
             .Where(x => x.EndedAt == null)
             .ToList();
-        var active = sessions.Select(x => x.ConnectorId).ToArray();
+        var active = sessions.Select(x => x.ConnectorId).ToHashSet();
         var states = connectors
-            .Select(x =>
-                !x.IsOnline ? PointState.Unknown
-                : x.Status == ChargingState.Available && active.Contains(x.Id) ? PointState.Occupied
-                : Map(x.Status)
-            )
+            .OrderBy(x => x.Number)
+            .Select(x => (x.Number, Status: PublicState(station, x, active.Contains(x.Id))))
             .ToArray();
         var normal =
             new[]
@@ -51,7 +107,7 @@ public sealed class StationProjection(ChargingDbContext db, TimeProvider clock)
                 PointState.Unknown,
             }
                 .Cast<PointState?>()
-                .FirstOrDefault(x => states.Contains(x!.Value))
+                .FirstOrDefault(x => states.Any(port => port.Status == x))
             ?? (states.Length == 0 ? PointState.Unknown : PointState.OutOfService);
         var status = station.ManualRestriction switch
         {
@@ -67,7 +123,8 @@ public sealed class StationProjection(ChargingDbContext db, TimeProvider clock)
         var statusChanged =
             station.Status != status
             || station.StatusSource != "Device"
-            || station.WarningCode != warning;
+            || station.WarningCode != warning
+            || !station.IsDemo && connectorChanged;
         station.Status = status;
         var saved = AvailabilityForecastRules.ForDriver(station, now);
         var forecasts = connectors
@@ -146,7 +203,15 @@ public sealed class StationProjection(ChargingDbContext db, TimeProvider clock)
             station.Id,
             station.Version,
             now,
-            station: ChargingRealtime.StationDto(station, now),
+            station: ChargingRealtime.StationDto(
+                station,
+                now,
+                station.IsDemo
+                    ? null
+                    : states
+                        .Select(x => new StationConnectorDto(x.Number, x.Status.ToString()))
+                        .ToArray()
+            ),
             telemetryOnly: !statusChanged
         );
     }

@@ -1,4 +1,5 @@
 import type { ChargingCommandResult, ChargingDiagnostics, ChargingRealtimeEvent, DriverLiveSnapshot, StationCharging } from "../../../../contracts/account";
+import { connectorStatus } from "@/lib/availability";
 
 export type LiveUpdate<T> = { snapshot: T; refreshUrl?: string } | { refreshUrl: string } | null;
 export type LivePolicy<T> = {
@@ -54,10 +55,13 @@ export const chargingLivePolicy: LivePolicy<StationCharging> = {
     if (event.eventType === "StationChanged") {
       if (!event.station) return { refreshUrl };
       if (event.station.version < current.station.version) return null;
-      const changed = event.station.status !== current.station.status;
+      const selectedStatus = (station: StationCharging["station"]) =>
+        number && station.connectors?.length ? connectorStatus(station, number) : station.status;
+      const status = selectedStatus(event.station);
+      const changed = status !== selectedStatus(current.station);
       const ownActive = current.session?.stoppedAt === null;
       return { snapshot: { ...current, station: event.station },
-        ...(changed || !ownActive && !current.inUse && event.station.status === "Charging" ? { refreshUrl } : {}) };
+        ...(changed || !ownActive && !current.inUse && status === "Charging" ? { refreshUrl } : {}) };
     }
     if (event.command && event.eventType === "DeviceCommandChanged") {
       if (commandIsOlder(current.diagnostics?.lastCommand, event.command)) return null;

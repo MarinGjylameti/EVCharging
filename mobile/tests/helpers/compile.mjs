@@ -30,6 +30,12 @@ export function compile(path, dependencies = {}) {
   module._compile(output.outputText, module.filename);
   return module.exports;
 }
+export function compileStationData() {
+  return compile("../../src/station-data.ts", {
+    "../../shared/map-directions": compile("../../../shared/map-directions.ts"),
+    "../../shared/availability": compile("../../../shared/availability.ts"),
+  });
+}
 export const jsx = { jsx: (type, props, key) => ({ type, props, key }), jsxs: (type, props, key) => ({ type, props, key }), Fragment: "Fragment" };
 export function syntaxErrors(sourceUrl) {
   const source = fileURLToPath(sourceUrl);

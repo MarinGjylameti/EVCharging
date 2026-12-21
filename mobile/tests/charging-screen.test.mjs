@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
 const station = { id: "14eedf70-4774-4b4d-808e-8f91dbbc13ce", name: "Station", address: "Address", city: "Tirana", status: "Available", connectorType: "CCS2", connectorCount: 1, powerKW: 50, pricePerKWh: .75, currency: "EUR" };
 function screen(read, options = {}) {
   const state = hooks(); let refresh, clock;
   const { StationChargingScreen } = compile("../../src/StationChargingScreen.tsx", {
     react: state.react, "react/jsx-runtime": jsx, "react-native": { ActivityIndicator: "ActivityIndicator", Pressable: "Pressable", Text: "Text", View: "View" },
     "./api": { request: read }, "./config": compile("../../src/config.ts"), "./i18n": compile("../../src/i18n.ts"),
-    "./station-data": compile("../../src/station-data.ts", { "../../shared/map-directions": compile("../../../shared/map-directions.ts") }), "../../shared/charging-guidance": compile("../../../shared/charging-guidance.ts"),
+    "./station-data": compileStationData(), "../../shared/charging-guidance": compile("../../../shared/charging-guidance.ts"),
     "./ChargingProgressCard": { ChargingProgressCard: "ChargingProgressCard" },
     "./use-foreground-poll": { useForegroundPoll: (run, interval, enabled) => { if (interval === 5000) refresh = run; else clock = enabled ? run : undefined; } },
     "./ui": { Button: "Button", Card: "Card", Chip: "Chip", Notice: "Notice", Screen: "Screen", colors: {}, styles: {} },
@@ -37,9 +37,41 @@ test("returning to a charge loads its actual connector and manual changes update
   assert.match(calls.at(-1), /connector=1$/);
 });
 
+test("connector 2 shows a busy status before confirmation and then only its own live readings", async () => {
+  const snapshot = {
+    station: { ...station, connectorCount: 2, connectors: [{ number: 1, status: "Available" }, { number: 2, status: "Charging" }] },
+    connector: { number: 2, status: "Charging" }, deviceConnected: true, inUse: false, driverAccessMode: "Card", session: null,
+  };
+  let offline = false;
+  const app = screen(async () => { if (offline) throw new Error("service_unavailable"); return snapshot; }, { initialConnector: 2 });
+  app.render(); await app.refresh();
+  const tree = app.render();
+  const chips = nodes(tree, n => n.type === "Chip");
+  assert.deepEqual(chips.map(n => n.props.title), ["Connector 1 · Available", "Connector 2 · Charging"]);
+  assert.equal(chips[1].props.selected, true);
+  assert.match(JSON.stringify(tree), /Connector in use/);
+  assert.doesNotMatch(JSON.stringify(tree), /How to start charging/);
+  const card = () => nodes(app.render(), n => n.type === "ChargingProgressCard")[0];
+  assert.equal(card(), undefined);
+  snapshot.session = { id: "session", status: "Charging", connectorId: 2, stoppedAt: null, energyKWh: 21.09, powerKW: 35.1, stateOfCharge: 37 };
+  await app.refresh();
+  assert.equal(card().props.session, snapshot.session);
+  chips[1].props.onPress();
+  assert.equal(card().props.session.energyKWh, 21.09);
+  offline = true;
+  await assert.rejects(app.refresh(), /service_unavailable/);
+  assert.doesNotMatch(JSON.stringify(app.render()), /Connector 1 · Available|Connector 2 · Charging/);
+  offline = false;
+  await app.refresh();
+  assert.equal(nodes(app.render(), n => n.type === "Chip")[1].props.title, "Connector 2 · Charging");
+  chips[0].props.onPress();
+  app.render(); await app.refresh();
+  assert.equal(card(), undefined);
+});
+
 test("a personal session displays its tariff snapshot instead of a later station price", async () => {
   const app = screen(async () => ({ station, deviceConnected: true, canConnect: false, inUse: false, connectionRequest: null,
-    session: { id: "session", status: "Charging", stoppedAt: null, startedAt: "2026-10-18T10:00:00Z", unitPricePerKWh: .35, currency: "EUR", energyKWh: 1, powerKW: 22, stateOfCharge: null, cost: .35 } }));
+    session: { id: "session", connectorId: 1, status: "Charging", stoppedAt: null, startedAt: "2026-10-18T10:00:00Z", unitPricePerKWh: .35, currency: "EUR", energyKWh: 1, powerKW: 22, stateOfCharge: null, cost: .35 } }));
   app.render(); await app.refresh();
   const values = nodes(app.render(), n => n.type === "Text").map(n => [n.props.children].flat().join(""));
   assert.ok(values.includes("0.35 EUR / kWh")); assert.ok(!values.includes("0.75 EUR / kWh"));
@@ -47,7 +79,7 @@ test("a personal session displays its tariff snapshot instead of a later station
 
 test("confirmed completion immediately removes the shortcut; pauses and another driver's session cannot", async () => {
   const ended = [];
-  let value = { station, inUse: false, session: { id: "mine", stoppedAt: null, status: "PausedByVehicle" } };
+  let value = { station, inUse: false, session: { id: "mine", connectorId: 1, stoppedAt: null, status: "PausedByVehicle" } };
   const app = screen(async () => value, { onSessionEnded: id => ended.push(id) });
   app.render(); await app.refresh(); assert.deepEqual(ended, []);
   value = { ...value, session: { ...value.session, status: "Completed", stoppedAt: "2026-10-18T14:30:00Z" } };
@@ -60,7 +92,7 @@ test("charging card receives fresh time, polling failures and recovery; another 
   const time = Date.parse("2026-10-18T10:00:00Z");
   t.mock.timers.enable({ apis: ["Date"], now: time });
   let failure = false;
-  const snapshot = { station, canConnect: false, inUse: false, session: { id: "session", stoppedAt: null, status: "Charging" } };
+  const snapshot = { station, canConnect: false, inUse: false, session: { id: "session", connectorId: 1, stoppedAt: null, status: "Charging" } };
   const app = screen(async () => { if (failure) throw new Error("service_unavailable"); return snapshot; });
   const card = () => nodes(app.render(), n => n.type === "ChargingProgressCard")[0];
   app.render(); await app.refresh();

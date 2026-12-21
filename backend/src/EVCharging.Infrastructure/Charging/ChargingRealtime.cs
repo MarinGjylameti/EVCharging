@@ -104,7 +104,11 @@ internal static class ChargingRealtime
             connector.Number
         );
 
-    public static DriverStationDto StationDto(ChargingStation station, DateTimeOffset now) =>
+    public static DriverStationDto StationDto(
+        ChargingStation station,
+        DateTimeOffset now,
+        IReadOnlyList<StationConnectorDto>? connectors
+    ) =>
         new(
             station.Id,
             station.Code,
@@ -125,7 +129,8 @@ internal static class ChargingRealtime
             station.StatusSource,
             station.StatusObservedAt,
             station.StatusReceivedAt,
-            station.WarningCode
+            station.WarningCode,
+            connectors
         );
 
     public static DriverChargingSession SessionDto(

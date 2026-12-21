@@ -62,6 +62,15 @@ test("a successful QR request opens the scanned connector and leaves session con
   app.cleanup();
 });
 
+test("the station picker opens the chosen connector without resetting to the first one", async () => {
+  const app = await harness(async path => defaults(path));
+  find(app.render(), "StationsScreen")[0].props.onSelect("target", 2);
+  const screen = find(app.render(), "StationChargingScreen")[0];
+  assert.equal(screen.props.stationId, "target");
+  assert.equal(screen.props.initialConnector, 2);
+  app.cleanup();
+});
+
 test("cold start reveals stations and charging while the inbox is still pending", async () => {
   let finishInbox;
   const app = await harness(path => path === "/me/notifications" ? new Promise(resolve => { finishInbox = resolve; }) : Promise.resolve(defaults(path)));

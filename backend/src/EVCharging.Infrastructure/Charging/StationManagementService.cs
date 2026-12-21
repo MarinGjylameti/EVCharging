@@ -1,6 +1,7 @@
 using EVCharging.Application.Charging;
 using EVCharging.Application.Common;
 using EVCharging.Domain.Charging;
+using EVCharging.Infrastructure.Charging.Ocpp;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,7 @@ public sealed class StationManagementService(
     TimeProvider clock,
     StationEventSignal events,
     StationProjection projection,
+    OcppStationProjection hardwareProjection,
     OperationsAccess access,
     OperationsNotifications notifications
 ) : IStationManagement
@@ -25,7 +27,15 @@ public sealed class StationManagementService(
             .ThenBy(station => station.Name)
             .ToListAsync(ct);
 
-        return stations.Select(StationDto.From).ToArray();
+        var connectors = await StationProjection.ReadConnectorsAsync(db, stations, ct);
+        return stations
+            .Select(station =>
+                StationDto.From(station) with
+                {
+                    Connectors = connectors.GetValueOrDefault(station.Id),
+                }
+            )
+            .ToArray();
     }
 
     public async Task<StationDto> CreateAsync(
@@ -100,10 +110,10 @@ public sealed class StationManagementService(
             );
         if (input.Reason?.Length > 500)
             throw new RequestFailure(400, "invalid_reason", "Use up to 500 characters.");
-        if (data.ConnectorCount != station.ConnectorCount)
-            await ExpandPhysicalConnectorsAsync(station, data.ConnectorCount, ct);
         if (await db.Stations.AnyAsync(other => other.Code == data.Code && other.Id != id, ct))
             throw new RequestFailure(409, "station_code_taken", "The station code already exists.");
+        if (data.ConnectorCount != station.ConnectorCount)
+            await ExpandPhysicalConnectorsAsync(station, data.ConnectorCount, ct);
 
         Apply(station, data);
         station.LocationId = input.LocationId;
@@ -112,7 +122,18 @@ public sealed class StationManagementService(
             AddPrice(actorId, station, before.PricePerKWh, input.Reason!.Trim());
         // Keep device availability and manual restrictions in the same projection.
         if (await db.ChargingConnectors.AnyAsync(x => x.StationId == station.Id, ct))
+        {
+            if (data.ConnectorCount > before.ConnectorCount)
+            {
+                await db.SaveChangesAsync(ct);
+                await hardwareProjection.ApplyMappedReportsAsync(
+                    station.Id,
+                    before.ConnectorCount + 1,
+                    ct
+                );
+            }
             await projection.RefreshAsync(station.Id, ct);
+        }
         else
             StageChange(station);
         access.Audit(
@@ -141,11 +162,15 @@ public sealed class StationManagementService(
                 ct
             );
         await db.SaveChangesAsync(ct);
+        var connectors = await StationProjection.ReadConnectorsAsync(db, [station], ct);
         if (transaction is not null)
             await transaction.CommitAsync(ct);
         events.Notify();
 
-        return StationDto.From(station);
+        return StationDto.From(station) with
+        {
+            Connectors = connectors.GetValueOrDefault(station.Id),
+        };
     }
 
     public async Task<StationDto> ArchiveAsync(
@@ -308,7 +333,7 @@ public sealed class StationManagementService(
             clock.GetUtcNow(),
             station: station.IsArchived
                 ? null
-                : ChargingRealtime.StationDto(station, clock.GetUtcNow())
+                : ChargingRealtime.StationDto(station, clock.GetUtcNow(), null)
         );
 
     private void AddPrice(Guid actorId, ChargingStation station, decimal? before, string reason) =>

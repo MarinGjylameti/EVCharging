@@ -2,8 +2,31 @@
 import { TableScrollHint } from "../../components/table-scroll-hint";
 import { useEffect, useState } from "react";
 import type { Language } from "../../../../contracts/account";
-import type { ApplicationLogPage, ApplicationLogHistory } from "../../../../contracts/operations";
+import type { ApplicationLogEntry, ApplicationLogPage, ApplicationLogHistory } from "../../../../contracts/operations";
 import { operations, failure } from "./api";
+
+function UnmappedConnectors({entries, sq}: {entries: ApplicationLogEntry[]; sq: boolean}) {
+  const devices = new Map<string, Set<number>>();
+  for (const {source, identity, context} of entries) {
+    if (source !== "OCPP" || !identity || context?.eventName !== "message_committed"
+      || (context.action !== "StatusNotification" && context.action !== "StartTransaction")
+      || !context.connectorNumber || context.connectorNumber < 1
+      || context.stationId !== null || context.connectorId !== null) continue;
+    const ports = devices.get(identity) ?? new Set<number>();
+    ports.add(context.connectorNumber);
+    devices.set(identity, ports);
+  }
+  if (!devices.size) return null;
+  return <aside className="operations-note">
+    <strong>{sq ? "Lidhës pa pikë në këto loge" : "Unmapped connectors in these logs"}</strong>
+    <ul>{Array.from(devices, ([identity, ports]) =>
+      <li key={identity}>{identity} · {sq ? "Lidhësit" : "Connectors"} {Array.from(ports).sort((a,b) => a-b).join(", ")}</li>
+    )}</ul>
+    {sq ? "Mesazhet u ruajtën pa u lidhur me një pikë. Para provës tjetër, kur karikuesi të jetë i lirë, verifiko Charge Point ID dhe numrin e lidhësve te Karikuesi fizik." :
+      "These messages were saved without a station. Before the next test, check the Charge Point ID and connector count under Physical charger while the charger is idle."}{" "}
+    <a className="inline-link" href="/dashboard/stations">{sq ? "Menaxho pikat" : "Manage stations"}</a>
+  </aside>;
+}
 
 export function ApplicationLogs({language}:{language:Language}) {
   const sq=language==="sq";
@@ -65,6 +88,7 @@ export function ApplicationLogs({language}:{language:Language}) {
       <div className="operations-filter-actions"><button type="submit" className="button-primary" disabled={busy}>{sq?"Filtro / Rifresko":"Filter / Refresh"}</button></div>
     </form>
     {error&&<p className="form-error" role="alert">{error}</p>}
+    {page && <UnmappedConnectors entries={page.entries} sq={sq}/>}
     {history&&(history.storage.failureCode||history.storage.dropped>0)&&<p className="form-error" role="alert">{sq?"Ruajtja e logeve ka pasur problem. Kontrollo edhe loget e Render-it.":"Log persistence has encountered a problem. Check Render logs as well."} {history.storage.failureCode} · {sq?"Të paruajtura nga radha e plotë":"Dropped from full queue"}: {history.storage.dropped}</p>}
     <div className="operations-log-toolbar">
       <div className="operations-log-status">

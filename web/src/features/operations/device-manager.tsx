@@ -37,6 +37,12 @@ export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canA
   return <section className="operations-device"><h3>{sq?"Karikuesi fizik":"Physical charger"}</h3>{error&&<p className="form-error" role="alert">{error}</p>}
     {!loaded?<p>{sq?"Duke lexuar pajisjen…":"Loading device…"}</p>:device?<>
       <p><strong>{device.identity}</strong> · {device.isOnline?(sq?"I lidhur":"Connected"):(sq?"I shkëputur":"Disconnected")} · {live?(sq?"Përditësime aktive":"Live updates"):(sq?"Duke rilidhur përditësimet":"Reconnecting updates")}</p>
+      {!!device.unmappedConnectors?.length && <p className="form-error" role="alert">
+        {sq ? "Karikuesi ka raportuar lidhës të paregjistruar" : "The charger reported unmapped connectors"} ({device.unmappedConnectors.join(", ")}).
+        {!disabled && <> {sq ? "Kontrollo numrat në pajisje. Kur të kenë përfunduar të gjitha karikimet, rrit " : "Check the numbers on the charger. Once all sessions have ended, increase the "}
+          <a href="#station-connector-count">{sq ? "numrin e lidhësve" : "connector count"}</a>
+          {sq ? " dhe ruaj pikën." : " and save the station."}</>}
+      </p>}
       <dl className="operations-details"><dt>{sq?"Seriali":"Serial"}</dt><dd>{device.serialNumber||"—"}</dd><dt>OCPP</dt><dd>{device.protocol}</dd><dt>{sq?"Lidhësit":"Connectors"}</dt><dd>{device.connectors.join(", ")}</dd><dt>{sq?"Mesazhi i fundit":"Last message"}</dt><dd>{device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString(sq?"sq-AL":"en-GB"):"—"}</dd><dt>{sq?"Identifikues të autorizuar":"Authorized identifiers"}</dt><dd>{device.authorizedTagCount}</dd></dl>
       <form onSubmit={e=>{e.preventDefault();void updateIdentity();}}><fieldset className="station-form-fields" disabled={busy||disabled}>
         <label>Charge Point ID<input required pattern="[A-Za-z0-9_-]{2,40}" maxLength={40} value={editedIdentity??device.identity} onChange={e=>{setEditedIdentity(e.target.value);setIdentitySaved(false);}}/></label>

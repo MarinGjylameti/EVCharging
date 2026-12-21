@@ -11,6 +11,7 @@ import { ChargingFault } from "./charging-fault";
 import { SimulatorDiagnostics } from "./simulator-diagnostics";
 import { createChargingTestReport, downloadChargingTestReport } from "./charging-test-report";
 import { AvailabilityCard } from "./station-availability";
+import { StationConnectors } from "../stations/station-connectors";
 import { blockingConnection, blockingConnectionGuidance, chargingGuidance } from "../../../../shared/charging-guidance";
 
 export function StationChargingView({ initial, language }: { initial: StationCharging; language: Language }) {
@@ -86,15 +87,12 @@ export function StationChargingView({ initial, language }: { initial: StationCha
     </div><span className={`charging-live ${connected && !unavailable ? "is-live" : ""}`} role="status"><i aria-hidden="true" />{connected && !unavailable ? (sq ? "Përditësime aktive" : "Live updates") : (sq ? "Po rilidhet…" : "Reconnecting…")}</span></div>
     <div className="charge-point-specs">
       <span><small>{sq ? "PIKA" : "POINT"}</small><strong>{station.code}</strong></span>
-      <span><small>{sq ? "LIDHËSI" : "CONNECTOR"}</small><strong>{station.connectorType}</strong></span>
+      <span><small>{sq ? "LIDHËSI" : "CONNECTOR"}{station.connectorCount > 1 ? ` ${selectedConnector}` : ""}</small><strong>{station.connectorType}</strong></span>
       <span><small>{sq ? "FUQIA E PIKËS" : "CHARGER RATING"}</small><strong>{number(station.powerKW)} kW</strong></span>
       <span><small>{sq ? "TARIFA" : "TARIFF"}</small><strong>{number(session?.unitPricePerKWh ?? station.pricePerKWh)} {session?.currency ?? station.currency} / kWh</strong></span>
     </div>
-    {!station.isDemo && station.connectorCount > 1 && <nav className="operations-actions" aria-label={sq ? "Zgjidh lidhësin" : "Choose connector"}>
-      {Array.from({length: station.connectorCount}, (_, i) => i + 1).map(number => <Link key={number}
-        className="button-outline" aria-current={number === selectedConnector ? "page" : undefined}
-        href={`/driver/stations/${stationId}?connector=${number}`}>{sq ? "Lidhësi" : "Connector"} {number}</Link>)}
-    </nav>}
+    {!station.isDemo && station.connectorCount > 1 &&
+      <StationConnectors station={station} language={language} view="driver" selectedConnector={selectedConnector} />}
     {driverAccessMode === "Demo" && <p className="charge-point-notice">{sq ? "Demonstrim: sinjalet dhe karikimet e reja të kësaj pajisjeje të caktohen automatikisht. Nuk ke nevojë të shtypësh Lidhu." : "Demonstration: device signals and new charges are assigned to you automatically. You do not need to press Connect."}</p>}
     {error && !(error === connectionConflictMessage && snapshot.blockingConnection !== undefined && !blocker) && <div className="form-error" role="alert">{error}</div>}
     {blocker && blockerGuidance && <section className="charge-waiting-card" aria-labelledby="charge-blocker-title">
@@ -109,9 +107,11 @@ export function StationChargingView({ initial, language }: { initial: StationCha
     </section>}
     {!active && snapshot.connector?.faultCode && <ChargingFault code={snapshot.connector.faultCode} info={snapshot.connector.faultInfo} language={language} status={snapshot.connector.status} />}
     {testMode && !active && snapshot.connector && <p className="charge-point-notice" role="status">{sq ? "Statusi i lidhësit" : "Connector status"}: {chargingLabels[snapshot.connector.status]?.[sq ? 0 : 1] ?? snapshot.connector.status}</p>}
-    {snapshot.inUse && !active && <p className="charge-point-notice" role="status">{sq ? "Pika po përdoret nga një drejtues tjetër. Karikimi i tij nuk shfaqet në llogarinë tënde." : "Another driver is using this charger. Their session is private."}</p>}
+    {snapshot.inUse && !active && <p className="charge-point-notice" role="status">{sq
+      ? `Lidhësi ${selectedConnector} po përdoret nga një drejtues tjetër. Karikimi i tij nuk shfaqet në llogarinë tënde.`
+      : `Another driver is using connector ${selectedConnector}. Their session is private.`}</p>}
     {session ? <ChargingProgress session={session} language={language} now={now || Date.parse(session.startReceivedAt ?? session.startedAt)} stale={unavailable} />
-      : snapshot.inUse ? <AvailabilityCard station={station} language={language} nowMs={now || null} stale={unavailable || !connected}/>
+      : snapshot.inUse ? <AvailabilityCard station={station} connectorNumber={selectedConnector} language={language} nowMs={now || null} stale={unavailable || !connected}/>
       : blocker ? null
       : <section className="charge-waiting-card" aria-labelledby="charge-wait-title">
         <div className={`charge-wait-icon ${waiting && snapshot.deviceConnected && !requestExpired ? "is-ready" : ""}`} aria-hidden="true">ϟ</div>

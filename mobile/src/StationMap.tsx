@@ -4,7 +4,7 @@ import type { Language, Station } from "../../contracts/account";
 import { fromWorldPixels, pinchMapView, toWorldPixels, validCoordinates, type Coordinates, type MapView, type WorldPoint } from "../../shared/map-geometry";
 import { mapScene, mapTranslation } from "./map-scene";
 import { fitMobileMap, initialMapView, type MapSession } from "./map-camera";
-import { stationState } from "./station-data";
+import { stationState, stationSummaryState } from "./station-data";
 import { MapTile } from "./MapTile";
 import { Button, Notice, colors } from "./ui";
 
@@ -128,11 +128,13 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
       {width > 0 && points.map(station => {
         const point = toWorldPixels(station, view.zoom), left = point.x - center.x + width / 2 - 22, top = point.y - center.y + height / 2 - 22;
         if (left < scene.left - 44 || left > scene.right || top < scene.top - 44 || top > scene.bottom) return null;
-        const status = stationState(station.status, language);
+        const status = stationSummaryState(station, language);
         const selected = selectedId === station.id;
         return <Pressable key={station.id} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${station.name}, ${stale ? (sq ? "gjendja e fundit: " : "last status: ") : ""}${status.text}. ${sq ? "Shiko detajet" : "View details"}`} onPress={() => onSelect(station)}
           style={{ position: "absolute", left: left - scene.left, top: top - scene.top, width: 44, height: 44, zIndex: selected ? 2 : 1, alignItems: "center", justifyContent: "center" }}>
-          <View style={{ width: selected ? 44 : 40, height: selected ? 44 : 40, borderRadius: 22, borderWidth: selected ? 4 : 3, borderColor: selected ? colors.lime : "white", backgroundColor: stale ? colors.muted : status.color, alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#153b2d", shadowOpacity: .28, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } }}><Text style={{ color: "white", fontSize: 22, fontWeight: "800" }}>{station.status === "OutOfService" ? "×" : station.status === "Maintenance" ? "Ⅱ" : station.status === "Unknown" ? "?" : "ϟ"}</Text></View>
+          <View style={{ width: selected ? 44 : 40, height: selected ? 44 : 40, borderRadius: 22, borderWidth: selected ? 4 : 3, borderColor: selected ? colors.lime : "white", backgroundColor: stale ? colors.muted : status.color, alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#153b2d", shadowOpacity: .28, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: "white", fontSize: status.count ? 15 : 22, fontWeight: "800" }}>{status.count ?? (station.status === "OutOfService" ? "×" : station.status === "Maintenance" ? "Ⅱ" : station.status === "Unknown" ? "?" : "ϟ")}</Text>
+          </View>
         </Pressable>;
       })}
       {width > 0 && locationPoint && <View pointerEvents="none" accessible accessibilityLabel={sq ? "Vendndodhja jote në hapje" : "Your location at opening"}

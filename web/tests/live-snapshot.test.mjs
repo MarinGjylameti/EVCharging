@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
+import * as availability from "../../shared/availability.ts";
 
-const policyExports = loadTypescript(new URL("../src/features/driver/live-update-policy.ts", import.meta.url));
+const policyExports = loadTypescript(new URL("../src/features/driver/live-update-policy.ts", import.meta.url), { "@/lib/availability": availability });
 
 test("charger details ignore other connectors and preserve the selected connector during recovery",()=>{
   const policy=policyExports.chargingLivePolicy;
@@ -213,6 +214,33 @@ const station = { id: "station-1", version: 1, status: "Available" };
 const session = { id: "session-1", version: 1, startedAt: "2026-10-02T12:00:00Z", startReceivedAt: "2026-10-02T12:00:01Z",
   status: "Charging", stoppedAt: null, energyKWh: 0 };
 const charging = { station, session: null, connectionRequest: { id: "claim", state: "Waiting" }, deviceConnected: true, inUse: false };
+
+test("a second connector starting and stopping refreshes its ownership even when the first remains available", async t => {
+  const connector1 = { number: 1, status: "Available" };
+  const point = (version, status) => ({ ...station, version, connectorCount: 2, connectors: [connector1, { number: 2, status }] });
+  const initial = { ...charging, station: point(1, "Available"), connector: { number: 2, status: "Available" } };
+  const h = mount(t, "station-1", initial, policyExports.chargingLivePolicy);
+  await h.resolveData(initial);
+  const start = event("StationChanged", { entityType: "ChargingStation", station: point(2, "Charging"), entityVersion: 2 });
+  h.changed(start);
+  await h.advance(0);
+  assert.equal(h.requests[1].url, "/api/driver/stations/station-1/charging?connector=2");
+  await h.resolveData({ ...initial, station: start.station, inUse: true });
+  assert.equal(h.state[0].inUse, true);
+  const stop = event("StationChanged", { entityType: "ChargingStation", station: point(3, "Available"), entityVersion: 3 });
+  h.changed(stop);
+  await h.advance(0);
+  assert.equal(h.requests[2].url, h.requests[1].url);
+  await h.resolveData({ ...initial, station: stop.station });
+  assert.equal(h.state[0].inUse, false);
+  const other = policyExports.chargingLivePolicy.event({ ...initial, connector: connector1 }, start);
+  assert.equal(other.refreshUrl, undefined);
+  assert.equal(other.snapshot.station.connectors[1].status, "Charging");
+  assert.equal(other.snapshot.connector.number, 1);
+  const map = policyExports.driverLivePolicy.event({ stations: [initial.station], history: [] }, start).snapshot;
+  assert.equal(map.stations[0].connectors[1].status, "Charging");
+  assert.equal(map.stations[0].connectors[0].status, "Available");
+});
 
 test("completion at the blocking charger refreshes this station without merging the other session", async t => {
   const initial = { ...charging, canConnect: true, connectionRequest: null,

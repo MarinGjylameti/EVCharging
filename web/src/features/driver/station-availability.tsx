@@ -1,12 +1,14 @@
 import type { Language, Station } from "../../../../contracts/account";
-import { remainingChargingMinutes } from "@/lib/availability";
+import { connectorStatus, remainingChargingMinutes } from "@/lib/availability";
 
-export function AvailabilityCard({station,language,nowMs,stale}: {
-  station: Station; language: Language; nowMs: number|null; stale: boolean;
+export function AvailabilityCard({station,connectorNumber,language,nowMs,stale}: {
+  station: Station; connectorNumber?: number; language: Language; nowMs: number|null; stale: boolean;
 }) {
-  if (station.status!=="Charging") return null;
+  const status = connectorNumber && station.connectors?.length ? connectorStatus(station, connectorNumber) : station.status;
+  if (status!=="Charging") return null;
   const sq=language==="sq";
-  const forecast=station.availabilityForecast;
+  const forecast = connectorNumber && station.availabilityForecast?.connectorId !== connectorNumber
+    ? null : station.availabilityForecast;
   const remaining=nowMs===null || stale ? null : remainingChargingMinutes(forecast,nowMs);
   return <div className="station-forecast">
     <span className="driver-eyebrow">{forecast?.source==="Demo" ?

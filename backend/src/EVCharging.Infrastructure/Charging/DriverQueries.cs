@@ -92,7 +92,11 @@ public sealed class DriverQueries(
             .OrderBy(x => x.City)
             .ThenBy(x => x.Name)
             .ToListAsync(ct);
-        return stations.Select(x => ChargingRealtime.StationDto(x, clock.GetUtcNow())).ToArray();
+        var connectors = await StationProjection.ReadConnectorsAsync(db, stations, ct);
+        var now = clock.GetUtcNow();
+        return stations
+            .Select(x => ChargingRealtime.StationDto(x, now, connectors.GetValueOrDefault(x.Id)))
+            .ToArray();
     }
 
     public async Task<IReadOnlyList<DriverHistoryDto>> GetHistoryAsync(

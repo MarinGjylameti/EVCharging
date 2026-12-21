@@ -6,20 +6,13 @@ import { useDriverLiveData } from "./use-driver-live-data";
 import { chargingFaultLabel, StationWarning } from "./charging-fault";
 import type { ChargingHistory, Language, Station } from "../../../../contracts/account";
 import { albanianCities } from "@/lib/albanian-cities";
-import { remainingChargingMinutes } from "@/lib/availability";
+import { connectorAvailability, hasAvailableConnector, remainingChargingMinutes } from "@/lib/availability";
 import { AvailabilityCard } from "./station-availability";
+import { StationConnectors, stationLabels, stationStatusLabel } from "../stations/station-connectors";
 import { directionsUrl, mapProviderFromPreference, mapProviderStorageKey,
   type MapProvider } from "@/lib/map-directions";
 import { distanceKm, fromWorldPixels, pinchMapView, toWorldPixels, visibleTiles, zoomAroundPixel, type Coordinates, type MapView, type WorldPoint } from "@/lib/map-geometry";
 
-const statusSq: Record<Station["status"], string> = {
-  Available:"E lirë", Occupied:"E zënë", Charging:"Në karikim",
-  OutOfService:"Jashtë funksionit", Maintenance:"Në mirëmbajtje", Unknown:"Pa informacion aktual"
-};
-const statusEn: Record<Station["status"], string> = {
-  Available:"Available", Occupied:"Occupied", Charging:"Charging",
-  OutOfService:"Out of service", Maintenance:"Maintenance", Unknown:"No current information"
-};
 const euro = (value: number) => new Intl.NumberFormat("sq-AL", {minimumFractionDigits:2, maximumFractionDigits:2}).format(value);
 const centerOf = (stations: Station[]): Coordinates => stations.length ? {
   latitude:stations.reduce((sum,x)=>sum+x.latitude,0)/stations.length,
@@ -114,14 +107,15 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
   const candidateStations = useMemo(() => inMyArea ? [...stations].sort((a,b)=>
     distanceKm(driverLocation!,a)-distanceKm(driverLocation!,b)) : city ? stations.filter(x=>x.city===city) : stations,
     [stations,city,driverLocation,inMyArea]);
-  const shown = candidateStations.filter(x => filter === "all" || x.status === "Available");
+  const shown = candidateStations.filter(x => filter === "all" || hasAvailableConnector(x));
   const active = shown.find(x => x.id === selectedId) ?? shown[0] ?? null;
+  const showConnectorLinks = active && !active.isDemo && active.connectorCount > 1 && !!active.connectors?.length;
   useEffect(() => { if (stationPanelRef.current) stationPanelRef.current.scrollTop = 0; }, [active?.id]);
   const selectedCityHasStations = city ? stations.some(x=>x.city===city) : false;
   const tiles = visibleTiles(center,zoom,size.width,size.height);
   const worldCenter = toWorldPixels(center,zoom);
   const nearbyCount = driverLocation ? stations.filter(x=>distanceKm(driverLocation,x)<=10).length : 0;
-  const available = stations.filter(x=>x.status==="Available").length;
+  const available = stations.filter(hasAvailableConnector).length;
   const totalEnergy = history.reduce((sum,x)=>sum+x.energyKWh,0);
   const sessionCount = history.length;
   function position(station: Coordinates) {
@@ -137,7 +131,7 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
       <Link href="/driver/history" className="driver-history-link">{sq ? "Shiko historikun" : "View history"} <span>↗</span></Link></div>
     <div className="driver-kpis">
       <article><span>{sq ? "PIKA NË HARTË" : "POINTS ON MAP"}</span><strong>{stations.length}</strong><small>{stationCities.length} {sq?"qytete":"cities"}</small></article>
-      <article><span>{sq ? "TË SHËNUARA TË LIRA" : "MARKED AVAILABLE"}</span><strong className="green">{available}</strong><small>{sq ? "sipas gjendjes së ruajtur" : "from saved status"}</small></article>
+      <article><span>{sq ? "TË SHËNUARA TË LIRA" : "MARKED AVAILABLE"}</span><strong className="green">{available}</strong><small>{sq ? "me të paktën një lidhës të lirë" : "with at least one available connector"}</small></article>
       <article><span>{sq ? "SEANCAT E FUNDIT" : "RECENT SESSIONS"}</span><strong>{sessionCount}</strong><small>{totalEnergy.toFixed(1)} kWh · {sq ? "deri në 100 seancat e fundit" : "up to 100 latest sessions"}</small></article>
     </div>
     <section className="driver-map-section" aria-labelledby="map-title">
@@ -230,17 +224,18 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
           {shown.map(station=>{
             const at=position(station);
             const selected=active?.id===station.id;
+            const availability = connectorAvailability(station, language);
             const remaining=station.status!=="Charging"||nowMs===null||unavailable||!connected?null:remainingChargingMinutes(station.availabilityForecast,nowMs);
             const warning = station.warningCode && station.warningCode !== "NoError";
             return <button key={station.id} type="button" className={`map-pin status-${station.status.toLowerCase()}${selected?" selected":""}${warning?" has-warning":""}`}
               style={{left:at.left,top:at.top}} onClick={()=>setSelectedId(station.id)}
-              aria-label={`${station.name}, ${(sq?statusSq:statusEn)[station.status]}${warning?`, ${sq?"paralajmërim":"warning"}: ${chargingFaultLabel(station.warningCode!, language)}`:""}${remaining!==null?`, ${remaining} ${sq?"min të mbetura":"min remaining"}`:""}`}
-              aria-pressed={selected} title={station.name}><span aria-hidden="true">ϟ</span></button>;
+              aria-label={`${station.name}, ${stationStatusLabel(station, language)}${warning?`, ${sq?"paralajmërim":"warning"}: ${chargingFaultLabel(station.warningCode!, language)}`:""}${remaining!==null?`, ${remaining} ${sq?"min të mbetura":"min remaining"}`:""}`}
+              aria-pressed={selected} title={station.name}><span className={availability ? "connector-count" : undefined} aria-hidden="true">{availability?.count ?? "ϟ"}</span></button>;
           })}
           {driverLocation&&<div className="map-user-pin" role="img" aria-label={sq?"Vendndodhja ime":"My location"}
             style={position(driverLocation)}>●</div>}
           {active&&selectedId===active.id&&<div className="map-selected-card">
-            <div><strong>{active.name}</strong><small>{(sq?statusSq:statusEn)[active.status]} · {active.powerKW} kW</small><StationWarning code={active.warningCode} language={language} /></div>
+            <div><strong>{active.name}</strong><small>{stationStatusLabel(active, language)} · {active.powerKW} kW</small><StationWarning code={active.warningCode} language={language} /></div>
             <button type="button" onClick={()=>stationPanelRef.current?.scrollIntoView({behavior:"smooth",block:"start"})}>
               {sq?"Detajet":"Details"} ↓</button>
           </div>}
@@ -260,7 +255,7 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
           <div className="station-panel-head"><span className="driver-eyebrow">{sq ? "PIKA E ZGJEDHUR" : "SELECTED STATION"}</span>
             <strong>{active?.name ?? (sq ? "Zgjidh një pikë" : "Choose a station")}</strong></div>
           {active ? <>
-            <div className={`station-status status-text-${active.status.toLowerCase()}`}><i/>{(sq?statusSq:statusEn)[active.status]}</div>
+            <div className={`station-status status-text-${active.status.toLowerCase()}`}><i/>{stationStatusLabel(active, language)}</div>
             <StationWarning code={active.warningCode} language={language} />
             <p className="station-address">{active.address}<br/>{active.city}</p>
             {driverLocation&&<p className="station-distance">{sq?"Largësia nga ti":"Distance from you"}: {distanceKm(driverLocation,active).toFixed(1)} km</p>}
@@ -271,6 +266,7 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               {sq?"Hap navigimin në":"Open directions in"} {mapProvider === "apple"?"Apple Maps":"Google Maps"}
               <span aria-hidden="true">↗</span>
             </a>
+            {showConnectorLinks && <StationConnectors station={active} language={language} view="driver" />}
             <AvailabilityCard station={active} language={language} nowMs={nowMs} stale={unavailable||!connected}/>
             <div className="station-specs">
               <div><span>{sq ? "FUQIA" : "POWER"}</span><strong>{active.powerKW} kW</strong></div>
@@ -278,7 +274,7 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               <div><span>{sq ? "ÇMIMI" : "PRICE"}</span><strong>€{euro(active.pricePerKWh)} / kWh</strong></div>
               <div><span>ID</span><strong>{active.code}</strong></div>
             </div>
-            {(!active.isDemo || active.statusSource === "Device") && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
+            {!showConnectorLinks && (!active.isDemo || active.statusSource === "Device") && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
               {sq ? "Hap pikën e karikimit" : "Open charge point"} ↗
             </Link>}
             {!active.isDemo && <p className="station-footnote">{sq
@@ -294,13 +290,14 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               setView(previous=>({...previous,center:{latitude:station.latitude,longitude:station.longitude},zoom:Math.max(previous.zoom,13)}));
             }} aria-pressed={active?.id===station.id}>
               <span><strong>{station.name}</strong><small>{station.connectorType} · {station.powerKW} kW
-                {driverLocation?` · ${distanceKm(driverLocation,station).toFixed(1)} km`:""}</small><StationWarning code={station.warningCode} language={language} /></span>
+                {driverLocation?` · ${distanceKm(driverLocation,station).toFixed(1)} km`:""}</small>
+                {!!station.connectors?.length && station.connectorCount > 1 && <small>{stationStatusLabel(station, language)}</small>}<StationWarning code={station.warningCode} language={language} /></span>
               <i className={`station-dot status-${station.status.toLowerCase()}`}/></button>)}
           </div>
         </div>
       </div>
       <div className="map-legend">{(["Available","Occupied","Charging","OutOfService","Maintenance","Unknown"] as const).map(status=>
-        <span key={status}><i className={`station-dot status-${status.toLowerCase()}`}/>{(sq?statusSq:statusEn)[status]}</span>)}</div>
+        <span key={status}><i className={`station-dot status-${status.toLowerCase()}`}/>{stationLabels[status][language]}</span>)}</div>
     </section>
   </div>;
 }

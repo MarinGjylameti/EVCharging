@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
+import { stationConnectors } from "./helpers/station-connectors.mjs";
+import * as availability from "../../shared/availability.ts";
 
 function hooks() {
   const values = []; let index = 0;
@@ -25,6 +27,7 @@ test("phone station selection opens the editor, protects unsaved changes and ret
   const state = hooks();
   const { StationManager } = loadTypescript(new URL("../src/features/stations/station-manager.tsx", import.meta.url), {
     react: state.react, "./station-map-picker": { StationMapPicker: () => null }, "../operations/device-manager": { DeviceManager: () => null },
+    "./station-connectors": stationConnectors, "@/lib/availability": availability,
     "../operations/use-operations-live": { useOperationsLive: () => true }, "../operations/api": {},
   });
   const render = () => { state.reset(); return StationManager({ initial: [station], language: "en", canEdit: true }); };
@@ -39,6 +42,30 @@ test("phone station selection opens the editor, protects unsaved changes and ret
   discard = true; nodes(tree, n => n.props.className === "button-outline station-mobile-back")[0].props.onClick();
   tree = render(); assert.equal(grid(tree).props["data-editor-open"], false);
   assert.ok(nodes(tree, n => n.type === "input" && n.props.value === "Station A").length);
+});
+
+test("operator station data refreshes both connector rows and the available count without a page reload", async () => {
+  const state = hooks();
+  let refresh;
+  const point = { ...station, connectorCount: 2, connectors: [{ number: 1, status: "Available" }, { number: 2, status: "Available" }] };
+  const updated = { ...point, version: 2, connectors: [point.connectors[0], { number: 2, status: "Charging" }] };
+  const { StationManager } = loadTypescript(new URL("../src/features/stations/station-manager.tsx", import.meta.url), {
+    react: state.react, "./station-map-picker": { StationMapPicker: () => null }, "../operations/device-manager": { DeviceManager: () => null },
+    "./station-connectors": stationConnectors, "@/lib/availability": availability,
+    "../operations/use-operations-live": { useOperationsLive: fn => { refresh = fn; return true; } },
+    "../operations/api": { operations: async resource => resource === "stations" ? [updated] : [] },
+  });
+  const render = () => {
+    state.reset();
+    return renderToStaticMarkup(StationManager({ initial: [point], language: "en", canEdit: true }));
+  };
+  assert.match(render(), /2\/2 available/);
+  await refresh(new AbortController().signal);
+  const html = render();
+  assert.match(html, /1\/2 available/);
+  assert.match(html, /Connector 1<\/strong><span><i[^>]*><\/i>Available/);
+  assert.match(html, /Connector 2<\/strong><span><i[^>]*><\/i>Charging/);
+  assert.doesNotMatch(html, /href="\/driver\//);
 });
 
 test("session filters reject invalid dates and late responses cannot replace a newer result", async () => {
@@ -61,4 +88,27 @@ test("session filters reject invalid dates and late responses cannot replace a n
   pending[0].resolve({ ...initial, total: 999 }); await oldRead;
   const html = renderToStaticMarkup(render());
   assert.match(html, /3 sessions/); assert.doesNotMatch(html, /999 sessions/);
+});
+
+test("the operator session monitor displays connector 2 measurements before the transaction ends", async () => {
+  const state = hooks();
+  let refresh;
+  const session = { id: "charge-2", stationCode: station.code, stationName: station.name, connectorNumber: 2, status: "Charging",
+    startedAt: "2026-12-19T18:51:32Z", endedAt: null, energyKWh: 0, energyObservedAt: null, powerKW: null, stateOfCharge: null, currency: "EUR", unitPriceSnapshot: .35 };
+  const initial = { items: [session], total: 1, page: 1, pageSize: 20 };
+  const { SessionsMonitor } = loadTypescript(new URL("../src/features/operations/sessions-monitor.tsx", import.meta.url), {
+    react: state.react, "./use-operations-live": { useOperationsLive: (fn, measurements) => { assert.equal(measurements, true); refresh = fn; return true; } },
+    "./api": { operations: async () => ({ ...initial, items: [{ ...session, energyKWh: 21.09, energyObservedAt: "2026-12-19T19:29:05Z", powerKW: 35.1, stateOfCharge: 37 }] }) },
+  });
+  const render = () => { state.reset(); return renderToStaticMarkup(SessionsMonitor({ initial, stations: [station], locations: [], language: "en" })); };
+  assert.match(render(), /Waiting for energy reading/);
+  await refresh(new AbortController().signal);
+  const html = render();
+  assert.match(html, /Connector 2/);
+  assert.match(html, /data-status="Charging"/);
+  assert.match(html, /21\.090/);
+  assert.match(html, /Last reading/);
+  assert.doesNotMatch(html, /Waiting for energy reading/);
+  assert.match(html, /35\.1/);
+  assert.match(html, /37%/);
 });

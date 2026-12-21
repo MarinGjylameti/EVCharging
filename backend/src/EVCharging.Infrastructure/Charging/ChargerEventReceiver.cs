@@ -36,6 +36,7 @@ public sealed class ChargerEventReceiver(
         {
             var priorStatus = connector.Status;
             var priorOnline = connector.IsOnline;
+            var priorDeviceStatus = connector.DeviceStatus;
             if (change.Kind == ChargerEventKind.StatusReported)
             {
                 connector.FaultCode = change.FaultCode;
@@ -137,7 +138,13 @@ public sealed class ChargerEventReceiver(
                 now,
                 connector: ChargingRealtime.ConnectorDto(connector)
             );
-            await projection.RefreshAsync(connector.StationId, ct);
+            await projection.RefreshAsync(
+                connector.StationId,
+                ct,
+                connectorChanged: priorStatus != connector.Status
+                    || priorOnline != connector.IsOnline
+                    || priorDeviceStatus != connector.DeviceStatus
+            );
             return;
         }
 
@@ -261,7 +268,11 @@ public sealed class ChargerEventReceiver(
                 NotificationKind.ChargingStarted,
                 ct
             );
-            await projection.RefreshAsync(station.Id, ct);
+            await projection.RefreshAsync(
+                station.Id,
+                ct,
+                connectorChanged: connector.Status == ChargingState.Available
+            );
             ChargingRealtime.Stage(
                 db,
                 station.Id,
@@ -442,7 +453,12 @@ public sealed class ChargerEventReceiver(
                 );
             }
         }
-        await projection.RefreshAsync(session.PointId, ct);
+        await projection.RefreshAsync(
+            session.PointId,
+            ct,
+            connectorChanged: change.Kind == ChargerEventKind.Stopped
+                && connector.Status == ChargingState.Available
+        );
     }
 
     private async Task NotifySessionAsync(

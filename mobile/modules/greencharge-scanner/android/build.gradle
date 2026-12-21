@@ -8,6 +8,11 @@ version = '1.0.0'
 
 android {
   namespace 'al.evcharging.scanner'
+
+  defaultConfig {
+    // Expo uses the Android library version when configuring the release component.
+    versionName project.version.toString()
+  }
 }
 
 dependencies {

@@ -13,6 +13,45 @@ public sealed class OcppStationProjection(
     IChargerEventReceiver receiver
 )
 {
+    // A device may have reported both ports before the operator mapped them.
+    // Only replay a recent status from a live connection, never an old transaction.
+    internal async Task ApplyMappedReportsAsync(
+        Guid stationId,
+        int firstNumber,
+        CancellationToken ct
+    )
+    {
+        var cutoff = clock.GetUtcNow().AddSeconds(-options.Value.OfflineSeconds);
+        var reports = await (
+            from c in db.OcppConnectors
+            join d in db.OcppChargePoints on c.ChargePointId equals d.Id
+            where
+                c.StationId == stationId
+                && c.ConnectorNumber >= firstNumber
+                && c.BusinessConnectorId != null
+                && c.ReportedStatus != null
+                && c.StatusObservedAt != null
+                && d.IsEnabled
+                && d.LastSeenAt >= cutoff
+                && db.OcppConnections.Any(socket =>
+                    socket.ChargePointId == d.Id
+                    && socket.DisconnectedAt == null
+                    && socket.CredentialVersion == d.CredentialVersion
+                )
+            select c
+        ).ToListAsync(ct);
+        foreach (var report in reports)
+            await SetConnectorAsync(
+                report.ChargePointId,
+                report.ConnectorNumber,
+                report.ReportedStatus!,
+                report.StatusObservedAt!.Value,
+                ct,
+                report.ErrorCode,
+                report.ErrorInfo
+            );
+    }
+
     public async Task SetConnectorAsync(
         Guid deviceId,
         int number,

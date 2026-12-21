@@ -1,15 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Language, Station } from "../../contracts/account";
-import { stationState } from "./station-data";
+import { connectorState, stationSummaryState } from "./station-data";
 import { messages } from "./i18n";
 import { StationAvailability } from "./StationAvailability";
 import { Button, colors, styles } from "./ui";
 
 export function StationSummaryCard({ station, language, stale, onOpen, onNavigate, onClose, actionsVisible = true, onToggleActions }: {
-  station: Station; language: Language; stale: boolean; onOpen: () => void; onNavigate: () => void; onClose?: () => void;
+  station: Station; language: Language; stale: boolean; onOpen: (connector: number) => void; onNavigate: () => void; onClose?: () => void;
   actionsVisible?: boolean; onToggleActions?: () => void;
 }) {
-  const sq = language === "sq", t = messages[language], status = stationState(station.status, language);
+  const sq = language === "sq", t = messages[language], status = stationSummaryState(station, language);
+  const multiple = !station.isDemo && station.connectorCount > 1;
   const summary = <View style={layout.summary}>
     <View style={layout.heading}>
       <View accessible={false} style={layout.icon}><Text style={layout.bolt}>ϟ</Text></View>
@@ -35,9 +36,24 @@ export function StationSummaryCard({ station, language, stale, onOpen, onNavigat
     {onToggleActions ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: actionsVisible }}
       accessibilityHint={actionsVisible ? (sq ? "Prek për të fshehur butonat" : "Tap to hide actions") : (sq ? "Prek për të shfaqur butonat" : "Tap to show actions")}
       onPress={onToggleActions} style={({ pressed }) => ({ opacity: pressed ? .7 : 1 })}>{summary}</Pressable> : summary}
+    {actionsVisible && multiple && <View style={{ gap: 8 }}>
+      <Text style={styles.label}>{sq ? "Zgjidh lidhësin" : "Choose a connector"}</Text>
+      {Array.from({ length: station.connectorCount }, (_, index) => {
+        const number = index + 1, state = connectorState(station, number, language);
+        const color = stale ? colors.muted : state.color;
+        return <Pressable key={number} accessibilityRole="button" onPress={() => onOpen(number)}
+          accessibilityHint={sq ? "Hap detajet e karikimit" : "Open charging details"}
+          style={({ pressed }) => [layout.connector, pressed && { borderColor: colors.green }]}>
+          <View style={[layout.dot, { backgroundColor: color }]}/>
+          <Text style={layout.connectorName}>{sq ? "Lidhësi" : "Connector"} {number}</Text>
+          <Text style={{ color, fontWeight: "600", flexShrink: 1, textAlign: "right" }}>{state.text}</Text>
+          <Text accessible={false} style={layout.chevron}>›</Text>
+        </Pressable>;
+      })}
+    </View>}
     {actionsVisible && <StationAvailability station={station} language={language} stale={stale}/>}
     {actionsVisible && <View style={layout.actions}>
-      <View style={layout.action}><Button title={sq ? "Hap karikimin" : "Open charging"} onPress={onOpen}/></View>
+      {!multiple && <View style={layout.action}><Button title={sq ? "Hap karikimin" : "Open charging"} onPress={() => onOpen(1)}/></View>}
       <View style={layout.action}><Button title={t.openInMaps} secondary onPress={onNavigate}/></View>
     </View>}
     {station.isDemo && <Text style={layout.demo}>{t.demoStations} {t.verifyDemoLocation}</Text>}
@@ -56,6 +72,8 @@ const layout = StyleSheet.create({
   close: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
   status: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 7, backgroundColor: "#f0f5ed", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, maxWidth: "100%" },
   dot: { width: 7, height: 7, borderRadius: 4 },
+  connector: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 12 },
+  connectorName: { flexGrow: 1, fontWeight: "700", color: colors.ink },
   specs: { flexDirection: "row", flexWrap: "wrap", gap: 14, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 },
   spec: { minWidth: 95, flexGrow: 1, gap: 4 },
   caption: { fontSize: 12, color: colors.muted },

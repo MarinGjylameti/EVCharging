@@ -88,7 +88,20 @@ public sealed class DriverChargingService(
             || activeSessionId is not null && own?.Id != activeSessionId;
         // A previous personal charge must not look like the other vehicle's
         // current charge. Its summary remains available in personal history.
-        if (inUse || pending && activeSessionId is null)
+        if (
+            inUse
+            || pending && activeSessionId is null
+            || !station.IsDemo
+                && own?.StoppedAt != null
+                && connector?.StatusObservedAt > own.StoppedAt
+                && connector
+                    is {
+                        IsOnline: true,
+                        Status: ChargingState.Charging
+                            or ChargingState.PausedByVehicle
+                            or ChargingState.PausedByCharger
+                    }
+        )
             own = null;
         // Mirror the manual demo-connect guard, including unstarted waiting requests.
         // This is an owner-only navigation hint, never permission to end a transaction.
@@ -118,8 +131,9 @@ public sealed class DriverChargingService(
                     request.ExpiresAt
                 )
             ).SingleOrDefaultAsync(ct);
+        var connectors = await StationProjection.ReadConnectorsAsync(db, [station], ct);
         return new(
-            ChargingRealtime.StationDto(station, now),
+            ChargingRealtime.StationDto(station, now, connectors.GetValueOrDefault(stationId)),
             canConnect,
             connector?.IsOnline == true,
             inUse,

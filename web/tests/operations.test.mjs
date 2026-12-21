@@ -129,7 +129,7 @@ test("physical charger panel provides only the URL and toggles access without cr
   const previousWindow=globalThis.window;
   globalThis.window={confirm:()=>true};
   t.after(()=>{if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;});
-  const device={id,identity:"CP-001",serialNumber:"123",protocol:"1.6J",connectors:[1,2],isEnabled:true,isOnline:false,authorizedTagCount:1,version:1};
+  const device={id,identity:"CP-001",serialNumber:"123",protocol:"1.6J",connectors:[1],unmappedConnectors:[2],isEnabled:true,isOnline:false,authorizedTagCount:1,version:1};
   const state=[];let cursor=0,effect,pending;const calls=[];
   const {DeviceManager}=component("device-manager",{
     react:{...React,useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=value;}];},useEffect:fn=>{effect=fn;}},
@@ -140,6 +140,9 @@ test("physical charger panel provides only the URL and toggles access without cr
   let tree=render();const html=renderToStaticMarkup(tree);
   assert.match(html,/wss:\/\/api.example.test\/ws\/cs\/CP-001/);
   assert.match(html,/does not require a username or password/);
+  assert.match(html,/unmapped connectors \(2\)/);
+  assert.match(html,/Once all sessions have ended.*href="#station-connector-count"/);
+  assert.doesNotMatch(html,/greencharge-CP-001-2.svg/);
   assert.doesNotMatch(html,/Rotate password|<label>Username|<label>Password|hide credentials/);
   function find(node,predicate){if(!node||typeof node!=="object")return undefined;if(predicate(node))return node;for(const child of React.Children.toArray(node.props?.children)){const found=find(child,predicate);if(found)return found;}}
   find(tree,node=>node.type==="button"&&node.props.children==="Disable connection").props.onClick();
@@ -224,6 +227,23 @@ test("connection log view polls the backend, renders escaped messages and aborts
   const html=renderToStaticMarkup(render());assert.match(html,/NKR2023072805/);assert.match(html,/HTTP 401 &lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.match(html,/database across restarts\/deploys/);assert.match(html,/Export this page/);
   assert.equal(calls[0][0],"logs");assert.equal(calls[0][2],"&source=OCPP&mode=history");poll();await new Promise(resolve=>setImmediate(resolve));assert.equal(calls.length,2);
   cleanup();assert.equal(calls[0][1].aborted,true);assert.equal(cleared,true);
+});
+
+test("OCPP log evidence identifies unmapped hardware ports without counting the whole charger or unrelated messages",()=>{
+  const context={action:"StatusNotification",eventName:"message_committed",connectorNumber:2,stationId:null,connectorId:null};
+  const render=rows=>{
+    const entries=rows.map((fields,i)=>({sequence:i,recordedAt:"2026-12-19T22:26:14Z",identity:"CP-TEST",source:"OCPP",message:"Status",context:{...context,...fields}}));
+    let index=0;
+    const {ApplicationLogs}=component("application-logs",{
+      react:{...React,useEffect:()=>{},useState:initial=>[index++===0?{entries}:initial,()=>{}]},
+    });
+    return renderToStaticMarkup(React.createElement(ApplicationLogs,{language:"en"}));
+  };
+  const ignored=[{connectorNumber:0},{connectorNumber:3,stationId:id,connectorId:id},{action:"Heartbeat"},{eventName:"reply_sent"},{stationId:undefined}];
+  assert.doesNotMatch(render(ignored),/Unmapped connectors/);
+  const html=render([...ignored,{}, {connectorNumber:1,action:"StartTransaction"},{}]);
+  assert.match(html,/CP-TEST · Connectors 1, 2<\/li>/);
+  assert.match(html,/href="\/dashboard\/stations"/);
 });
 
 test("charger ID editor retains the saved URL until the backend accepts the new identity",async t=>{

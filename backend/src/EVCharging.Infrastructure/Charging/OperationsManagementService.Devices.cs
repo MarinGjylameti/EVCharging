@@ -17,11 +17,14 @@ public sealed partial class OperationsManagementService
             ct
         );
 
-    private async Task<DeviceDto> DeviceDetailsAsync(
-        OcppChargePoint device,
-        CancellationToken ct
-    ) =>
-        new(
+    private async Task<DeviceDto> DeviceDetailsAsync(OcppChargePoint device, CancellationToken ct)
+    {
+        var ports = await db
+            .OcppConnectors.Where(c => c.ChargePointId == device.Id && c.ConnectorNumber > 0)
+            .OrderBy(c => c.ConnectorNumber)
+            .Select(c => new { c.ConnectorNumber, Mapped = c.BusinessConnectorId != null })
+            .ToArrayAsync(ct);
+        return new(
             device.Id,
             device.Identity,
             device.ProvisionedSerialNumber ?? device.ChargePointSerialNumber ?? "",
@@ -40,18 +43,14 @@ public sealed partial class OperationsManagementService
                 ),
             device.LastSeenAt,
             device.LastBootAt,
-            await db
-                .OcppConnectors.Where(c =>
-                    c.ChargePointId == device.Id && c.BusinessConnectorId != null
-                )
-                .OrderBy(c => c.ConnectorNumber)
-                .Select(c => c.ConnectorNumber)
-                .ToArrayAsync(ct),
+            ports.Where(x => x.Mapped).Select(x => x.ConnectorNumber).ToArray(),
+            ports.Where(x => !x.Mapped).Select(x => x.ConnectorNumber).ToArray(),
             DeviceTagAuthorization.Hashes(device).Length,
             device.ManagementVersion,
             device.AssignedDriverId,
             device.DriverCardIdTag
         );
+    }
 
     public async Task<DeviceDto?> DeviceAsync(Guid actorId, Guid stationId, CancellationToken ct)
     {
@@ -219,34 +218,18 @@ public sealed partial class OperationsManagementService
             station.Id,
             station.Version,
             clock.GetUtcNow(),
-            station: ChargingRealtime.StationDto(station, clock.GetUtcNow())
+            station: ChargingRealtime.StationDto(
+                station,
+                clock.GetUtcNow(),
+                Enumerable
+                    .Range(1, station.ConnectorCount)
+                    .Select(number => new StationConnectorDto(number, station.Status.ToString()))
+                    .ToArray()
+            )
         );
         await db.SaveChangesAsync(ct);
-        if (
-            device.IsEnabled
-            && device.LastSeenAt >= clock.GetUtcNow().AddSeconds(-ocpp.Value.OfflineSeconds)
-        )
-        {
-            var reports = await db
-                .OcppConnectors.Where(c =>
-                    c.ChargePointId == device.Id
-                    && c.StationId == stationId
-                    && c.ReportedStatus != null
-                    && c.StatusObservedAt != null
-                )
-                .ToListAsync(ct);
-            foreach (var report in reports)
-                await hardwareProjection.SetConnectorAsync(
-                    device.Id,
-                    report.ConnectorNumber,
-                    report.ReportedStatus!,
-                    report.StatusObservedAt!.Value,
-                    ct,
-                    report.ErrorCode,
-                    report.ErrorInfo
-                );
-            await db.SaveChangesAsync(ct);
-        }
+        await hardwareProjection.ApplyMappedReportsAsync(stationId, 1, ct);
+        await db.SaveChangesAsync(ct);
         if (transaction is not null)
             await transaction.CommitAsync(ct);
         signal.Notify();
