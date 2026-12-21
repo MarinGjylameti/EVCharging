@@ -7,10 +7,42 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- Në web dhe mobile 0.1.2, harta tregon sa lidhës janë të lirë dhe hap lidhësin e zgjedhur. API-ja dërgon gjendjen e secilit lidhës fizik edhe kur statusi i përgjithshëm i pikës mbetet i njëjtë. Një raportim «I lirë» gjatë një transaksioni të hapur nuk e liron lidhësin.
-- Paneli tregon lidhësit e zbuluar që duhen lidhur me pikën. Kur operatori shton një lidhës, API-ja përdor raportimin e tij të fundit nëse është ende aktual dhe lidhja është aktive. Në seancat aktive shfaqet ora e matjes së energjisë ose pritja për matjen e parë. README përshkruan provën me dy lidhës, nga regjistrimi i pajisjes deri te kWh përfundimtare.
-- Kaluan 345 teste backend, 216 web dhe 134 mobile, kontrollet TypeScript, build-i production i web-it dhe eksportet Android/iOS. Prova lokale verifikoi kokën 2 me 21,09 kWh gjatë karikimit, rilidhjen dhe 29 kWh në fund. U anashkaluan 18 teste PostgreSQL. Prova me pajisjen reale dhe build-i i nënshkruar mbeten për publikim.
-- Plotëson `android.defaultConfig.versionName` me versionin e modulit të skanerit QR. Expo SDK 57 e kërkon gjatë konfigurimit të Gradle për build-in release. Testi riprodhoi mungesën e vlerës. Kaluan 130 teste mobile, TypeScript, kontrolli për Google Play, zbulimi i modulit Android dhe eksporti Hermes. AAB-ja mbetet për t’u verifikuar në EAS.
+- Dokumenton në README regjistrimin e App ID për iOS, kontrollin e versionit,
+  build-in dhe ngarkimin në App Store Connect me Expo EAS. Përfshin konfigurimin
+  e certifikatës, profilit të provisioning-ut dhe zgjedhjen e çelësit Apple Push
+  vetëm për ekipin e saktë; nuk përfshin kredenciale. Shton një skript PowerShell
+  që përgatit ilustrimet telefonike ekzistuese në përmasën iOS të treguar në
+  App Store Connect. U gjeneruan katër PNG me përmasa 1206 × 2622 dhe kaloi
+  kontrolli `git diff --check`.
+- Shton profilin `submit.production.ios` në EAS me Apple ID numerike të
+  GreenCharge Albania, që workflow-i të zgjidhë konfigurimin e dorëzimit.
+  Përditëson README-n për këtë profil dhe ruajtjen e çelësave privatë jashtë
+  repository-t. U verifikuan JSON-i, `npm.cmd run check:store:ios` dhe
+  `git diff --check`; workflow-i EAS nuk u ridrejtua.
+
+## 2026-12-21
+
+### `576b804` — Fix charger status when charging
+
+- Në web dhe mobile 0.1.2, harta tregon sa lidhës janë të lirë dhe hap lidhësin
+  e zgjedhur. API-ja dërgon gjendjen e secilit lidhës fizik edhe kur statusi i
+  përgjithshëm i pikës mbetet i njëjtë. Një raportim «I lirë» gjatë një
+  transaksioni të hapur nuk e liron lidhësin.
+- Paneli tregon lidhësit e zbuluar që duhen lidhur me pikën. Kur operatori shton
+  një lidhës, API-ja përdor raportimin e tij të fundit nëse është ende aktual
+  dhe lidhja është aktive. Në seancat aktive shfaqet ora e matjes së energjisë
+  ose pritja për matjen e parë. README përshkruan provën me dy lidhës, nga
+  regjistrimi i pajisjes deri te kWh përfundimtare.
+- Kaluan 345 teste backend, 216 web dhe 134 mobile, kontrollet TypeScript,
+  build-i production i web-it dhe eksportet Android/iOS. Prova lokale verifikoi
+  kokën 2 me 21,09 kWh gjatë karikimit, rilidhjen dhe 29 kWh në fund. U
+  anashkaluan 18 teste PostgreSQL. Prova me pajisjen reale dhe build-i i
+  nënshkruar mbeten për publikim.
+- Plotëson `android.defaultConfig.versionName` me versionin e modulit të
+  skanerit QR. Expo SDK 57 e kërkon gjatë konfigurimit të Gradle për build-in
+  release. Testi riprodhoi mungesën e vlerës. Kaluan 130 teste mobile,
+  TypeScript, kontrolli për Google Play, zbulimi i modulit Android dhe eksporti
+  Hermes. AAB-ja mbetet për t’u verifikuar në EAS.
 
 ## 2026-12-19
 

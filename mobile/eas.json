@@ -9,5 +9,12 @@
       "env": { "EXPO_PUBLIC_API_BASE_URL": "https://vcharging-api-demo.onrender.com" }
     },
     "production": { "environment": "production", "autoIncrement": true, "android": { "buildType": "app-bundle" } }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6850154321"
+      }
+    }
   }
 }

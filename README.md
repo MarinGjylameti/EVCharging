@@ -368,6 +368,67 @@ Before submission, the release owner must complete:
   external apps/tiles. Test QR starts on the Android build with the physical
   charger as described below. Payments remain outside the app.
 
+### GreenCharge iOS releases
+
+For an iOS release, use the existing Expo project and EAS production profile.
+The explicit App ID and iOS bundle identifier are `al.evcharging.mobile`.
+Enable **Push Notifications** for the App ID; leave unrelated capabilities off.
+The current App Store Connect record is named **GreenCharge Albania** because
+**GreenCharge** was already in use, and its internal SKU is
+`greencharge-ios-001`. The App Store version must match `mobile/package.json`,
+which supplies the Expo app version through `mobile/app.config.ts`; do not
+assume the default App Store Connect version `1.0` matches the binary. EAS
+manages the iOS build number remotely for the production profile.
+On the iOS version page, edit the **Version** field under **Product Page
+Information** (below the Support URL and Marketing URL) and save it to match
+the app version before attaching the build.
+
+The Android phone images in `.local/play-store` are illustrative mockups with
+demo map/data, not device captures. Generate matching portrait artwork for the
+selected iPhone Dynamic Island medium-display slot (1206 × 2622 px) with:
+
+```powershell
+.\mobile\scripts\generate-ios-store-screenshots.ps1
+```
+
+The PNGs are written to the ignored `.local/app-store` folder. They retain the
+Albanian UI copy, so add an Albanian App Store localization before uploading
+them; do not use them as English (U.K.) screenshots. Check the artwork against
+the final iOS app before submission.
+
+From the repository root in Windows PowerShell, check the production
+configuration and start a signed iOS build:
+
+```powershell
+Set-Location .\mobile
+npm.cmd run check:store:ios
+npx.cmd --yes eas-cli build --platform ios --profile production
+```
+
+In the EAS prompts, sign in to the Apple Developer account and complete
+two-factor authentication. Allow EAS to create and manage the distribution
+certificate and provisioning profile (**Yes**); answering **No** to certificate
+creation switches to manual `.p12` credentials. Set up push notifications and
+reuse an existing Apple Push key only when its Team ID matches the Apple
+Developer team for this app. If no key for that team is available, add a new
+one; do not select a key belonging to another team.
+
+After EAS reports **Build finished**, upload the build to App Store Connect:
+
+```powershell
+npx.cmd --yes eas-cli submit --platform ios --latest
+```
+
+The `production` submit profile in `mobile/eas.json` uses the numeric Apple ID
+from App Store Connect (**General → App Information → Apple ID**), not the
+bundle identifier. Keep App Store Connect API private keys in EAS-managed
+credentials; do not add them to the repository.
+
+Then select the uploaded build for the matching iOS version in App Store Connect.
+Complete the product-page details, screenshots, App Privacy, age rating and
+review information before using **Add for Review**. Uploading the binary does not
+submit the app for review.
+
 ### GreenCharge Android releases
 
 For a mobile-only update, build a signed AAB for `al.evcharging.mobile` using
