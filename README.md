@@ -423,6 +423,9 @@ The `production` submit profile in `mobile/eas.json` uses the numeric Apple ID
 from App Store Connect (**General → App Information → Apple ID**), not the
 bundle identifier. Keep App Store Connect API private keys in EAS-managed
 credentials; do not add them to the repository.
+The manual TestFlight workflow is `mobile/.eas/workflows/submit-ios.yaml`; it
+accepts the existing EAS build ID. Its `EXPO_DEBUG` setting is temporary
+diagnostic logging and should be removed after resolving submission config.
 
 Then select the uploaded build for the matching iOS version in App Store Connect.
 Complete the product-page details, screenshots, App Privacy, age rating and

@@ -19,6 +19,10 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   Përditëson README-n për këtë profil dhe ruajtjen e çelësave privatë jashtë
   repository-t. U verifikuan JSON-i, `npm.cmd run check:store:ios` dhe
   `git diff --check`; workflow-i EAS nuk u ridrejtua.
+- Shton workflow-in manual të EAS për TestFlight pranë `eas.json` dhe ndez
+  përkohësisht `EXPO_DEBUG` për të marrë shkakun e plotë të dështimit gjatë
+  përgatitjes së kredencialeve. YAML-ja u verifikua me parserin e instaluar dhe
+  kaloi `git diff --check`. Debug-u duhet çaktivizuar pasi të zgjidhet problemi.
 
 ## 2026-12-21
 

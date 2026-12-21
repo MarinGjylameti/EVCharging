@@ -1,0 +1,17 @@
+name: EAS Submit — iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        type: string
+        required: true
+
+jobs:
+  submit:
+    name: Submit app to TestFlight
+    type: submit
+    env:
+      EXPO_DEBUG: "1"
+    params:
+      build_id: ${{ inputs.build_id }}
