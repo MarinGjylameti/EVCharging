@@ -88,9 +88,12 @@ public static class DependencyInjection
         services
             .AddOptions<OcppOptions>()
             .BindConfiguration("Ocpp")
-            .PostConfigure<IOptions<RuntimeFeatures>>(
-                (options, features) =>
+            .PostConfigure<IOptions<RuntimeFeatures>, IConfiguration>(
+                (options, features, configuration) =>
                 {
+                    // A deployment may already use a shorter offline window with the old default.
+                    if (configuration["Ocpp:HeartbeatSeconds"] is null)
+                        options.HeartbeatSeconds = Math.Clamp(options.OfflineSeconds / 2, 30, 60);
                     options.TestMode = features.Value.TestMode;
                     options.SimulatorEnabled &= options.TestMode;
                     options.AllowAnonymousSimulators &= options.SimulatorEnabled;

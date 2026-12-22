@@ -64,6 +64,9 @@ public static class StationEventsEndpoints
                         break;
                     var current = events.Current;
                     next = events.MoveNextAsync().AsTask();
+                    // A pre-upgrade outbox entry may still contain a legacy heartbeat.
+                    if (current.Command?.Action == "Heartbeat")
+                        continue;
                     // Apply the current policy even to persisted events produced
                     // before a restart with test mode disabled.
                     if (

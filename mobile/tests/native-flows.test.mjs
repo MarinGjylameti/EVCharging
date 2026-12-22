@@ -8,7 +8,7 @@ test("foreground polling stops in the background, aborts pending reads and resum
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let effect, listener, removed = false; const signals = [];
   const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", {
-    react: { useRef: value => ({ current: value }), useEffect: run => { effect = run; } },
+    react: { useRef: value => ({ current: value }), useEffect: run => { effect ??= run; } },
     "react-native": { AppState: { currentState: "active", addEventListener: (_, fn) => { listener = fn; return { remove: () => { removed = true; } }; } } },
   });
   useForegroundPoll(async signal => { signals.push(signal); }, 5000); const cleanup = effect(); await tick();
@@ -22,7 +22,7 @@ test("foreground polling stops in the background, aborts pending reads and resum
 test("foreground polling never overlaps slow requests", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] }); let effect, resolve, calls = 0;
   const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", {
-    react: { useRef: value => ({ current: value }), useEffect: run => { effect = run; } },
+    react: { useRef: value => ({ current: value }), useEffect: run => { effect ??= run; } },
     "react-native": { AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) } },
   });
   useForegroundPoll(() => { calls++; return new Promise(done => { resolve = done; }); }, 5000);
@@ -176,4 +176,20 @@ test("Android authentication scrolls to the focused password after the keyboard 
   assert.equal(scrolls[0][2], true);
   cleanup.forEach(remove => remove?.());
   assert.equal(removed, true);
+});
+
+test("changing the polling interval reschedules the wait without an extra request and manual or foreground refresh stay immediate", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const effects = [], pool = []; let listener, calls = 0, slot = 0;
+  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", {
+    react: { useRef: value => (pool[slot] ??= { current: value }, pool[slot++]), useEffect: run => { effects.push(run); } },
+    "react-native": { AppState: { currentState: "active", addEventListener: (_, fn) => { listener = fn; return { remove() {} }; } } },
+  });
+  const poll = interval => { effects.length = 0; slot = 0; useForegroundPoll(async () => { calls++; }, interval, true, "a"); };
+  poll(5000); const cleanup = effects[0](); await tick(); assert.equal(calls, 1);
+  poll(30000); effects[1](); await tick(); assert.equal(calls, 1);
+  t.mock.timers.tick(29999); await tick(); assert.equal(calls, 1);
+  t.mock.timers.tick(1); await tick(); assert.equal(calls, 2);
+  listener("background"); listener("active"); await tick(); assert.equal(calls, 3);
+  cleanup();
 });

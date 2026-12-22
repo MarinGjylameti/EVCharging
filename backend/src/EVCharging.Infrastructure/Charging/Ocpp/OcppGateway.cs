@@ -227,9 +227,11 @@ public sealed class OcppGateway(
                 await db.SaveChangesAsync(ct);
                 if (transaction is not null)
                     await transaction.CommitAsync(ct);
-                events.Notify();
+                if (wasOffline || action != "Heartbeat")
+                    events.Notify();
                 using var replayContext = diagnostics.BeginScope(MessageContext(previous, root[3]));
-                logger.LogInformation(
+                logger.Log(
+                    action == "Heartbeat" && !reused ? LogLevel.Debug : LogLevel.Information,
                     new EventId(1101, "message_replayed"),
                     "OCPP action {Action} replayed for {Identity}; reusedCallId={Reused}; call={CallId}; connection={ConnectionId}.",
                     action,
@@ -252,10 +254,11 @@ public sealed class OcppGateway(
             await db.SaveChangesAsync(ct);
             if (transaction is not null)
                 await transaction.CommitAsync(ct);
-            events.Notify();
+            if (wasOffline || action != "Heartbeat")
+                events.Notify();
             using var committedContext = diagnostics.BeginScope(MessageContext(message, root[3]));
             logger.Log(
-                action == "MeterValues" ? LogLevel.Debug : LogLevel.Information,
+                action is "Heartbeat" or "MeterValues" ? LogLevel.Debug : LogLevel.Information,
                 new EventId(1102, "message_committed"),
                 "OCPP action {Action} processed and committed for {Identity}. call={CallId}; connection={ConnectionId}; elapsedMs={ElapsedMs}.",
                 action,
@@ -457,7 +460,7 @@ public sealed class OcppGateway(
         CancellationToken ct
     )
     {
-        if (!options.Value.TestMode)
+        if (!options.Value.TestMode || result.Action == "Heartbeat")
             return;
         var device = await db.OcppChargePoints.SingleAsync(x => x.Id == deviceId, ct);
         var version = ++device.CommandVersion;

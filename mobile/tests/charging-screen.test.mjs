@@ -3,16 +3,16 @@ import assert from "node:assert/strict";
 import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
 const station = { id: "14eedf70-4774-4b4d-808e-8f91dbbc13ce", name: "Station", address: "Address", city: "Tirana", status: "Available", connectorType: "CCS2", connectorCount: 1, powerKW: 50, pricePerKWh: .75, currency: "EUR" };
 function screen(read, options = {}) {
-  const state = hooks(); let refresh, clock;
+  const state = hooks(); let refresh, clock, pollInterval;
   const { StationChargingScreen } = compile("../../src/StationChargingScreen.tsx", {
     react: state.react, "react/jsx-runtime": jsx, "react-native": { ActivityIndicator: "ActivityIndicator", Pressable: "Pressable", Text: "Text", View: "View" },
     "./api": { request: read }, "./config": compile("../../src/config.ts"), "./i18n": compile("../../src/i18n.ts"),
     "./station-data": compileStationData(), "../../shared/charging-guidance": compile("../../../shared/charging-guidance.ts"),
     "./ChargingProgressCard": { ChargingProgressCard: "ChargingProgressCard" },
-    "./use-foreground-poll": { useForegroundPoll: (run, interval, enabled) => { if (interval === 5000) refresh = run; else clock = enabled ? run : undefined; } },
+    "./use-foreground-poll": { useForegroundPoll: (run, interval, enabled) => { if (interval === 1000) clock = enabled ? run : undefined; else { refresh = run; pollInterval = interval; } } },
     "./ui": { Button: "Button", Card: "Card", Chip: "Chip", Notice: "Notice", Screen: "Screen", colors: {}, styles: {} },
   });
-  return { render: () => { state.reset(); return StationChargingScreen({ stationId: station.id, token: "test", language: "en", onBack() {}, onOpenProfile() {}, ...options }); }, refresh: () => refresh(), tick: () => clock?.() };
+  return { render: () => { state.reset(); return StationChargingScreen({ stationId: station.id, token: "test", language: "en", onBack() {}, onOpenProfile() {}, ...options }); }, refresh: () => refresh(), tick: () => clock?.(), interval: () => pollInterval };
 }
 
 test("a failed initial station read stops the loading spinner and offers recovery", async () => {
@@ -154,4 +154,20 @@ test("only waiting expiry releases the navigation blocker; linked sessions survi
   assert.ok(nodes(app.render(), n => n.type === "Button" && n.props.title === "Open existing session").length);
   current = null; await app.refresh();
   assert.ok(nodes(app.render(), n => n.type === "Button" && n.props.title === "Prepare charger connection").length);
+});
+
+test("an idle offline charger is polled every 30 seconds and returns to 5 seconds when it comes online or a start is pending", async () => {
+  let value = { ...available, deviceConnected: false, canConnect: false };
+  const app = screen(async () => value);
+  app.render(); assert.equal(app.interval(), 5000);
+  await app.refresh(); app.render();
+  assert.equal(app.interval(), 30000);
+  assert.match(JSON.stringify(app.render()), /Updates every 30 seconds/);
+  value = { ...available, deviceConnected: true }; await app.refresh(); app.render();
+  assert.equal(app.interval(), 5000);
+  assert.match(JSON.stringify(app.render()), /Updates every 5 seconds/);
+  value = { ...available, deviceConnected: false, connectionRequest: { expiresAt: "2099-01-01T00:00:00Z" } }; await app.refresh(); app.render();
+  assert.equal(app.interval(), 5000);
+  value = { ...available, deviceConnected: false, session: { id: "s", connectorId: 1, stoppedAt: null, status: "Charging" } }; await app.refresh(); app.render();
+  assert.equal(app.interval(), 5000);
 });

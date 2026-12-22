@@ -836,7 +836,7 @@ public sealed partial class OcppWebSocketTests
     }
 
     [Fact]
-    public async Task WaitingDriverReceivesPrivateAuthorizeHeartbeatAndUnboundMeterActivity()
+    public async Task WaitingDriverReceivesPrivateAuthorizeAndMeterActivityWithoutHeartbeats()
     {
         using var driver = await DriverAsync();
         using var other = await DriverAsync("device-activity-observer@test.com");
@@ -876,6 +876,7 @@ public sealed partial class OcppWebSocketTests
                     .Deserialize<ChargingCommandResult>(
                         new JsonSerializerOptions(JsonSerializerDefaults.Web)
                     )!;
+                Assert.NotEqual("Heartbeat", command.Action);
                 if (command.Action == action)
                     return command;
             }
@@ -890,10 +891,11 @@ public sealed partial class OcppWebSocketTests
         Assert.False(authorize.Accepted);
         Assert.False(string.IsNullOrWhiteSpace(authorize.FailureCode));
         Assert.True(authorize.Version > 0);
-        await CallAsync(socket, "Heartbeat", new { });
-        var heartbeat = await ReadCommandAsync("Heartbeat");
-        Assert.True(heartbeat.Accepted);
-        Assert.True(heartbeat.Version > authorize.Version);
+        var heartbeat = await CallAsync(socket, "Heartbeat", new { });
+        Assert.Equal(3, heartbeat[0].GetInt32());
+        var afterHeartbeat = await ChargingViewAsync(driver);
+        Assert.True(afterHeartbeat.DeviceConnected);
+        Assert.Equal("Authorize", afterHeartbeat.Diagnostics!.LastCommand!.Action);
         var fixedTime = DateTimeOffset.UtcNow.AddHours(-1);
         await SimulatorMeterAsync(
             socket,
@@ -913,7 +915,7 @@ public sealed partial class OcppWebSocketTests
         );
         var meter = await ReadCommandAsync("MeterValues");
         Assert.True(meter.Accepted);
-        Assert.True(meter.Version > heartbeat.Version);
+        Assert.True(meter.Version > authorize.Version);
         var delivered = Assert.Single(meter.Readings!);
         Assert.Equal("Voltage", delivered.Measurand);
         Assert.Equal("230", delivered.Value);
@@ -933,13 +935,18 @@ public sealed partial class OcppWebSocketTests
             var commands = await db
                 .RealtimeOutbox.Where(x => x.EventType == "DeviceCommandChanged")
                 .ToListAsync(timeout.Token);
-            Assert.True(commands.Count >= 3);
+            Assert.True(commands.Count >= 2);
             Assert.All(
                 commands,
                 x =>
                 {
                     Assert.Equal("Driver", x.Audience);
                     Assert.NotNull(x.RecipientAccountId);
+                    using var data = JsonDocument.Parse(x.PayloadJson);
+                    Assert.NotEqual(
+                        "Heartbeat",
+                        data.RootElement.GetProperty("Command").GetProperty("Action").GetString()
+                    );
                 }
             );
         }

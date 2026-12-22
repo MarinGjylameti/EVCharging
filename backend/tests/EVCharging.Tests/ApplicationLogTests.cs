@@ -228,12 +228,15 @@ public sealed partial class OperationsManagementTests
         var station = await StationAsync(admin, "CH-001");
         var device = (await DeviceAsync(admin, station.Id, "NKR2023072805")).Device;
         using var socket = await SocketAsync(device.Identity);
-        await CallAsync(
+        var boot = await CallAsync(
             socket,
             "BootNotification",
             new { chargePointVendor = "com.cnchargepoint", chargePointModel = "BDCC220C220" }
         );
-        await CallAsync(socket, "Heartbeat", new { });
+        Assert.Equal(60, boot[2].GetProperty("interval").GetInt32());
+        var heartbeat = await CallAsync(socket, "Heartbeat", new { });
+        Assert.Equal(3, heartbeat[0].GetInt32());
+        Assert.True(heartbeat[2].TryGetProperty("currentTime", out _));
         await CallAsync(
             socket,
             "StartTransaction",
@@ -257,7 +260,7 @@ public sealed partial class OperationsManagementTests
             logs.Entries,
             x => x.Message.Contains("BootNotification accepted and committed")
         );
-        Assert.Contains(logs.Entries, x => x.Message.Contains("Heartbeat processed and committed"));
+        Assert.DoesNotContain(logs.Entries, x => x.Context?.Action == "Heartbeat");
         var connected = Assert.Single(
             logs.Entries,
             x => x.Context?.EventName == "websocket_connected"
@@ -273,17 +276,19 @@ public sealed partial class OperationsManagementTests
             Assert.Equal("peer_close", closed.CloseReason);
             Assert.Equal(1000, closed.CloseCode);
         }
-        var heartbeat = Assert.Single(
+        var bootLog = Assert.Single(
             logs.Entries,
-            x => x.Context?.Action == "Heartbeat" && x.Context.EventName == "message_committed"
+            x =>
+                x.Context?.Action == "BootNotification"
+                && x.Context.EventName == "message_committed"
         );
-        Assert.Equal(connected.Context.TraceId, heartbeat.Context!.TraceId);
-        Assert.Equal(connected.Context.ConnectionId, heartbeat.Context.ConnectionId);
+        Assert.Equal(connected.Context.TraceId, bootLog.Context!.TraceId);
+        Assert.Equal(connected.Context.ConnectionId, bootLog.Context.ConnectionId);
         Assert.Contains(
             logs.Entries,
             x =>
                 x.Context?.EventName == "reply_sent"
-                && x.Context.MessageId == heartbeat.Context.MessageId
+                && x.Context.MessageId == bootLog.Context.MessageId
         );
         Assert.Contains(
             logs.Entries,

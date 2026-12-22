@@ -31,6 +31,7 @@ public sealed class OcppChargingDiagnostics(ChargingDbContext db) : IChargingDia
             .OcppInboundMessages.AsNoTracking()
             .Where(x =>
                 x.ChargePointId == connector.ChargePointId
+                && x.Action != "Heartbeat"
                 && (since == null || x.ReceivedAt >= since)
                 && (
                     transaction == null

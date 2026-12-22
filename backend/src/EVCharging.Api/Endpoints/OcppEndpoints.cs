@@ -250,7 +250,7 @@ public static class OcppEndpoints
                 var action = callDocument.RootElement[2].GetString();
                 var replyType = replyDocument.RootElement[0].GetInt32();
                 logger.Log(
-                    action == "MeterValues" && replyType == 3
+                    replyType == 3 && action is "Heartbeat" or "MeterValues"
                         ? LogLevel.Debug
                         : LogLevel.Information,
                     new EventId(1002, "reply_sent"),

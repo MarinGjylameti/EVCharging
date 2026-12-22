@@ -164,7 +164,7 @@ test("disconnects fetch immediately, poll every five seconds and resync on recon
   assert.equal(h.requests.length, before + 2);
 });
 
-test("silent streams are replaced; hidden tabs wait until visible and online resumes immediately", async t => {
+test("hidden tabs close their stream and resync on visibility and network recovery", async t => {
   const h = mount(t);
   await h.resolve("first"); h.ready(); await h.advance(0); await h.resolve("ready");
   for (let i = 0; i < 4; i++) {
@@ -172,11 +172,15 @@ test("silent streams are replaced; hidden tabs wait until visible and online res
   }
   assert.equal(h.streams.length, 1);
   globalThis.document.hidden = true;
+  h.listeners.visibilitychange();
+  assert.equal(h.streams[0].closed, true);
+  assert.equal(h.state[1], false);
   await h.tick(30_000);
   const before = h.requests.length;
   h.changed({}); await h.advance(0);
   assert.equal(h.requests.length, before);
   await h.tick(30_000);
+  assert.equal(h.streams.length, 1);
   globalThis.document.hidden = false;
   h.listeners.visibilitychange(); await h.advance(0);
   assert.equal(h.streams[0].closed, true);
@@ -185,6 +189,19 @@ test("silent streams are replaced; hidden tabs wait until visible and online res
   await h.resolve("after sleep");
   h.windowListeners.online(); await h.advance(0);
   assert.equal(h.requests.length, before + 2);
+});
+
+test("a visible tab replaces a silent stream and ignores late events from the old stream", async t => {
+  const h = mount(t);
+  await h.resolve("first");
+  h.ready(); await h.advance(0); await h.resolve("ready");
+  await h.tick(30_000);
+  assert.equal(h.streams[0].closed, true);
+  assert.equal(h.streams.length, 2);
+  h.streams[0].handlers.heartbeat();
+  assert.equal(h.state[1], false);
+  h.ready();
+  assert.equal(h.state[1], true);
 });
 
 test("a stuck snapshot times out and subsequent events can recover", async t => {

@@ -38,6 +38,34 @@ public sealed class TestModeConfigurationTests
         Assert.Equal(enabled, options.SimulatorEnabled);
         Assert.Equal(enabled, options.AllowAnonymousSimulators);
     }
+
+    [Theory]
+    [InlineData(120, null, 60)]
+    [InlineData(60, null, 30)]
+    [InlineData(90, null, 45)]
+    [InlineData(120, 15, 15)]
+    public void HeartbeatDefaultFitsOfflineIntervalAndPreservesExplicitSettings(
+        int offlineSeconds,
+        int? heartbeatSeconds,
+        int expectedHeartbeatSeconds
+    )
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Ocpp:OfflineSeconds"] = offlineSeconds.ToString(),
+        };
+        if (heartbeatSeconds is not null)
+            settings["Ocpp:HeartbeatSeconds"] = heartbeatSeconds.Value.ToString();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(
+            new ConfigurationBuilder().AddInMemoryCollection(settings).Build()
+        );
+        services.AddChargingInfrastructure("Host=db;Database=test");
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<OcppOptions>>().Value;
+        Assert.Equal(expectedHeartbeatSeconds, options.HeartbeatSeconds);
+        Assert.Equal(offlineSeconds, options.OfflineSeconds);
+    }
 }
 
 public sealed partial class OperationsManagementTests

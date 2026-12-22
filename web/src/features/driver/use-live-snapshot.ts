@@ -35,7 +35,7 @@ export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, 
     let lastRefreshAt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const abort = new AbortController();
-    let events: EventSource;
+    let events: EventSource | undefined;
     setConnected(false);
     async function refresh(requestUrl = url) {
       if (stopped || document.hidden) return;
@@ -52,7 +52,7 @@ export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, 
           cache: "no-store", signal: AbortSignal.any([abort.signal, requestAbort.signal]),
         });
         if (response.status === 401 || response.status === 403) {
-          stopped = true; events.close(); setConnected(false); window.location.assign("/"); return;
+          stopped = true; disconnect(); window.location.assign("/"); return;
         }
         if (!response.ok) throw new Error("Snapshot unavailable");
         const data: T = await response.json();
@@ -89,17 +89,26 @@ export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, 
         void refresh(next);
       }, 0);
     }
+    function disconnect() {
+      const stream = events;
+      events = undefined;
+      stream?.close();
+      streamLive = false;
+      setConnected(false);
+    }
     function connect() {
-      events = new EventSource("/api/driver/events");
+      const stream = new EventSource("/api/driver/events");
+      events = stream;
       lastEventAt = Date.now();
       const alive = () => {
-        if (stopped) return;
+        if (stopped || events !== stream) return false;
         lastEventAt = Date.now(); streamLive = true; setConnected(true);
+        return true;
       };
-      events.addEventListener("ready", () => { alive(); schedule(url); });
-      events.addEventListener("heartbeat", alive);
-      events.addEventListener("changed", event => {
-        alive();
+      stream.addEventListener("ready", () => { if (alive()) schedule(url); });
+      stream.addEventListener("heartbeat", alive);
+      stream.addEventListener("changed", event => {
+        if (!alive()) return;
         let hint: unknown;
         try { hint = JSON.parse((event as MessageEvent).data); } catch { /* Resync below. */ }
         if (stationId) {
@@ -140,29 +149,28 @@ export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, 
           } else schedule(url);
         } catch { schedule(url); }
       });
-      events.onerror = () => {
-        if (stopped) return;
+      stream.onerror = () => {
+        if (stopped || events !== stream) return;
         streamLive = false; setConnected(false); schedule();
       };
     }
     function recover() {
       if (stopped || document.hidden) return;
-      if (Date.now() - lastEventAt > 25_000) {
-        events.close(); streamLive = false; setConnected(false); connect();
-      }
+      if (events && Date.now() - lastEventAt > 25_000) disconnect();
+      if (!events) connect();
       if (!streamLive || lastRefreshAt === 0 || !policy && Date.now() - lastRefreshAt >= 30_000) schedule(url);
     }
-    connect();
     const fallback = setInterval(recover, 5_000);
-    const visible = () => { if (!document.hidden) { recover(); schedule(url); } };
-    document.addEventListener("visibilitychange", visible);
-    window.addEventListener("online", visible);
-    void refresh();
+    const resync = () => { if (!document.hidden) { recover(); schedule(url); } };
+    const visibilityChanged = () => { if (document.hidden) disconnect(); else resync(); };
+    document.addEventListener("visibilitychange", visibilityChanged);
+    window.addEventListener("online", resync);
+    if (!document.hidden) { connect(); void refresh(); }
     return () => {
-      stopped = true; events.close(); abort.abort();
+      stopped = true; events?.close(); abort.abort();
       if (timer !== undefined) clearTimeout(timer);
-      clearInterval(fallback); document.removeEventListener("visibilitychange", visible);
-      window.removeEventListener("online", visible);
+      clearInterval(fallback); document.removeEventListener("visibilitychange", visibilityChanged);
+      window.removeEventListener("online", resync);
     };
   }, [url, stationId, policy, replaceSnapshot]);
 

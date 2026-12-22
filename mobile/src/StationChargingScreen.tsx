@@ -20,7 +20,10 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
   const [now, setNow] = useState(Date.now());
   const mounted = useRef(true), mutation = useRef(0), readRevision = useRef(0), busyRef = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useForegroundPoll(async () => { setNow(Date.now()); }, 1000, !!snapshot?.connectionRequest || !!snapshot?.blockingConnection || !!snapshot?.session && !snapshot.session.stoppedAt, `${stationId}:${connector}`);
+  const activeFlow = !!snapshot?.connectionRequest || !!snapshot?.blockingConnection || !!snapshot?.session && !snapshot.session.stoppedAt;
+  const idleOffline = !!snapshot && snapshot.deviceConnected === false && !activeFlow && !stale;
+  const pollSeconds = idleOffline ? 30 : 5;
+  useForegroundPoll(async () => { setNow(Date.now()); }, 1000, activeFlow, `${stationId}:${connector}`);
   async function refresh(signal?: AbortSignal) {
     if (!isStationId(stationId)) { setError("configuration"); return; }
     const epoch = mutation.current;
@@ -37,7 +40,7 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
       if (!signal?.aborted) throw failure;
     }
   }
-  useForegroundPoll(refresh, 5000, true, `${stationId}:${connector}`);
+  useForegroundPoll(refresh, pollSeconds * 1000, true, `${stationId}:${connector}`);
   async function connect(cancel: boolean) {
     if (busyRef.current || !snapshot?.canConnect || connector !== 1 || !cancel && blockingConnection(snapshot, Date.now())) return;
     busyRef.current = true; mutation.current++; setBusy(true); setError("");
@@ -77,7 +80,7 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
     <Notice text={error ? errorText(new Error(error), language) : ""}/>
     {!snapshot ? <Card>{!error && <ActivityIndicator color={colors.green}/>}<Text style={styles.body}>{error ? (sq ? "Pika nuk u ngarkua. Provo përsëri ose kthehu te lista." : "The station could not be loaded. Try again or return to the list.") : t.loading}</Text><Button title={t.retry} secondary onPress={() => void refresh().catch(() => {})}/></Card> : <>
       <Text style={styles.title}>{snapshot.station.name}</Text><Text style={styles.body}>{snapshot.station.address} · {snapshot.station.city}</Text>
-      <Text style={styles.tag}>{stale ? (sq ? "Në pritje të përditësimit" : "Waiting for an update") : (sq ? "Përditësohet çdo 5 sekonda" : "Updates every 5 seconds")}</Text>
+      <Text style={styles.tag}>{stale ? (sq ? "Në pritje të përditësimit" : "Waiting for an update") : (sq ? `Përditësohet çdo ${pollSeconds} sekonda` : `Updates every ${pollSeconds} seconds`)}</Text>
       {blocker && blockerGuidance && <Card>
         <Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{blockerGuidance.title}</Text>
         <Text style={styles.label}>{blocker.stationName} · {sq ? "Lidhësi" : "Connector"} {blocker.connectorId}</Text>

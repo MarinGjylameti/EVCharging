@@ -12,6 +12,6 @@ public sealed class OcppOptions
     public string[] SimulatorIdentities { get; set; } = DefaultSimulatorIdentities;
     public string SimulatorPassword { get; set; } = "";
     public string SimulatorTagId { get; set; } = "TAG-001";
-    public int HeartbeatSeconds { get; set; } = 30;
+    public int HeartbeatSeconds { get; set; } = 60;
     public int OfflineSeconds { get; set; } = 120;
 }

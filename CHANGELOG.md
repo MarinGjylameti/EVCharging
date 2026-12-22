@@ -7,6 +7,30 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Karikuesi merr një interval standard prej 60 sekondash mes heartbeat-eve.
+  API-ja i konfirmon dhe ruan kohën e aktivitetit për zbulimin e shkëputjes e
+  të rilidhjes. Diagnostika e drejtuesit përdor ndryshimet e lidhësit dhe
+  seancës. Heartbeat-et rutinë nuk krijojnë njoftime për të dhe përgjigjet me
+  sukses regjistrohen në nivelin Debug. Skedat web të fshehura mbyllin
+  lidhjen live dhe marrin gjendjen aktuale kur rihapen.
+- Në mobile, ekrani i karikimit merr statusin çdo 30 sekonda kur karikuesi
+  është offline pa seancë ose nisje në pritje. Gjatë rrjedhës së karikimit
+  e merr çdo 5 sekonda. Rikthimi në aplikacion dhe rifreskimi manual e
+  marrin statusin menjëherë.
+- Kaluan 66 teste backend, 217 teste web, 136 teste mobile, kontrollet
+  TypeScript dhe build-i production i web-it.
+
+## 2026-12-21
+
+### `596f2d0` — Add debug logging to iOS submit workflow
+
+- Shton workflow-in manual të EAS për TestFlight pranë `eas.json` dhe ndez
+  përkohësisht `EXPO_DEBUG` për të marrë shkakun e plotë të dështimit gjatë
+  përgatitjes së kredencialeve. YAML-ja u verifikua me parserin e instaluar dhe
+  kaloi `git diff --check`. Debug-u duhet çaktivizuar pasi të zgjidhet problemi.
+
+### `6c173a0` — Configure iOS App Store submission
+
 - Dokumenton në README regjistrimin e App ID për iOS, kontrollin e versionit,
   build-in dhe ngarkimin në App Store Connect me Expo EAS. Përfshin konfigurimin
   e certifikatës, profilit të provisioning-ut dhe zgjedhjen e çelësit Apple Push
@@ -19,12 +43,6 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   Përditëson README-n për këtë profil dhe ruajtjen e çelësave privatë jashtë
   repository-t. U verifikuan JSON-i, `npm.cmd run check:store:ios` dhe
   `git diff --check`; workflow-i EAS nuk u ridrejtua.
-- Shton workflow-in manual të EAS për TestFlight pranë `eas.json` dhe ndez
-  përkohësisht `EXPO_DEBUG` për të marrë shkakun e plotë të dështimit gjatë
-  përgatitjes së kredencialeve. YAML-ja u verifikua me parserin e instaluar dhe
-  kaloi `git diff --check`. Debug-u duhet çaktivizuar pasi të zgjidhet problemi.
-
-## 2026-12-21
 
 ### `576b804` — Fix charger status when charging
 

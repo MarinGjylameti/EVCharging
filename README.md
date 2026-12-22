@@ -519,8 +519,9 @@ Use the printed QR in the Android app or present your card at the charger to sta
 3. In **Sessions → Active**, look for connector 2 while charging. Compare the
    last energy reading and its timestamp against the charger display. Heartbeats
    confirm connectivity. Live kWh require periodic energy readings from the
-   device. Successful `MeterValues` frames are normally omitted from the
-   application log view. If only the final amount appears, check the charger's
+   device. The application log view records connection changes and OCPP errors.
+   Successful `Heartbeat` and `MeterValues` replies are logged at Debug level.
+   If only the final amount appears, check the charger's
    metering interval (`MeterValueSampleInterval`) and configured measurands
    (`MeterValuesSampledData`, including `Energy.Active.Import.Register`).
 4. After `StopTransaction`, check the final kWh in Sessions and the linked
@@ -537,6 +538,17 @@ connector. A missing reply leaves a one-minute duplicate-start guard. Check
 the device before retrying. Both paths use the tag reported at the actual
 start to assign the session. `StopTransaction` finalizes history. A disconnect,
 an Available report or a button press alone cannot finalize a charge.
+
+By default, `BootNotification` asks the charger to send a heartbeat every 60
+seconds. The API acknowledges each heartbeat and records the latest activity.
+The driver page receives connector status changes and uses them to show a
+disconnect or a reconnection. To check recovery, leave the driver page open,
+disconnect the mapped device and reconnect it. Verify that the selected
+connector returns online and reports its current status. A silent connection is
+marked offline after the configured interval, which defaults to 120 seconds.
+If a deployment uses a shorter offline interval, the default heartbeat is
+shortened to fit. An explicit `Ocpp:HeartbeatSeconds` setting takes precedence
+and must fit at least twice within `Ocpp:OfflineSeconds`.
 
 For intermittent outages compare the connection IDs, duration, last heartbeat
 and close reason against the API deployment and the upstream connection logs.
