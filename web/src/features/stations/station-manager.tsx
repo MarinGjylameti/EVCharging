@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Language, Station } from "../../../../contracts/account";
 import { hasAvailableConnector } from "@/lib/availability";
-import { StationMapPicker } from "./station-map-picker";
 import { StationConnectors, stationLabels, stationStatusLabel } from "./station-connectors";
 import type { Location } from "../../../../contracts/operations";
 import { DeviceManager } from "../operations/device-manager";
@@ -13,6 +12,7 @@ import { operations } from "../operations/api";
 type Draft = Pick<Station, "code"|"name"|"city"|"address"|"latitude"|"longitude"|"connectorType"|"connectorCount"|"powerKW"|"pricePerKWh"|"status"|"version"> & {locationId:string|null;reason:string};
 const blank: Draft = {code:"",name:"",city:"",address:"",latitude:41.3275,longitude:19.8187,
   connectorType:"CCS2",connectorCount:1,powerKW:50,pricePerKWh:0.35,status:"Available",version:0,locationId:null,reason:""};
+const draftKey = "greencharge.station-draft";
 const statuses: Station["status"][] = ["Available","Occupied","Charging","OutOfService","Maintenance","Unknown"];
 const formOf = (station: Station): Draft => ({code:station.code,name:station.name,city:station.city,
   address:station.address,latitude:station.latitude,longitude:station.longitude,connectorType:station.connectorType,
@@ -30,14 +30,12 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
   const [error,setError] = useState("");
   const [message,setMessage] = useState("");
   const [filter,setFilter] = useState("");
-  const [mapOpen,setMapOpen] = useState(false);
-  const [locationChosen,setLocationChosen] = useState(Boolean(initial[0]));
+  const [locationChosen,setLocationChosen] = useState(Boolean(initial[0]?.locationId));
   const [editorOpen,setEditorOpen] = useState(false);
   const baseline = useRef(JSON.stringify(initial[0] ? formOf(initial[0]) : blank));
   const editorRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLElement>(null);
   const dirty = JSON.stringify(draft) !== baseline.current;
-  const mapButtonRef = useRef<HTMLButtonElement>(null);
   const selected = stations.find(x=>x.id===selectedId);
   const shown = stations.filter(x=>(x.name+" "+x.code+" "+x.city).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
   const active = stations.filter(x=>!x.isArchived).length;
@@ -80,14 +78,14 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
       ref.current?.focus({ preventScroll: true }); ref.current?.scrollIntoView({ block: "start" });
     });
   }
-  function select(station: Station) { if (!mayLeave()) return; const next = formOf(station); baseline.current = JSON.stringify(next); setSelectedId(station.id); setDraft(next); setLocationChosen(true); setMapOpen(false); setError(""); setMessage(""); setEditorOpen(true); focusPanel(editorRef); }
-  function create() { if (!mayLeave()) return; const next = {...blank,locationId:locations.find(x=>!x.isArchived)?.id??null}; baseline.current = JSON.stringify(next); setSelectedId(null); setDraft(next); setLocationChosen(false); setMapOpen(false); setError(""); setMessage(""); setEditorOpen(true); focusPanel(editorRef); }
+  function select(station: Station) { if (!mayLeave()) return; const next = formOf(station); baseline.current = JSON.stringify(next); setSelectedId(station.id); setDraft(next); setLocationChosen(Boolean(station.locationId)); setError(""); setMessage(""); setEditorOpen(true); focusPanel(editorRef); }
+  function create() { if (!mayLeave()) return; const first = locations.find(x=>!x.isArchived); const next = first ? {...blank,locationId:first.id,city:first.city,address:first.address,latitude:first.latitude,longitude:first.longitude} : blank; baseline.current = JSON.stringify(next); setSelectedId(null); setDraft(next); setLocationChosen(Boolean(first)); setError(""); setMessage(""); setEditorOpen(true); focusPanel(editorRef); }
   function backToList() { if (!mayLeave()) return; const next = selected ? formOf(selected) : blank; baseline.current = JSON.stringify(next); setDraft(next); setEditorOpen(false); focusPanel(listRef); }
-  function closeMap() { setMapOpen(false); requestAnimationFrame(()=>mapButtonRef.current?.focus()); }
-  async function send(operation:"create"|"update"|"archive") {
+  async function send(operation:"create"|"update"|"archive"|"restore"|"delete") {
     if (busy || !canEdit) return;
     if (operation==="create" && !locationChosen) return;
     if (operation==="archive" && !window.confirm(sq?"Ta arkivojmë këtë pikë?":"Archive this station?")) return;
+    if (operation==="delete" && !window.confirm(sq?"Ta fshijmë këtë pikë? Ajo nuk do të shfaqet më në listë, por historiku i karikimeve ruhet.":"Delete this station? It will no longer be listed, but its charging history is kept.")) return;
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/stations", {method:"POST",headers:{"Content-Type":"application/json"},
@@ -99,14 +97,22 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
         setError(response.status===412 ? (sq?"Pika ka ndryshuar. Rifresko faqen.":"The station changed. Refresh the page.") :
           data.code==="station_code_taken" ? (sq?"Ky kod përdoret tashmë.":"This code already exists.") :
           data.code==="station_busy" ? (sq?"Përfundo karikimin aktiv përpara këtij veprimi.":"Finish the active charge before this action.") :
+          data.code==="location_assignment_required" ? (sq?"Zgjidh një vendndodhje aktive. Nëse vendndodhja e pikës është arkivuar, krijo ose zgjidh një tjetër.":"Choose an active location. If the station's location is archived, create or choose another.") :
           data.code==="device_connectors_locked" ? (sq?"Mund të shtosh lidhës te një pajisje fizike; lidhësit ekzistues nuk mund të hiqen.":"You can add connectors to a physical device; existing connectors cannot be removed.") :
           sq?"Kontrollo të dhënat dhe provo përsëri.":"Check the details and try again.");
         return;
       }
       const station = data as Station;
+      if (operation==="delete") {
+        setStations(previous=>previous.filter(x=>x.id!==station.id));
+        baseline.current = JSON.stringify(blank); setSelectedId(null); setDraft(blank); setLocationChosen(false); setEditorOpen(false);
+        setMessage(sq?"Pika u fshi. Historiku i saj ruhet.":"Station deleted. Its history is kept.");
+        return;
+      }
       setStations(previous=>previous.some(x=>x.id===station.id) ? previous.map(x=>x.id===station.id?station:x) : [...previous,station]);
-      baseline.current = JSON.stringify(formOf(station)); setSelectedId(station.id); setDraft(formOf(station)); setLocationChosen(true);
+      baseline.current = JSON.stringify(formOf(station)); setSelectedId(station.id); setDraft(formOf(station)); setLocationChosen(Boolean(station.locationId));
       setMessage(operation==="archive" ? (sq?"Pika u arkivua.":"Station archived.") :
+        operation==="restore" ? (sq?"Pika u riaktivizua.":"Station restored.") :
         (sq?"Pika u ruajt.":"Station saved."));
     } catch { setError(sq?"Lidhja dështoi. Provo përsëri.":"Connection failed. Please retry."); }
     finally { setBusy(false); }
@@ -138,17 +144,14 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
       {error&&<p role="alert" className="form-error">{error}</p>}{message&&<p role="status" className="form-success">{message}</p>}
       {(canEdit || selected) ? <form onSubmit={event=>{event.preventDefault();void send(selectedId?"update":"create");}}>
         <fieldset disabled={busy||!canEdit||selected?.isArchived} className="station-form-fields">
-          <label>{sq?"Vendndodhja":"Location"}<select required={!superadmin&&!selectedId} value={draft.locationId??""} onChange={e=>setField("locationId",e.target.value||null)}><option value="">{sq?"Zgjidh vendndodhjen":"Choose location"}</option>{draft.locationId&&!locations.some(x=>x.id===draft.locationId)&&<option value={draft.locationId}>{sq?"Vendndodhja ekzistuese":"Current location"}</option>}{locations.filter(x=>!x.isArchived||x.id===draft.locationId).map(x=><option key={x.id} value={x.id}>{x.name} · {x.city}</option>)}</select></label>
-          <label>{sq?"Kodi":"Code"}<input required minLength={2} maxLength={40} value={draft.code} onChange={e=>setField("code",e.target.value)}/></label>
-          <label>{sq?"Emri":"Name"}<input required minLength={2} maxLength={120} value={draft.name} onChange={e=>setField("name",e.target.value)}/></label>
-          <div className="station-form-pair"><label>{sq?"Qyteti":"City"}<input required value={draft.city} onChange={e=>setField("city",e.target.value)}/></label>
+          <label>{sq?"Vendndodhja":"Location"}<select required value={draft.locationId??""} onChange={e=>chooseLocation(e.target.value||null)}><option value="">{sq?"Zgjidh vendndodhjen":"Choose location"}</option>{draft.locationId&&!locations.some(x=>x.id===draft.locationId)&&<option value={draft.locationId}>{sq?"Vendndodhja ekzistuese":"Current location"}</option>}{locations.filter(x=>!x.isArchived||x.id===draft.locationId).map(x=><option key={x.id} value={x.id}>{x.name} · {x.city}</option>)}</select></label>
+          {place ? <p className="station-location-summary">{place.address} · {place.city}</p>
+            : selected && !draft.locationId && <p className="station-location-summary">{selected.address} · {selected.city}</p>}
+          {canEdit&&superadmin&&<div className="station-location-choice"><button type="button" className="button-outline" onClick={newLocation}>＋ {sq?"Vendndodhje e re":"New location"}</button>
+            <small>{sq?"Nuk e gjen vendndodhjen? Krijoje te Vendndodhjet dhe do të kthehesh këtu për ta plotësuar pikën.":"Can't find the location? Create it in Locations and you'll return here to finish the station."}</small></div>}
+          <label>{sq?"Emri":"Name"}<input required minLength={2} maxLength={120} placeholder={sq?"p.sh. Karikuesi 7 Xhuxhat":"e.g. Charger 7 Xhuxhat"} value={draft.name} onChange={e=>setField("name",e.target.value)}/></label>
+          <div className="station-form-pair"><label>{sq?"Kodi":"Code"}<input required minLength={2} maxLength={40} value={draft.code} onChange={e=>setField("code",e.target.value)}/></label>
             <label>{sq?"Lidhësi":"Connector"}<input required value={draft.connectorType} onChange={e=>setField("connectorType",e.target.value)}/></label></div>
-          <label>{sq?"Adresa":"Address"}<input required value={draft.address} onChange={e=>setField("address",e.target.value)}/></label>
-          {canEdit&&<div className="station-location-choice"><button type="button" className="button-outline" ref={mapButtonRef}
-            onClick={()=>setMapOpen(true)}>⌖ {sq?"Zgjidh pikën në hartë":"Choose point on map"}</button>
-            <small>{sq?"Kliko vendin e saktë në hartë; adresa shkruhet veçmas.":"Click the exact spot on the map; enter the address separately."}</small></div>}
-          <div className="station-form-pair"><label>Latitude<input required type="number" min="-90" max="90" step="any" readOnly={!selectedId} value={locationChosen?draft.latitude:""} onChange={e=>setField("latitude",Number(e.target.value))}/></label>
-            <label>Longitude<input required type="number" min="-180" max="180" step="any" readOnly={!selectedId} value={locationChosen?draft.longitude:""} onChange={e=>setField("longitude",Number(e.target.value))}/></label></div>
           <div className="station-form-pair"><label>{sq?"Numri i lidhësve":"Connector count"}<input id="station-connector-count" required type="number" min="1" max="100" value={draft.connectorCount} onChange={e=>setField("connectorCount",Number(e.target.value))}/></label>
             <label>{sq?"Fuqia (kW)":"Power (kW)"}<input required type="number" min="0.01" step="0.01" value={draft.powerKW} onChange={e=>setField("powerKW",Number(e.target.value))}/></label></div>
           <div className="station-form-pair"><label>{sq?"Çmimi (EUR/kWh)":"Price (EUR/kWh)"}<input required type="number" min="0" step="0.0001" value={draft.pricePerKWh} onChange={e=>setField("pricePerKWh",Number(e.target.value))}/></label>
@@ -161,14 +164,13 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
       </form> : <p className="lead">{sq?"Zgjidh një pikë nga lista.":"Choose a station from the list."}</p>}
       {canEdit&&selected&&!selected.isArchived&&<button type="button" className="station-archive" disabled={busy||["Charging","Occupied"].includes(selected.status)} onClick={()=>void send("archive")}>
         {sq?"Arkivo pikën":"Archive station"}</button>}
+      {canEdit&&selected?.isArchived&&<div className="station-archived-actions">
+        <p className="station-location-summary">{sq?"Kjo pikë është e arkivuar dhe nuk shfaqet te drejtuesit.":"This station is archived and hidden from drivers."}</p>
+        <button type="button" className="button-primary" disabled={busy} onClick={()=>void send("restore")}>{sq?"Riaktivizo pikën":"Restore station"}</button>
+        <button type="button" className="station-archive" disabled={busy} onClick={()=>void send("delete")}>{sq?"Fshi pikën":"Delete station"}</button>
+      </div>}
       {!canEdit&&<p className="station-readonly">{sq?"Vetëm Superadmin mund të ndryshojë pikat.":"Only Superadmin can change stations."}</p>}
       {selected&&!selected.isDemo&&<DeviceManager key={selected.id} stationId={selected.id} language={language} webSocketBaseUrl={webSocketBaseUrl} disabled={!canEdit||!!selected.isArchived} canAssignDriver={superadmin}/>}
     </section></div>
-    {mapOpen&&<StationMapPicker initial={{latitude:draft.latitude,longitude:draft.longitude}} language={language}
-      requireClick={!selectedId} onClose={closeMap} onConfirm={point=>{
-        setDraft(previous=>({...previous,latitude:point.latitude,longitude:point.longitude}));
-        setLocationChosen(true);
-        closeMap(); setMessage("");
-      }}/>}
   </div>;
 }
