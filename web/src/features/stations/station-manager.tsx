@@ -42,7 +42,33 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
   const shown = stations.filter(x=>(x.name+" "+x.code+" "+x.city).toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
   const active = stations.filter(x=>!x.isArchived).length;
   const available = stations.filter(x=>!x.isArchived&&hasAvailableConnector(x)).length;
+  const place = locations.find(x=>x.id===draft.locationId);
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(previous=>({...previous,[key]:value}));
+  // The location owns the address and map point; the station keeps a copy for drivers.
+  const chooseLocation = (id: string|null) => {
+    const next = locations.find(x=>x.id===id);
+    setDraft(previous=>({...previous,locationId:id,...(next?{city:next.city,address:next.address,latitude:next.latitude,longitude:next.longitude}:{})}));
+    setLocationChosen(Boolean(next));
+  };
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const returned = query.get("location");
+    const saved = window.sessionStorage?.getItem(draftKey);
+    if (!returned && !saved) return;
+    window.sessionStorage?.removeItem(draftKey);
+    window.history.replaceState(null, "", window.location.pathname);
+    let restored: {selectedId:string|null;draft:Draft}|null = null;
+    try { restored = saved ? JSON.parse(saved) : null; } catch { /* Start a new draft below. */ }
+    const location = initialLocations.find(x=>x.id===returned && !x.isArchived);
+    const base = restored?.draft ?? {...blank};
+    const next = location ? {...base,locationId:location.id,city:location.city,address:location.address,latitude:location.latitude,longitude:location.longitude} : base;
+    baseline.current = JSON.stringify(restored?.draft ?? blank);
+    setSelectedId(restored?.selectedId ?? null); setDraft(next); setLocationChosen(Boolean(next.locationId)); setEditorOpen(true);
+  }, [initialLocations]);
+  function newLocation() {
+    window.sessionStorage?.setItem(draftKey, JSON.stringify({selectedId,draft}));
+    window.location.assign("/dashboard/locations?return=stations");
+  }
   useEffect(() => {
     if (!selected || dirty || selected.version === draft.version) return;
     const next = formOf(selected); baseline.current = JSON.stringify(next); setDraft(next);
