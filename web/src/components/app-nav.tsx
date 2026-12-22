@@ -16,6 +16,7 @@ const links = {
   dashboard: [
     {href:"/dashboard", icon:"▦", sq:"Përmbledhje", en:"Overview", shortSq:"Paneli", shortEn:"Home"},
     {href:"/dashboard/stations", icon:"⌖", sq:"Pikat", en:"Stations", shortSq:"Pikat", shortEn:"Stations"},
+    {href:"/dashboard/map", icon:"◎", sq:"Harta e pikave", en:"Charging map", shortSq:"Harta", shortEn:"Map"},
     {href:"/dashboard/locations",icon:"⌂",sq:"Vendndodhjet",en:"Locations",shortSq:"Vendet",shortEn:"Locations"},
     {href:"/dashboard/sessions",icon:"ϟ",sq:"Karikimet",en:"Sessions",shortSq:"Karikimet",shortEn:"Sessions"},
     {href:"/dashboard/prices",icon:"€",sq:"Historiku i çmimeve",en:"Price history",shortSq:"Çmimet",shortEn:"Prices"},
@@ -39,6 +40,7 @@ function MobileIcon({href}: {href: string}) {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
     stations: <><rect x="4" y="3" width="10" height="18" rx="2"/><path d="M7 7h4M14 11h2l3 3v4a2 2 0 0 0 2-2V8l-3-3M9 11l-2 4h4l-2 4"/></>,
     sessions: <path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/>,
+    map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/></>,
     notifications: <><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5l-2 3ZM10 21h4M12 2v2"/></>,
     locations: <><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
     prices: <><path d="M17 5a6 6 0 0 0-10 4v6a6 6 0 0 0 10 4M4 10h10M4 14h9"/></>,

@@ -7,6 +7,20 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Paneli i administrimit ka faqen «Harta e pikave» (`/dashboard/map`), me të
+  njëjtën hartë live si te shoferi: gjendjen e pikave dhe të lidhësve,
+  filtrat, qytetet dhe navigimin. Admini nuk ka më nevojë të hyjë si shofer
+  për të parë statuset.
+- Backend-i shton `GET /api/v1/admin/map/stations` dhe stream-in SSE
+  `/api/v1/admin/map/events` për Admin dhe Superadmin. Stream-i dërgon vetëm
+  ndryshimet publike të pikave, pa seanca, lidhës ose komanda. Rrugët e
+  shoferit mbeten vetëm për shoferët dhe sjellja e tyre nuk ndryshon.
+- Varianti i adminit fsheh historikun, lidhjet e karikimit dhe udhëzimet për
+  QR-në, dhe tregon numrin e pikave të zëna ose në karikim.
+- Kaluan TypeScript, të gjitha testet web dhe 50 teste backend të
+  synuara (realtime, OCPP, simulator, test mode dhe API e shoferit), përfshirë
+  testet e reja për hartën e adminit.
+
 ## 2026-12-22
 
 ### `f1a55ed` — Simplify charging point view

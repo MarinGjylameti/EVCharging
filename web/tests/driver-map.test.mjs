@@ -64,6 +64,19 @@ test("the map labels partial availability and links to the exact physical connec
   assert.match(restricted, /<strong>Lidhësi 1<\/strong><span><i[^>]*><\/i>Në mirëmbajtje<\/span>/);
 });
 
+test("the operations map shows live connector status without driver-only charging links or history", () => {
+  const connectors = [{ number: 1, status: "Charging" }, { number: 2, status: "Available" }];
+  const render = point => renderToStaticMarkup(createElement(DriverMap, {
+    stations: [point], history: [], language: "sq", firstName: "Admin", variant: "operations",
+  }));
+  const html = render({ ...station, connectors });
+  assert.match(html, /<strong>Lidhësi 1<\/strong><span><i[^>]*status-charging[^>]*><\/i>Në karikim<\/span>/);
+  assert.match(html, /TË ZËNA \/ NË KARIKIM<\/span><strong>1</);
+  assert.match(html, /href="\/dashboard\/stations"/);
+  assert.doesNotMatch(html, /\/driver\//);
+  assert.doesNotMatch(render({ ...station }), /Hap pikën e karikimit|Skano QR-në/);
+});
+
 test("only telemetry-backed demo points link to charging details and demo points omit real charging instructions", () => {
   const staticDemo = renderPoint({ ...station, isDemo: true, statusSource: "Demo" });
   const connectedDemo = renderPoint({ ...station, isDemo: true, statusSource: "Device" });
