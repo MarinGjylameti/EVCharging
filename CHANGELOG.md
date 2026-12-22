@@ -7,6 +7,22 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Përmbledhja e karikuesit fizik tregon ID-në, gjendjen, lidhësit dhe
+  mesazhin e fundit. Veprimet, QR-të dhe të dhënat teknike hapen te
+  «Konfigurimi i karikuesit».
+- Ruajtja e ID-së lejon caktimin e një pajisjeje fizike të zbuluar pa pikë.
+  Lidhësit, caktimet e kartave dhe historiku i pikës ruhen. Kalimi bllokohet
+  gjatë karikimit ose kur pritet konfirmimi i një nisjeje.
+- Prova lokale verifikoi caktimin, nisjen nga aplikacioni dhe ruajtjen e
+  seancave për lidhësin 2. Testi i URL-ve OCPP verifikon ruajtjen e
+  heartbeat-it dhe korrelacionin e logëve të nisjes së pajisjes. Kaluan
+  350 teste backend, 217 teste web, TypeScript dhe build-i i web-it.
+  U anashkaluan 18 teste PostgreSQL sepse mungonte një databazë testimi.
+
+## 2026-12-22
+
+### `932ca92` — Reduce idle charging traffic
+
 - Karikuesi merr një interval standard prej 60 sekondash mes heartbeat-eve.
   API-ja i konfirmon dhe ruan kohën e aktivitetit për zbulimin e shkëputjes e
   të rilidhjes. Diagnostika e drejtuesit përdor ndryshimet e lidhësit dhe

@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using EVCharging.Application.Charging;
 using EVCharging.Application.Common;
+using EVCharging.Domain.Charging;
+using EVCharging.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace EVCharging.Infrastructure.Charging;
@@ -15,7 +17,10 @@ public sealed partial class OperationsManagementService
     )
     {
         var actor = await access.ActorAsync(actorId, ct);
-        await using var transaction = await StationMutationLock.BeginAsync(db, stationId, ct);
+        var targetId = await FindDeviceIdAsync(input.Identity, ct);
+        await using var transaction = targetId is { } deviceId
+            ? await StationMutationLock.BeginAsync(db, stationId, deviceId, ct)
+            : await StationMutationLock.BeginAsync(db, stationId, ct);
         var station = await access.StationAsync(actor, stationId, ct);
         var device =
             await MappedDeviceAsync(stationId, ct)
@@ -49,24 +54,30 @@ public sealed partial class OperationsManagementService
                 "station_busy",
                 "Finish the active charge before changing the device identity."
             );
-        if (
-            await db.OcppChargePoints.AnyAsync(
-                d => d.Identity == input.Identity && d.Id != device.Id,
-                ct
-            )
-        )
-            throw new RequestFailure(
-                409,
-                "device_already_provisioned",
-                "This Charge Point ID is already registered."
-            );
-
-        var before = new { device.Identity };
-        // Keep the same device key, connector mappings, Driver assignment and history.
-        // Existing authenticated sockets keep their device key; future handshakes use the new ID.
-        device.Identity = input.Identity;
-        device.ManagementVersion++;
-        access.Audit(actor, stationId, "DeviceIdentityChanged", before, new { device.Identity });
+        var target = await db.OcppChargePoints.SingleOrDefaultAsync(
+            d => d.Identity == input.Identity,
+            ct
+        );
+        EnsureDeviceIdentityStable(target, targetId);
+        var before = new { device.Id, device.Identity };
+        if (target is null)
+        {
+            // Future handshakes use the new ID while existing sockets retain their device key.
+            device.Identity = input.Identity;
+            device.ManagementVersion++;
+        }
+        else
+        {
+            await AssignDiscoveredDeviceAsync(station, device, target, ct);
+            device = target;
+        }
+        access.Audit(
+            actor,
+            stationId,
+            "DeviceIdentityChanged",
+            before,
+            new { device.Id, device.Identity }
+        );
         ChargingRealtime.StageOperations(
             db,
             stationId,
@@ -81,5 +92,77 @@ public sealed partial class OperationsManagementService
             await transaction.CommitAsync(ct);
         signal.Notify();
         return await DeviceDetailsAsync(device, ct);
+    }
+
+    private async Task AssignDiscoveredDeviceAsync(
+        ChargingStation station,
+        OcppChargePoint current,
+        OcppChargePoint target,
+        CancellationToken ct
+    )
+    {
+        if (
+            target.ProvisionedSerialNumber is null
+            || target.ProtocolVersion != "1.6J"
+            || await db.OcppConnectors.AnyAsync(
+                c =>
+                    c.ChargePointId == target.Id
+                    && (c.StationId != null || c.BusinessConnectorId != null),
+                ct
+            )
+        )
+            throw new RequestFailure(
+                409,
+                "device_already_provisioned",
+                "This Charge Point ID is already assigned or cannot be assigned as a physical charger."
+            );
+        var now = clock.GetUtcNow();
+        if (
+            await db.OcppChargingTransactions.AnyAsync(
+                t =>
+                    (t.ChargePointId == current.Id || t.ChargePointId == target.Id)
+                    && t.StoppedAt == null,
+                ct
+            )
+            || await db.OcppConnectors.AnyAsync(
+                c => c.StationId == station.Id && c.RemoteStartUntil > now,
+                ct
+            )
+        )
+            throw new RequestFailure(
+                409,
+                "station_busy",
+                "Finish the active charge or pending start before assigning another charger."
+            );
+
+        await hardwareProjection.InvalidateDeviceAsync(current.Id, ct);
+        var previousMappings = await db
+            .OcppConnectors.Where(c => c.ChargePointId == current.Id && c.StationId == station.Id)
+            .ToListAsync(ct);
+        foreach (var mapping in previousMappings)
+        {
+            mapping.StationId = null;
+            mapping.BusinessConnectorId = null;
+            mapping.RemoteStartDriverId = null;
+            mapping.RemoteStartUntil = null;
+        }
+        target.AssignedDriverId = current.AssignedDriverId;
+        target.DriverCardIdTag = current.DriverCardIdTag;
+        target.DriverAssignmentSince = current.DriverAssignmentSince is null ? null : now;
+        target.AuthorizedTagHashesJson = current.AuthorizedTagHashesJson;
+        target.ManagementVersion =
+            Math.Max(current.ManagementVersion, target.ManagementVersion) + 1;
+        current.AssignedDriverId = null;
+        current.DriverCardIdTag = null;
+        current.DriverAssignmentSince = null;
+        current.AuthorizedTagHashesJson = "[]";
+        current.ManagementVersion++;
+
+        // Release the unique business connector bindings before assigning them.
+        // Sessions, protocol records and sockets retain their original device IDs.
+        await db.SaveChangesAsync(ct);
+        await MapStationConnectorsAsync(station, target, ct);
+        await db.SaveChangesAsync(ct);
+        await hardwareProjection.ApplyMappedReportsAsync(station.Id, 1, ct);
     }
 }

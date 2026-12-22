@@ -12,6 +12,125 @@ namespace EVCharging.Tests;
 public sealed partial class OperationsManagementTests
 {
     [Fact]
+    public async Task AssigningDiscoveredChargerPreservesHistoryAndRoutesStartToItsSecondConnector()
+    {
+        UseProductionFeatures();
+        var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);
+        var (driver, driverId) = await UserAsync("driver@test.com", UserRole.Driver);
+        var station = await StationAsync(admin, "CH-001");
+        var device = (await DeviceAsync(admin, station.Id, "CP-001")).Device;
+        const string identity = "NKR2023072805";
+        const string card = "CARD-REAL";
+        await LinkCardAsync(admin, driverId, card);
+        var endpoint = $"/api/v1/admin/stations/{station.Id}/device/identity";
+        var input = new DeviceIdentityInput(device.Version, identity);
+
+        var earlierStart = DateTimeOffset.UtcNow.AddMinutes(-10);
+        using (var previousSocket = await SocketAsync(device.Identity))
+        {
+            var previous = await StartPhysicalAsync(previousSocket, 2, card, earlierStart);
+            await CallAsync(
+                previousSocket,
+                "StopTransaction",
+                new
+                {
+                    transactionId = previous,
+                    meterStop = 1500,
+                    timestamp = earlierStart.AddMinutes(1),
+                }
+            );
+            await previousSocket.CloseAsync(
+                WebSocketCloseStatus.NormalClosure,
+                "done",
+                timeout.Token
+            );
+        }
+
+        using var socket = await SocketAsync(identity);
+        var available = new
+        {
+            connectorId = 2,
+            status = "Available",
+            errorCode = "NoError",
+        };
+        await CallAsync(socket, "StatusNotification", available);
+        var unmapped = await StartPhysicalAsync(socket, 2, card, DateTimeOffset.UtcNow);
+        var busy = await admin.PutAsJsonAsync(endpoint, input, timeout.Token);
+        Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
+        Assert.Contains("station_busy", await busy.Content.ReadAsStringAsync());
+        await CallAsync(
+            socket,
+            "StopTransaction",
+            new
+            {
+                transactionId = unmapped,
+                meterStop = 2000,
+                timestamp = DateTimeOffset.UtcNow,
+            }
+        );
+        await CallAsync(socket, "StatusNotification", available);
+        var response = await admin.PutAsJsonAsync(endpoint, input, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        var assigned = (await response.Content.ReadFromJsonAsync<DeviceDto>(timeout.Token))!;
+        Assert.Equal(identity, assigned.Identity);
+        Assert.NotEqual(device.Id, assigned.Id);
+        Assert.Equal([1, 2], assigned.Connectors);
+        Assert.True(assigned.IsOnline);
+        Assert.Equal("Available", (await ViewAsync(driver, station.Id, 2)).Connector!.Status);
+        Assert.Equal(
+            HttpStatusCode.PreconditionFailed,
+            (await admin.PutAsJsonAsync(endpoint, input, timeout.Token)).StatusCode
+        );
+
+        var request = driver.PostAsync(
+            $"/api/v1/driver/stations/{station.Id}/connectors/2/start",
+            null,
+            timeout.Token
+        );
+        var command = await RemoteCommandAsync(socket);
+        Assert.Equal(2, command[3].GetProperty("connectorId").GetInt32());
+        Assert.Equal(card, command[3].GetProperty("idTag").GetString());
+        await ReplyAsync(socket, command[1].GetString()!, "Accepted");
+        Assert.Equal(HttpStatusCode.Accepted, (await request).StatusCode);
+        var auth = await CallAsync(socket, "Authorize", new { idTag = card });
+        Assert.Equal(
+            "Accepted",
+            auth[2].GetProperty("idTagInfo").GetProperty("status").GetString()
+        );
+        var current = await StartPhysicalAsync(socket, 2, card, DateTimeOffset.UtcNow);
+        Assert.Equal(2, (await ViewAsync(driver, station.Id, 2)).Session!.ConnectorId);
+        await CallAsync(
+            socket,
+            "StopTransaction",
+            new
+            {
+                transactionId = current,
+                meterStop = 3000,
+                timestamp = DateTimeOffset.UtcNow,
+            }
+        );
+        var history = (
+            await driver.GetFromJsonAsync<DriverHistoryDto[]>("/api/v1/driver/history")
+        )!;
+        Assert.Equal([2m, 0.5m], history.Select(session => session.EnergyKWh));
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+        Assert.All(
+            await db.OcppConnectors.Where(c => c.StationId == station.Id).ToListAsync(),
+            c => Assert.Equal(assigned.Id, c.ChargePointId)
+        );
+        Assert.Contains(
+            await db.OcppChargingTransactions.ToListAsync(),
+            t =>
+                t.ChargePointId == assigned.Id
+                && t.Ocpp16TransactionId == unmapped
+                && t.SessionId == null
+        );
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", timeout.Token);
+    }
+
+    [Fact]
     public async Task RenamingPhysicalIdentityPreservesDriverHistoryAndConnectorsAndChangesUrlAdmission()
     {
         var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);

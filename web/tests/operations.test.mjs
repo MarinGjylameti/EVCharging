@@ -125,7 +125,7 @@ test("locations are editable by Superadmin while the Admin view is read-only",()
   const view=canEdit=>renderToStaticMarkup(React.createElement(LocationsManager,{initial:[],language:"en",canEdit}));
   assert.match(view(true),/Add location/);assert.doesNotMatch(view(false),/Add location/);assert.match(view(false),/<fieldset[^>]*disabled/);
 });
-test("physical charger panel provides only the URL and toggles access without credential rotation",async t=>{
+test("physical charger panel keeps connection details in a closed configuration and can toggle access",async t=>{
   const previousWindow=globalThis.window;
   globalThis.window={confirm:()=>true};
   t.after(()=>{if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;});
@@ -138,6 +138,14 @@ test("physical charger panel provides only the URL and toggles access without cr
   const render=()=>{cursor=0;return DeviceManager({stationId:id,language:"en",webSocketBaseUrl:"wss://api.example.test/ws/cs",disabled:false});};
   render();const cleanup=effect();t.after(()=>cleanup());await new Promise(resolve=>setImmediate(resolve));
   let tree=render();const html=renderToStaticMarkup(tree);
+  const [overview,configuration]=html.split('<details class="device-configuration">');
+  assert.ok(configuration,"Configuration starts closed");
+  assert.match(overview,/<dt>Charge Point ID<\/dt><dd><strong>CP-001<\/strong><\/dd>/);
+  assert.match(overview,/<dt>Status<\/dt><dd>Disconnected<\/dd>/);
+  assert.match(overview,/<dt>Connectors<\/dt><dd>1<\/dd>/);
+  assert.match(overview,/<dt>Last message<\/dt><dd>—<\/dd>/);
+  assert.doesNotMatch(overview,/Serial|Authorized identifiers|WebSocket URL|Disable connection|Live updates/);
+  assert.match(configuration,/<summary>Charger configuration<\/summary>/);
   assert.match(html,/wss:\/\/api.example.test\/ws\/cs\/CP-001/);
   assert.match(html,/does not require a username or password/);
   assert.match(html,/unmapped connectors \(2\)/);

@@ -13,7 +13,7 @@ export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canA
   const [identity,setIdentity]=useState("");const [serial,setSerial]=useState("");const [vendor,setVendor]=useState("");const [model,setModel]=useState("");const [tags,setTags]=useState("");
   const [editedIdentity,setEditedIdentity]=useState<string|null>(null);const [identitySaved,setIdentitySaved]=useState(false);
   const refresh=async(signal:AbortSignal)=>{const data=await operations<Device|null>("device",signal,`&id=${stationId}`);if(!signal.aborted){setDevice(data);setLoaded(true);}};
-  const live=useOperationsLive(refresh);
+  useOperationsLive(refresh);
   useEffect(()=>{const controller=new AbortController();void refresh(controller.signal).catch(e=>{if(!controller.signal.aborted)setError(failure(e,sq));});return()=>controller.abort();},[stationId,sq]);
   async function provision(){
     if(busy||disabled)return;setBusy(true);setError("");
@@ -36,31 +36,52 @@ export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canA
   const url=`${webSocketBaseUrl}/${device?.identity??identity}`;
   return <section className="operations-device"><h3>{sq?"Karikuesi fizik":"Physical charger"}</h3>{error&&<p className="form-error" role="alert">{error}</p>}
     {!loaded?<p>{sq?"Duke lexuar pajisjen…":"Loading device…"}</p>:device?<>
-      <p><strong>{device.identity}</strong> · {device.isOnline?(sq?"I lidhur":"Connected"):(sq?"I shkëputur":"Disconnected")} · {live?(sq?"Përditësime aktive":"Live updates"):(sq?"Duke rilidhur përditësimet":"Reconnecting updates")}</p>
+      <dl className="operations-details">
+        <dt>Charge Point ID</dt><dd><strong>{device.identity}</strong></dd>
+        <dt>{sq ? "Gjendja" : "Status"}</dt><dd>{!device.isEnabled
+          ? (sq ? "I çaktivizuar" : "Disabled")
+          : device.isOnline ? (sq ? "I lidhur" : "Connected") : (sq ? "I shkëputur" : "Disconnected")}</dd>
+        <dt>{sq ? "Lidhësit" : "Connectors"}</dt><dd>{device.connectors.join(", ") || "—"}</dd>
+        <dt>{sq ? "Mesazhi i fundit" : "Last message"}</dt>
+        <dd>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString(sq ? "sq-AL" : "en-GB") : "—"}</dd>
+      </dl>
       {!!device.unmappedConnectors?.length && <p className="form-error" role="alert">
         {sq ? "Karikuesi ka raportuar lidhës të paregjistruar" : "The charger reported unmapped connectors"} ({device.unmappedConnectors.join(", ")}).
         {!disabled && <> {sq ? "Kontrollo numrat në pajisje. Kur të kenë përfunduar të gjitha karikimet, rrit " : "Check the numbers on the charger. Once all sessions have ended, increase the "}
           <a href="#station-connector-count">{sq ? "numrin e lidhësve" : "connector count"}</a>
           {sq ? " dhe ruaj pikën." : " and save the station."}</>}
       </p>}
-      <dl className="operations-details"><dt>{sq?"Seriali":"Serial"}</dt><dd>{device.serialNumber||"—"}</dd><dt>OCPP</dt><dd>{device.protocol}</dd><dt>{sq?"Lidhësit":"Connectors"}</dt><dd>{device.connectors.join(", ")}</dd><dt>{sq?"Mesazhi i fundit":"Last message"}</dt><dd>{device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString(sq?"sq-AL":"en-GB"):"—"}</dd><dt>{sq?"Identifikues të autorizuar":"Authorized identifiers"}</dt><dd>{device.authorizedTagCount}</dd></dl>
-      <form onSubmit={e=>{e.preventDefault();void updateIdentity();}}><fieldset className="station-form-fields" disabled={busy||disabled}>
-        <label>Charge Point ID<input required pattern="[A-Za-z0-9_-]{2,40}" maxLength={40} value={editedIdentity??device.identity} onChange={e=>{setEditedIdentity(e.target.value);setIdentitySaved(false);}}/></label>
-        <small>{sq?"Vendos ID-në e plotë që përdor pajisja. Duhet të përputhet me fundin e URL-së në karikues. Mund ta ndryshosh kur nuk ka karikim aktiv; historiku dhe caktimi i Driver-it ruhen.":"Enter the full ID used by the device. It must match the end of the charger's URL. Change it when no charge is active; history and Driver assignment are preserved."}</small>
-        <button className="button-primary" disabled={busy||editedIdentity===null||editedIdentity===device.identity}>{sq?"Ruaj ID-në e karikuesit":"Save charger ID"}</button>
-      </fieldset></form>
-      {identitySaved&&<p role="status">{sq?"ID-ja u ruajt dhe URL-ja u përditësua. Në rilidhjen tjetër, URL-ja e pajisjes duhet të ketë këtë ID.":"ID saved and URL updated. The device URL must contain this ID on its next connection."}</p>}
-      <label>{sq?"URL-ja e plotë WebSocket":"Full WebSocket URL"}<input readOnly value={url}/></label>
-      <p>{sq?"Vendos vetëm këtë URL në karikues. Lidhja nuk kërkon username ose fjalëkalim.":"Configure only this URL on the charger. The connection does not require a username or password."}</p>
-      {canAssignDriver&&<a className="button-outline inline-link" href="/dashboard/logs">{sq?"Hap loget e lidhjes OCPP":"Open OCPP connection logs"}</a>}
-      <div className="operations-actions"><button type="button" className="button-outline" disabled={busy||disabled} onClick={()=>void control()}>{device.isEnabled?(sq?"Çaktivizo lidhjen":"Disable connection"):(sq?"Aktivizo lidhjen":"Enable connection")}</button></div>
-      <ConnectorLabels stationId={stationId} identity={device.identity} connectors={device.connectors} sq={sq}/>
-      {canAssignDriver && <>
-        <p><a className="button-outline inline-link" href="/dashboard/drivers">{sq ? "Lidh kartën me llogarinë për QR" : "Link a card to a driver for QR"}</a></p>
-        <details><summary>{sq ? "Caktim vetëm për këtë pajisje" : "Assignment for this device only"}</summary>
-          <DeviceDriverForm device={device} stationId={stationId} sq={sq} disabled={disabled||busy} onSaved={setDevice}/>
-        </details>
-      </>}
+      <details className="device-configuration">
+        <summary>{sq ? "Konfigurimi i karikuesit" : "Charger configuration"}</summary>
+        <dl className="operations-details">
+          <dt>{sq ? "Seriali" : "Serial"}</dt><dd>{device.serialNumber || "—"}</dd>
+          <dt>OCPP</dt><dd>{device.protocol}</dd>
+          <dt>{sq ? "Identifikues të autorizuar" : "Authorized identifiers"}</dt><dd>{device.authorizedTagCount}</dd>
+        </dl>
+        <form onSubmit={e=>{e.preventDefault();void updateIdentity();}}><fieldset className="station-form-fields" disabled={busy||disabled}>
+          <label>Charge Point ID<input required pattern="[A-Za-z0-9_-]{2,40}" maxLength={40} value={editedIdentity??device.identity} onChange={e=>{setEditedIdentity(e.target.value);setIdentitySaved(false);}}/></label>
+          <small>{sq
+            ? "Shkruaj ID-në nga fundi i URL-së në karikues. Një pajisje e zbuluar mund të caktohet te kjo pikë pasi të kenë përfunduar karikimet."
+            : "Enter the ID at the end of the charger's URL. A discovered charger can be assigned to this station after charging has finished."}</small>
+          <button className="button-primary" disabled={busy||editedIdentity===null||editedIdentity===device.identity}>{sq?"Ruaj ID-në e karikuesit":"Save charger ID"}</button>
+        </fieldset></form>
+        {identitySaved&&<p role="status">{sq?"ID-ja u ruajt dhe URL-ja u përditësua. Në rilidhjen tjetër, URL-ja e pajisjes duhet të ketë këtë ID.":"ID saved and URL updated. The device URL must contain this ID on its next connection."}</p>}
+        <div className="station-form-fields device-websocket">
+          <label>{sq?"URL-ja e plotë WebSocket":"Full WebSocket URL"}<input readOnly value={url}/></label>
+          <small>{sq?"Vendos këtë URL në karikues. Lidhja nuk kërkon username ose fjalëkalim.":"Configure this URL on the charger. The connection does not require a username or password."}</small>
+        </div>
+        <div className="operations-actions">
+          {canAssignDriver&&<a className="button-outline inline-link" href="/dashboard/logs">{sq?"Hap loget e lidhjes OCPP":"Open OCPP connection logs"}</a>}
+          <button type="button" className="button-outline" disabled={busy||disabled} onClick={()=>void control()}>{device.isEnabled?(sq?"Çaktivizo lidhjen":"Disable connection"):(sq?"Aktivizo lidhjen":"Enable connection")}</button>
+        </div>
+        <ConnectorLabels stationId={stationId} identity={device.identity} connectors={device.connectors} sq={sq}/>
+        {canAssignDriver && <>
+          <p><a className="button-outline inline-link" href="/dashboard/drivers">{sq ? "Lidh kartën me llogarinë për QR" : "Link a card to a driver for QR"}</a></p>
+          <details><summary>{sq ? "Caktim vetëm për këtë pajisje" : "Assignment for this device only"}</summary>
+            <DeviceDriverForm device={device} stationId={stationId} sq={sq} disabled={disabled||busy} onSaved={setDevice}/>
+          </details>
+        </>}
+      </details>
     </>:<form onSubmit={e=>{e.preventDefault();void provision();}}><fieldset disabled={busy||disabled} className="station-form-fields">
       <p>{sq?"Karikuesi mund të lidhet vetëm me URL-në dhe regjistrohet automatikisht. Shkruaj këtu ID-në që përdor pajisja për ta lidhur me këtë pikë; mesazhet e marra ruhen. Nuk nevojitet username ose fjalëkalim. Zgjidh E lirë te forma e pikës për të hequr kufizimin manual.":"A charger can connect using only its URL and is registered automatically. Enter the device's ID here to associate it with this station; received messages are preserved. No username or password is needed. Select Available in the station form to clear a manual restriction."}</p>
       <label>Charge Point ID<input required pattern="[A-Za-z0-9_-]{2,40}" maxLength={40} placeholder="CP-001" value={identity} onChange={e=>setIdentity(e.target.value)}/></label>

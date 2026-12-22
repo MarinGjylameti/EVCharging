@@ -485,15 +485,20 @@ the new revision and `/health/ready` before testing QR on Android.
 1. In **Stations → Physical charger**, map the exact charge point identity to
    the physical station with its actual number of connectors. Wait for any open
    transaction to finish first. A discovered WebSocket alone can receive messages
-   without creating driver history. Check `mapped=True` on new transaction logs.
+   without creating driver history. To replace the assigned charger with a
+   discovered device, open **Charger configuration**, enter its **Charge Point ID**
+   and select **Save charger ID**. The new device must have no station assignment
+   or active charge. The station retains its connector numbers, card settings
+   and charging history. Check `mapped=True` on new transaction logs.
 2. After the driver registers, open **Superadmin → Drivers → Card ID** and enter
    the exact case-sensitive OCPP `idTag` (up to 20 characters, including leading
    zeroes). One card belongs to one active driver across physical stations.
    Remove any older device-only assignment of that tag before linking it here.
    Clearing the field unlinks it. The independent device allowlist can still
    authorize a card without a personal owner. Existing history never transfers.
-3. In **Physical charger → Charging QR labels**, download each SVG and place it
-   on the matching connector. Labels contain only `greencharge:<station UUID>:<connector number>`.
+3. In **Physical charger → Charger configuration → Charging QR labels**, download
+   each SVG and place it on the matching connector. Labels contain only
+   `greencharge:<station UUID>:<connector number>`.
    Check the label and physical connector numbers before testing.
 4. Sign in as that driver in a new Android build and select **Scan QR to start
    charging**. Scanning a valid GreenCharge label immediately requests a start.

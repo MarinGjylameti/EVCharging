@@ -50,6 +50,12 @@ public sealed partial class OperationsManagementTests
                 .OcppConnections.OrderByDescending(x => x.ConnectedAt)
                 .FirstAsync(timeout.Token);
             Assert.NotNull(connection.DisconnectedAt);
+            Assert.True(
+                await db.OcppInboundMessages.AnyAsync(
+                    x => x.ConnectionId == connection.Id && x.Action == "Heartbeat",
+                    timeout.Token
+                )
+            );
             var entries = factory
                 .Services.GetRequiredService<IApplicationDiagnostics>()
                 .Read("OCPP")
@@ -73,9 +79,14 @@ public sealed partial class OperationsManagementTests
             Assert.Contains(
                 entries,
                 x =>
-                    x.Context?.Action == "Heartbeat"
+                    x.Context?.Action == "BootNotification"
+                    && x.Context.EventName == "message_committed"
                     && x.Context.ConnectionId == connection.Id
                     && x.Identity == "CP-URL"
+            );
+            Assert.DoesNotContain(
+                entries,
+                x => x.Context?.Action == "Heartbeat" && x.Context.ConnectionId == connection.Id
             );
         }
         await using var finalScope = factory.Services.CreateAsyncScope();

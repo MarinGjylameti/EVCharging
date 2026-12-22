@@ -107,6 +107,35 @@ public sealed partial class PostgreSqlChargingTests
                 await gateway.IsConnectionCurrentAsync(device.Device.Id, connection, default)
             );
         }
+        Guid discoveredId;
+        using (var scope = test.Scope())
+        {
+            var gateway = scope.ServiceProvider.GetRequiredService<IOcppGateway>();
+            discoveredId = Assert.IsType<Guid>(
+                await gateway.AuthenticateAsync("DISCOVERED-PG", "", "", default)
+            );
+            await gateway.OpenAsync(discoveredId, default);
+        }
+        using (var scope = test.Scope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<IOperationsManagement>();
+            var assigned = await service.UpdateDeviceIdentityAsync(
+                adminId,
+                station.Id,
+                new(device.Device.Version, "DISCOVERED-PG"),
+                default
+            );
+            Assert.Equal(discoveredId, assigned.Id);
+            Assert.Equal([1, 2], assigned.Connectors);
+        }
+        await using (var db = test.Context())
+        {
+            var mappings = await db
+                .OcppConnectors.Where(x => x.StationId == station.Id)
+                .ToListAsync();
+            Assert.Equal(2, mappings.Count);
+            Assert.All(mappings, x => Assert.Equal(discoveredId, x.ChargePointId));
+        }
         await using (var db = test.Context())
         {
             db.AdministratorGrants.Add(

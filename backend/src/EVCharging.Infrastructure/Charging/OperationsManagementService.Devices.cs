@@ -17,6 +17,12 @@ public sealed partial class OperationsManagementService
             ct
         );
 
+    private Task<Guid?> FindDeviceIdAsync(string? identity, CancellationToken ct) =>
+        db
+            .OcppChargePoints.Where(d => d.Identity == identity)
+            .Select(d => (Guid?)d.Id)
+            .SingleOrDefaultAsync(ct);
+
     private async Task<DeviceDto> DeviceDetailsAsync(OcppChargePoint device, CancellationToken ct)
     {
         var ports = await db
@@ -98,7 +104,10 @@ public sealed partial class OperationsManagementService
                 "reserved_device_identity",
                 "SIM- is reserved for demo chargers."
             );
-        await using var transaction = await StationMutationLock.BeginAsync(db, stationId, ct);
+        var targetId = await FindDeviceIdAsync(input.Identity, ct);
+        await using var transaction = targetId is { } deviceId
+            ? await StationMutationLock.BeginAsync(db, stationId, deviceId, ct)
+            : await StationMutationLock.BeginAsync(db, stationId, ct);
         var station = await access.StationAsync(actor, stationId, ct);
         if (station.IsArchived || station.IsDemo)
             throw new RequestFailure(
@@ -110,14 +119,7 @@ public sealed partial class OperationsManagementService
             d => d.Identity == input.Identity,
             ct
         );
-        if (device is not null && db.Database.IsRelational())
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM ocpp_charge_points WHERE id = {device.Id} FOR UPDATE",
-                ct
-            );
-            await db.Entry(device).ReloadAsync(ct);
-        }
+        EnsureDeviceIdentityStable(device, targetId);
         if (
             await db.OcppConnectors.AnyAsync(c => c.StationId == stationId, ct)
             || device is not null
@@ -162,29 +164,7 @@ public sealed partial class OperationsManagementService
         device.AuthorizedTagHashesJson = JsonSerializer.Serialize(
             input.AuthorizedTags.Select(DeviceTagAuthorization.Hash).Distinct()
         );
-        for (var number = 1; number <= station.ConnectorCount; number++)
-        {
-            var connector = await db.ChargingConnectors.SingleOrDefaultAsync(
-                c => c.StationId == stationId && c.Number == number,
-                ct
-            );
-            if (connector is null)
-            {
-                connector = new ChargingConnector { StationId = stationId, Number = number };
-                db.ChargingConnectors.Add(connector);
-            }
-            var mapping = await db.OcppConnectors.SingleOrDefaultAsync(
-                c => c.ChargePointId == device.Id && c.ConnectorNumber == number,
-                ct
-            );
-            if (mapping is null)
-            {
-                mapping = new OcppConnector { ChargePointId = device.Id, ConnectorNumber = number };
-                db.OcppConnectors.Add(mapping);
-            }
-            mapping.StationId = stationId;
-            mapping.BusinessConnectorId = connector.Id;
-        }
+        await MapStationConnectorsAsync(station, device, ct);
         // New hardware starts with unknown availability until fresh device reports.
         station.Status = station.ManualRestriction switch
         {
@@ -234,6 +214,45 @@ public sealed partial class OperationsManagementService
             await transaction.CommitAsync(ct);
         signal.Notify();
         return new(await DeviceDetailsAsync(device, ct), "/ws/cs/" + device.Identity);
+    }
+
+    private static void EnsureDeviceIdentityStable(OcppChargePoint? device, Guid? expectedId)
+    {
+        if (device?.Id != expectedId)
+            throw new RequestFailure(
+                412,
+                "version_conflict",
+                "Refresh the resource and try again."
+            );
+    }
+
+    private async Task MapStationConnectorsAsync(
+        ChargingStation station,
+        OcppChargePoint device,
+        CancellationToken ct
+    )
+    {
+        var connectors = await db
+            .ChargingConnectors.Where(c => c.StationId == station.Id)
+            .ToDictionaryAsync(c => c.Number, ct);
+        var mappings = await db
+            .OcppConnectors.Where(c => c.ChargePointId == device.Id)
+            .ToDictionaryAsync(c => c.ConnectorNumber, ct);
+        for (var number = 1; number <= station.ConnectorCount; number++)
+        {
+            if (!connectors.TryGetValue(number, out var connector))
+            {
+                connector = new ChargingConnector { StationId = station.Id, Number = number };
+                db.ChargingConnectors.Add(connector);
+            }
+            if (!mappings.TryGetValue(number, out var mapping))
+            {
+                mapping = new OcppConnector { ChargePointId = device.Id, ConnectorNumber = number };
+                db.OcppConnectors.Add(mapping);
+            }
+            mapping.StationId = station.Id;
+            mapping.BusinessConnectorId = connector.Id;
+        }
     }
 
     public async Task<DeviceDto> ControlDeviceAsync(

@@ -24,13 +24,15 @@ public sealed class OcppChargingDiagnostics(ChargingDbContext db) : IChargingDia
             : await db
                 .OcppChargingTransactions.AsNoTracking()
                 .SingleOrDefaultAsync(x => x.SessionId == sessionId, ct);
+        // A recorded session keeps its original device after the station is reassigned.
+        var deviceId = transaction?.ChargePointId ?? connector.ChargePointId;
+        var connectorNumber = transaction?.ConnectorNumber ?? connector.ConnectorNumber;
         var singleConnector =
-            await db.OcppConnectors.CountAsync(x => x.ChargePointId == connector.ChargePointId, ct)
-            == 1;
+            await db.OcppConnectors.CountAsync(x => x.ChargePointId == deviceId, ct) == 1;
         var recent = await db
             .OcppInboundMessages.AsNoTracking()
             .Where(x =>
-                x.ChargePointId == connector.ChargePointId
+                x.ChargePointId == deviceId
                 && x.Action != "Heartbeat"
                 && (since == null || x.ReceivedAt >= since)
                 && (
@@ -56,7 +58,7 @@ public sealed class OcppChargingDiagnostics(ChargingDbContext db) : IChargingDia
                 !payload.TryGetProperty("connectorId", out var number)
                 || number.ValueKind == JsonValueKind.Number
                     && number.TryGetInt32(out var parsedNumber)
-                    && (parsedNumber == connector.ConnectorNumber || parsedNumber == 0);
+                    && (parsedNumber == connectorNumber || parsedNumber == 0);
             if (message.Action == "StopTransaction")
                 belongs =
                     singleConnector
@@ -94,8 +96,8 @@ public sealed class OcppChargingDiagnostics(ChargingDbContext db) : IChargingDia
         var sampleQuery = db
             .OcppMeterSamples.AsNoTracking()
             .Where(x =>
-                x.ChargePointId == connector.ChargePointId
-                && x.ConnectorNumber == connector.ConnectorNumber
+                x.ChargePointId == deviceId
+                && x.ConnectorNumber == connectorNumber
                 && (since == null || x.ReceivedAt >= since)
             );
         if (transaction is not null)
