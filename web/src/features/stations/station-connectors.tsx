@@ -13,8 +13,8 @@ export function stationStatusLabel(station: Station, language: Language) {
   return availability && station.status === "Available" ? availability.text : stationLabels[station.status][language];
 }
 
-export function StationConnectors({ station, language, view, selectedConnector }: {
-  station: Station; language: Language; view: "driver" | "operations"; selectedConnector?: number;
+export function StationConnectors({ station, language, view, selectedConnector, linkBase = "/driver/stations" }: {
+  station: Station; language: Language; view: "driver" | "operations"; selectedConnector?: number; linkBase?: string;
 }) {
   const sq = language === "sq";
   const rows = Array.from({ length: station.connectorCount }, (_, index) => {
@@ -26,7 +26,7 @@ export function StationConnectors({ station, language, view, selectedConnector }
       <span><i className={`station-dot status-${status.toLowerCase()}`} />{label}</span>
     </>;
     return view === "driver"
-      ? <Link key={number} href={`/driver/stations/${station.id}?connector=${number}`}
+      ? <Link key={number} href={`${linkBase}/${station.id}?connector=${number}`}
           aria-current={number === selectedConnector ? "page" : undefined}>{content}<b aria-hidden="true">›</b></Link>
       : <li key={number}>{content}</li>;
   });

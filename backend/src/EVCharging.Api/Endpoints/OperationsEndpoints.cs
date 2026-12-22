@@ -254,5 +254,15 @@ public static class OperationsEndpoints
                 Results.Ok(await queries.GetStationsAsync(ct))
         );
         ops.MapGet("/map/events", StationEventsEndpoints.OperatorMapStreamAsync);
+        ops.MapGet(
+            "/stations/{id:guid}/charging",
+            async (
+                Guid id,
+                int? connector,
+                ClaimsPrincipal u,
+                IOperatorCharging charging,
+                CancellationToken ct
+            ) => Results.Ok(await charging.GetAsync(u.UserId(), id, connector, ct))
+        );
     }
 }

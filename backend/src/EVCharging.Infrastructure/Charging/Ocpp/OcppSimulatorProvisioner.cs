@@ -69,7 +69,11 @@ public sealed class OcppSimulatorProvisioner(
 
     public async Task<OcppChargePoint> EnsureSimulatorAsync(string identity, CancellationToken ct)
     {
-        var station = await db.Stations.SingleOrDefaultAsync(x => x.Code == identity, ct);
+        // Prefer the live station; a deleted one keeps its code only in history.
+        var station = await db
+            .Stations.Where(x => x.Code == identity)
+            .OrderBy(x => x.DeletedAt != null)
+            .FirstOrDefaultAsync(ct);
         if (station is not null && (!station.IsDemo || station.IsArchived))
             throw new InvalidOperationException(
                 "The simulator identity belongs to a non-demo or archived station."

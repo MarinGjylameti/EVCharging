@@ -129,6 +129,16 @@ export const chargingLivePolicy: LivePolicy<StationCharging> = {
   },
 };
 
+// Operator notices carry only ids, so every change for the charger is resolved
+// through the authenticated read-only operator endpoint.
+export function operatorChargingLivePolicy(url: string): LivePolicy<StationCharging> {
+  return {
+    event: () => ({ refreshUrl: url }),
+    merge: (current, incoming) => ({ ...incoming,
+      station: current.station.version > incoming.station.version ? current.station : incoming.station }),
+  };
+}
+
 function stationMapPolicy(liveUrl: string, historyUrl: string | null): LivePolicy<DriverLiveSnapshot> {
   return {
     event(current, event) {

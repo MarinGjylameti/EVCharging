@@ -33,7 +33,8 @@ internal sealed class ChargingStationConfiguration : IEntityTypeConfiguration<Ch
             .HasForeignKey(x => x.LocationId)
             .OnDelete(DeleteBehavior.Restrict);
         e.Property(x => x.Code).HasMaxLength(40);
-        e.HasIndex(x => x.Code).IsUnique();
+        // A deleted station keeps its history but releases its code for reuse.
+        e.HasIndex(x => x.Code).IsUnique().HasFilter("deleted_at IS NULL");
         e.Property(x => x.Name).HasMaxLength(120);
         e.Property(x => x.City).HasMaxLength(80);
         e.Property(x => x.Address).HasMaxLength(200);

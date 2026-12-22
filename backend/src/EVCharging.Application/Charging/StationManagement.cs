@@ -86,6 +86,18 @@ public interface IStationManagement
         Guid actorId,
         CancellationToken ct
     );
+    Task<StationDto> RestoreAsync(
+        Guid id,
+        ArchiveStationInput input,
+        Guid actorId,
+        CancellationToken ct
+    );
+    Task<StationDto> DeleteAsync(
+        Guid id,
+        ArchiveStationInput input,
+        Guid actorId,
+        CancellationToken ct
+    );
 }
 
 public sealed record ValidatedStation(

@@ -345,4 +345,120 @@ public sealed class OperationsRealtimeTests
         Assert.Equal(JsonValueKind.Null, notice.GetProperty("connector").ValueKind);
         Assert.Equal(JsonValueKind.Null, notice.GetProperty("command").ValueKind);
     }
+
+    [Fact]
+    public async Task OperatorSeesAnotherDriversActiveChargeWithItsOwnerAndDiagnostics()
+    {
+        await using var factory = new ApiFactory();
+        using var admin = factory.CreateClient();
+        using var other = factory.CreateClient();
+        async Task<EVCharging.Application.Identity.AuthResult> RegisterAsync(string email)
+        {
+            var response = await admin.PostAsJsonAsync(
+                "/api/v1/auth/register",
+                new
+                {
+                    email,
+                    password = "charger-test-passphrase",
+                    firstName = "Ana",
+                    lastName = "Driver",
+                    language = "sq",
+                    phone = "+355691234567",
+                }
+            );
+            return (
+                await response.Content.ReadFromJsonAsync<EVCharging.Application.Identity.AuthResult>()
+            )!;
+        }
+        var adminAuth = await RegisterAsync("admin@charger.test");
+        var driverAuth = await RegisterAsync("owner@charger.test");
+        var otherAuth = await RegisterAsync("other@charger.test");
+        var scopedAuth = await RegisterAsync("scoped@charger.test");
+        var now = DateTimeOffset.UtcNow;
+        var station = new EVCharging.Domain.Charging.ChargingStation
+        {
+            Code = "VIEW",
+            Name = "Viewed",
+            City = "Tirane",
+            Address = "Street",
+            ConnectorCount = 2,
+            PowerKW = 22,
+        };
+        var connector = new EVCharging.Domain.Charging.ChargingConnector
+        {
+            StationId = station.Id,
+            Number = 2,
+            IsOnline = true,
+            Status = EVCharging.Domain.Charging.ChargingState.Charging,
+        };
+        var session = new EVCharging.Domain.Charging.ChargingSession
+        {
+            PointId = station.Id,
+            ConnectorId = connector.Id,
+            ConnectorNumber = 2,
+            StartedAt = now,
+            StartReceivedAt = now,
+            Status = EVCharging.Domain.Charging.ChargingState.Charging,
+            EnergyKWh = 3.5m,
+        };
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+            (await db.Accounts.SingleAsync(a => a.Id == adminAuth.User.Id)).Role =
+                UserRole.Superadmin;
+            (await db.Accounts.SingleAsync(a => a.Id == scopedAuth.User.Id)).Role = UserRole.Admin;
+            db.AddRange(station, connector, session);
+            db.ChargingConnectionRequests.Add(
+                new()
+                {
+                    DriverId = driverAuth.User.Id,
+                    StationId = station.Id,
+                    ConnectorNumber = 2,
+                    State = "Linked",
+                    CreatedAt = now,
+                    ExpiresAt = now.AddMinutes(30),
+                    LinkedAt = now,
+                    SessionId = session.Id,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+        admin.DefaultRequestHeaders.Authorization = new("Bearer", adminAuth.AccessToken);
+        other.DefaultRequestHeaders.Authorization = new("Bearer", otherAuth.AccessToken);
+        var view = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/v1/admin/stations/{station.Id}/charging"
+        );
+        Assert.Equal(2, view.GetProperty("connector").GetProperty("number").GetInt32());
+        Assert.Equal(session.Id, view.GetProperty("session").GetProperty("id").GetGuid());
+        Assert.Equal(3.5m, view.GetProperty("session").GetProperty("energyKWh").GetDecimal());
+        Assert.Equal("Ana Driver", view.GetProperty("driverName").GetString());
+        Assert.Equal("owner@charger.test", view.GetProperty("driverEmail").GetString());
+        Assert.False(view.GetProperty("inUse").GetBoolean());
+        Assert.False(view.GetProperty("canConnect").GetBoolean());
+        var idle = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/v1/admin/stations/{station.Id}/charging?connector=1"
+        );
+        Assert.Equal(JsonValueKind.Null, idle.GetProperty("session").ValueKind);
+        Assert.Equal(
+            System.Net.HttpStatusCode.BadRequest,
+            (
+                await admin.GetAsync($"/api/v1/admin/stations/{station.Id}/charging?connector=3")
+            ).StatusCode
+        );
+        Assert.Equal(
+            System.Net.HttpStatusCode.Forbidden,
+            (await other.GetAsync($"/api/v1/admin/stations/{station.Id}/charging")).StatusCode
+        );
+        using var scoped = factory.CreateClient();
+        scoped.DefaultRequestHeaders.Authorization = new("Bearer", scopedAuth.AccessToken);
+        Assert.Equal(
+            System.Net.HttpStatusCode.NotFound,
+            (await scoped.GetAsync($"/api/v1/admin/stations/{station.Id}/charging")).StatusCode
+        );
+        var driverView = await other.GetFromJsonAsync<JsonElement>(
+            $"/api/v1/driver/stations/{station.Id}/charging?connector=2"
+        );
+        Assert.True(driverView.GetProperty("inUse").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, driverView.GetProperty("session").ValueKind);
+    }
 }

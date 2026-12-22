@@ -51,5 +51,27 @@ public static class StationManagementEndpoints
                 CancellationToken ct
             ) => Results.Ok(await service.ArchiveAsync(id, input, user.UserId(), ct))
         );
+
+        stations.MapPost(
+            "/{id:guid}/restore",
+            async (
+                Guid id,
+                ArchiveStationInput input,
+                ClaimsPrincipal user,
+                IStationManagement service,
+                CancellationToken ct
+            ) => Results.Ok(await service.RestoreAsync(id, input, user.UserId(), ct))
+        );
+
+        stations.MapPost(
+            "/{id:guid}/delete",
+            async (
+                Guid id,
+                ArchiveStationInput input,
+                ClaimsPrincipal user,
+                IStationManagement service,
+                CancellationToken ct
+            ) => Results.Ok(await service.DeleteAsync(id, input, user.UserId(), ct))
+        );
     }
 }

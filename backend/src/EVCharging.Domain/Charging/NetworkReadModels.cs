@@ -35,6 +35,9 @@ public sealed class ChargingStation
     public string? ForecastSource { get; set; }
     public DateTimeOffset? ForecastValidUntil { get; set; }
     public bool IsArchived { get; set; }
+
+    // Soft delete of an archived station: hidden from management, history stays.
+    public DateTimeOffset? DeletedAt { get; set; }
     public bool IsDemo { get; set; }
     public long Version { get; set; }
 }

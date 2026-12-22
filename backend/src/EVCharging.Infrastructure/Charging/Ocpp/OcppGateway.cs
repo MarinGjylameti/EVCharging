@@ -273,6 +273,7 @@ public sealed class OcppGateway(
                     device.Identity
                 );
             if (action == "StatusNotification")
+            {
                 logger.LogInformation(
                     "OCPP status for {Identity}: connector={Connector}, status={Status}, error={ErrorCode}, vendorError={VendorError}.",
                     device.Identity,
@@ -281,6 +282,21 @@ public sealed class OcppGateway(
                     root[3].GetProperty("errorCode").GetString(),
                     OcppPayload.OptionalText(root[3], "vendorErrorCode", 50)
                 );
+                // Physical stations discard statuses outside the freshness window;
+                // record it so a charger or simulator clock problem is visible.
+                if (root[3].TryGetProperty("timestamp", out _))
+                {
+                    var deviceTime = OcppPayload.Timestamp(root[3]);
+                    var now = clock.GetUtcNow();
+                    if (deviceTime < now.AddMinutes(-5) || deviceTime > now.AddMinutes(5))
+                        logger.LogWarning(
+                            "OCPP status time for {Identity} is outside the 5-minute window: deviceTime={DeviceTime:O}, serverTime={ServerTime:O}. Physical stations ignore this status; correct the charger or simulator clock.",
+                            device.Identity,
+                            deviceTime,
+                            now
+                        );
+                }
+            }
             if (action is "StartTransaction" or "StopTransaction")
             {
                 var charge = db.OcppChargingTransactions.Local.FirstOrDefault(t =>

@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IDriverQueries, DriverQueries>();
         services.AddScoped<IDriverHistoryQueries, DriverHistoryQueries>();
         services.AddScoped<IDriverCharging, DriverChargingService>();
+        services.AddScoped<IOperatorCharging, OperatorChargingService>();
         services.AddScoped<IChargerEventReceiver, ChargerEventReceiver>();
         services.AddScoped<StationProjection>();
         services.AddScoped<IChargingClaimVerification, DemoClaimVerification>();

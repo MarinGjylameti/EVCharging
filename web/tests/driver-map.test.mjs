@@ -74,7 +74,10 @@ test("the operations map shows live connector status without driver-only chargin
   assert.match(html, /TË ZËNA \/ NË KARIKIM<\/span><strong>1</);
   assert.match(html, /href="\/dashboard\/stations"/);
   assert.doesNotMatch(html, /\/driver\//);
-  assert.doesNotMatch(render({ ...station }), /Hap pikën e karikimit|Skano QR-në/);
+  assert.match(html, new RegExp(`href="/dashboard/map/stations/${station.id}\\?connector=2"`));
+  const single = render({ ...station });
+  assert.doesNotMatch(single, /Hap pikën e karikimit|Skano QR-në/);
+  assert.match(single, new RegExp(`href="/dashboard/map/stations/${station.id}"[^>]*>Shiko karikuesin`));
 });
 
 test("only telemetry-backed demo points link to charging details and demo points omit real charging instructions", () => {

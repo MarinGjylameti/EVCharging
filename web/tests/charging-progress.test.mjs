@@ -69,6 +69,39 @@ test("production station view hides test actions and diagnostics even in a stale
   assert.doesNotMatch(html, /Heartbeat|Download diagnostics|Connect to charger|simulator|QR is bypassed/);
 });
 
+test("operator charger view shows another driver's charge and diagnostics outside test mode without driver actions", () => {
+  const station = { id: "station-1", code: "CP-001", name: "Station One", address: "Address", city: "Tirana", connectorType: "CCS2", isDemo: false, powerKW: 22, pricePerKWh: .35, currency: "EUR", connectorCount: 1, status: "Charging" };
+  const view = snapshot => {
+    const { StationChargingView } = compile("../src/features/driver/station-charging-view.tsx", {
+      "../../components/runtime-features": { useTestMode: () => false },
+      "next/link": { default: ({ href, children }) => createElement("a", { href }, children) },
+      "./use-live-snapshot": { useLiveSnapshot: (_initial, url, _station, _policy, eventsUrl) => {
+        assert.equal(url, "/api/operations/stations/station-1/charging?connector=1");
+        assert.equal(eventsUrl, "/api/operations/events");
+        return { snapshot, setSnapshot: () => {}, connected: true, unavailable: false };
+      } },
+      "./charging-progress": progress, "./charging-fault": fault, "./simulator-diagnostics": diagnostics,
+      "./charging-test-report": report, "./station-availability": availability,
+      "./live-update-policy": compile("../src/features/driver/live-update-policy.ts"),
+    });
+    return renderToStaticMarkup(createElement(StationChargingView, { initial: snapshot, language: "en", variant: "operations" }));
+  };
+  const base = { station, canConnect: false, inUse: false, deviceConnected: true, connectionRequest: null,
+    connector: { number: 1, status: "Charging", deviceStatus: "Available" },
+    diagnostics: { samples: [], lastCommand: { action: "MeterValues", accepted: true, receivedAt: "2026-10-01T13:01:00Z" } } };
+  const charging = view({ ...base, session: { ...session, isDemo: false }, driverName: "Ana Driver", driverEmail: "ana@example.test" });
+  assert.match(charging, /Charging: Ana Driver \(ana@example\.test\)/);
+  assert.match(charging, /2.75/);
+  assert.match(charging, /Station controller status/);
+  assert.match(charging, /MeterValues/);
+  assert.match(charging, /href="\/dashboard\/map"/);
+  assert.doesNotMatch(charging, /\/driver|Connect to charger|My history|another driver/);
+  const idle = view({ ...base, connector: { number: 1, status: "Available" }, session: null });
+  assert.match(idle, /No charge on this connector/);
+  assert.match(idle, /Connector status/);
+  assert.doesNotMatch(idle, /Identify yourself|Connect to charger/);
+});
+
 test("missing battery level and remaining time never produce an invented percentage or countdown", () => {
   const html = render();
   assert.match(html, /2.75/);

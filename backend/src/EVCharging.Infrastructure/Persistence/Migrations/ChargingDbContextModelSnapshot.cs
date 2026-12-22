@@ -567,6 +567,10 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<DateTimeOffset?>("ForecastAvailableAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("forecast_available_at");
@@ -661,7 +665,8 @@ namespace EVCharging.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.HasIndex("LocationId");
 

@@ -83,6 +83,9 @@ export type StationCharging = {
     stationId: string; stationName: string; connectorId: number;
     state: "Waiting" | "Linked"; expiresAt: string;
   } | null;
+  /** Operator charger view only: the driver linked to the shown session. */
+  driverName?: string | null;
+  driverEmail?: string | null;
 };
 export type DriverChargingState = { canTestSimulator: boolean; sessions: DriverChargingSession[] };
 export type DriverLiveSnapshot = {

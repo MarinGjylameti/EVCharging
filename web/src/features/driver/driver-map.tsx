@@ -276,7 +276,8 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               {sq?"Hap navigimin në":"Open directions in"} {mapProvider === "apple"?"Apple Maps":"Google Maps"}
               <span aria-hidden="true">↗</span>
             </a>
-            {showConnectorLinks && <StationConnectors station={active} language={language} view={operations ? "operations" : "driver"} />}
+            {showConnectorLinks && <StationConnectors station={active} language={language} view="driver"
+              linkBase={operations ? "/dashboard/map/stations" : undefined} />}
             <AvailabilityCard station={active} language={language} nowMs={nowMs} stale={unavailable||!connected}/>
             <div className="station-specs">
               <div><span>{sq ? "FUQIA" : "POWER"}</span><strong>{active.powerKW} kW</strong></div>
@@ -284,6 +285,9 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               <div><span>{sq ? "ÇMIMI" : "PRICE"}</span><strong>€{euro(active.pricePerKWh)} / kWh</strong></div>
               <div><span>ID</span><strong>{active.code}</strong></div>
             </div>
+            {operations && !showConnectorLinks && <Link href={`/dashboard/map/stations/${active.id}`} className="driver-history-link">
+              {sq ? "Shiko karikuesin" : "View charger"} ↗
+            </Link>}
             {!operations && !showConnectorLinks && (!active.isDemo || active.statusSource === "Device") && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
               {sq ? "Hap pikën e karikimit" : "Open charge point"} ↗
             </Link>}

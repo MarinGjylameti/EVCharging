@@ -16,9 +16,9 @@ export const chargingLabels: Record<string, [string, string]> = {
   Available: ["Pika është e lirë", "Charger available"], Reserved: ["Pika është e rezervuar", "Charger reserved"],
 };
 
-export function ChargingProgress({ session, language, now, stale }: {
+export function ChargingProgress({ session, language, now, stale, operator = false }: {
   session: DriverChargingSession; language: Language; now: number;
-  stale: boolean;
+  stale: boolean; operator?: boolean;
 }) {
   const sq = language === "sq";
   const ended = session.stoppedAt !== null;
@@ -52,7 +52,7 @@ export function ChargingProgress({ session, language, now, stale }: {
 
   return <article className={`charge-process ${charging ? "is-charging" : paused ? "is-paused" : ended ? "is-complete" : faulted ? "is-faulted" : ""}`}>
     <div className="charge-process-heading">
-      <span className="driver-eyebrow">{sq ? "KARIKIMI YT" : "YOUR CHARGE"}</span>
+      <span className="driver-eyebrow">{operator ? (sq ? "KARIKIMI NË LIDHËS" : "CONNECTOR CHARGE") : (sq ? "KARIKIMI YT" : "YOUR CHARGE")}</span>
       <span className="charge-status" role="status"><i aria-hidden="true" />{state}</span>
     </div>
     {!ended && session.faultCode && <ChargingFault code={session.faultCode} info={session.faultInfo} language={language} status={session.status} />}
@@ -96,8 +96,9 @@ export function ChargingProgress({ session, language, now, stale }: {
       </div>
       {!ended && <div><span>{sq ? "KOHA DERI NË BATERI TË PLOTË" : "TIME UNTIL BATTERY IS FULL"}</span>
         <strong>{estimate.minutes === null ? "—" : `≈ ${formatChargingEstimate(estimate.minutes)}`}</strong>
-        <small>{estimate.reason ? estimateNotes[estimate.reason][sq ? 0 : 1] : (sq ? "Vlerësim me fuqinë aktuale · deri në 100%" : "Estimate at current power · to 100%")}</small>
-        {estimate.reason === "missingCapacity" && <small><a href="/driver/account#battery-capacity">{sq ? "Plotëso profilin →" : "Update profile →"}</a></small>}
+        <small>{operator && estimate.reason === "missingCapacity" ? (sq ? "Drejtuesi nuk ka kapacitet baterie në profil" : "The driver has no battery capacity in their profile")
+          : estimate.reason ? estimateNotes[estimate.reason][sq ? 0 : 1] : (sq ? "Vlerësim me fuqinë aktuale · deri në 100%" : "Estimate at current power · to 100%")}</small>
+        {!operator && estimate.reason === "missingCapacity" && <small><a href="/driver/account#battery-capacity">{sq ? "Plotëso profilin →" : "Update profile →"}</a></small>}
       </div>}
     </div>
     <details className="charge-reading-details">

@@ -83,7 +83,10 @@ public sealed partial class OperationsManagementService(
         if (id is null)
             db.Locations.Add(location);
         else
+        {
             location.Version++;
+            await MoveLocationStationsAsync(location, ct);
+        }
         access.Audit(
             actor,
             location.Id,
@@ -105,6 +108,50 @@ public sealed partial class OperationsManagementService(
             await transaction.CommitAsync(ct);
         signal.Notify();
         return Location(location);
+    }
+
+    // Stations take their address and map point from their location.
+    private async Task MoveLocationStationsAsync(ChargingLocation location, CancellationToken ct)
+    {
+        var stations = await db
+            .Stations.Where(x => x.LocationId == location.Id && x.DeletedAt == null)
+            .ToListAsync(ct);
+        var changed = stations
+            .Where(x =>
+                x.City != location.City
+                || x.Address != location.Address
+                || x.Latitude != location.Latitude
+                || x.Longitude != location.Longitude
+            )
+            .ToList();
+        if (changed.Count == 0)
+            return;
+        var connectors = await StationProjection.ReadConnectorsAsync(db, changed, ct);
+        var now = clock.GetUtcNow();
+        foreach (var station in changed)
+        {
+            station.City = location.City;
+            station.Address = location.Address;
+            station.Latitude = location.Latitude;
+            station.Longitude = location.Longitude;
+            station.Version++;
+            if (station.IsArchived)
+                continue;
+            ChargingRealtime.Stage(
+                db,
+                station.Id,
+                "StationChanged",
+                "ChargingStation",
+                station.Id,
+                station.Version,
+                now,
+                station: ChargingRealtime.StationDto(
+                    station,
+                    now,
+                    connectors.GetValueOrDefault(station.Id)
+                )
+            );
+        }
     }
 
     public async Task<LocationDto> ArchiveLocationAsync(

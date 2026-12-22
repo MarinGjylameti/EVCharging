@@ -7,6 +7,12 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Logjet OCPP shfaqin paralajmërim kur një `StatusNotification` ka orë jashtë
+  dritares ±5 minuta nga serveri. Pikat fizike e injorojnë këtë status, ndaj më
+  parë pika mbetej pa ndryshim pa asnjë shpjegim (p.sh. simulator me «Start
+  time» të ngrirë). U shtua kontroll në testin ekzistues të logjeve; testet e
+  synuara OCPP dhe të logjeve kaluan (50).
+
 - Paneli i administrimit ka faqen «Harta e pikave» (`/dashboard/map`), me të
   njëjtën hartë live si te shoferi: gjendjen e pikave dhe të lidhësve,
   filtrat, qytetet dhe navigimin. Admini nuk ka më nevojë të hyjë si shofer

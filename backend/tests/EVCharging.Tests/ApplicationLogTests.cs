@@ -239,6 +239,17 @@ public sealed partial class OperationsManagementTests
         Assert.True(heartbeat[2].TryGetProperty("currentTime", out _));
         await CallAsync(
             socket,
+            "StatusNotification",
+            new
+            {
+                connectorId = 1,
+                status = "Available",
+                errorCode = "NoError",
+                timestamp = DateTimeOffset.UtcNow.AddMinutes(-30),
+            }
+        );
+        await CallAsync(
+            socket,
             "StartTransaction",
             new
             {
@@ -261,6 +272,10 @@ public sealed partial class OperationsManagementTests
             x => x.Message.Contains("BootNotification accepted and committed")
         );
         Assert.DoesNotContain(logs.Entries, x => x.Context?.Action == "Heartbeat");
+        Assert.Contains(
+            logs.Entries,
+            x => x.Level == "Warning" && x.Message.Contains("outside the 5-minute window")
+        );
         var connected = Assert.Single(
             logs.Entries,
             x => x.Context?.EventName == "websocket_connected"
