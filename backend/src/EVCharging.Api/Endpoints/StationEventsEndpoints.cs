@@ -11,14 +11,34 @@ namespace EVCharging.Api.Endpoints;
 public static class StationEventsEndpoints
 {
     public static void MapStationEventsEndpoints(this WebApplication app) =>
-        app.MapGet("/api/v1/driver/stations/events", StreamAsync).RequireAuthorization("Driver");
+        app.MapGet("/api/v1/driver/stations/events", DriverStreamAsync)
+            .RequireAuthorization("Driver");
+
+    private static Task DriverStreamAsync(
+        HttpContext context,
+        IStationEventStream stream,
+        IServiceScopeFactory scopes,
+        TimeProvider clock,
+        IOptions<RuntimeFeatures> features
+    ) => StreamAsync(context, stream, scopes, clock, features, operatorMap: false);
+
+    // The operator map receives the same public station deltas as the driver
+    // map, without session, connector or command payloads.
+    public static Task OperatorMapStreamAsync(
+        HttpContext context,
+        IStationEventStream stream,
+        IServiceScopeFactory scopes,
+        TimeProvider clock,
+        IOptions<RuntimeFeatures> features
+    ) => StreamAsync(context, stream, scopes, clock, features, operatorMap: true);
 
     private static async Task StreamAsync(
         HttpContext context,
         IStationEventStream stream,
         IServiceScopeFactory scopes,
         TimeProvider clock,
-        IOptions<RuntimeFeatures> features
+        IOptions<RuntimeFeatures> features,
+        bool operatorMap
     )
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(
@@ -53,7 +73,13 @@ public static class StationEventsEndpoints
                                 && x.ExpiresAt > clock.GetUtcNow()
                                 && x.User.IsActive
                                 && x.User.ArchivedAt == null
-                                && x.User.Role == EVCharging.Domain.Identity.UserRole.Driver,
+                                && (
+                                    operatorMap
+                                        ? x.User.Role == EVCharging.Domain.Identity.UserRole.Admin
+                                            || x.User.Role
+                                                == EVCharging.Domain.Identity.UserRole.Superadmin
+                                        : x.User.Role == EVCharging.Domain.Identity.UserRole.Driver
+                                ),
                             ct
                         )
                 )
@@ -96,14 +122,13 @@ public static class StationEventsEndpoints
                             entityVersion = current.EntityVersion,
                             occurredAt = current.OccurredAt,
                             station = current.Station,
-                            session = features.Value.TestMode || current.Session is null
-                                ? current.Session
-                                : current.Session with
-                                {
-                                    Readings = null,
-                                },
-                            connector = current.Connector,
-                            command = features.Value.TestMode ? current.Command : null,
+                            session = operatorMap ? null
+                            : features.Value.TestMode || current.Session is null ? current.Session
+                            : current.Session with { Readings = null },
+                            connector = operatorMap ? null : current.Connector,
+                            command = !operatorMap && features.Value.TestMode
+                                ? current.Command
+                                : null,
                         },
                         new JsonSerializerOptions(JsonSerializerDefaults.Web)
                     );

@@ -230,4 +230,119 @@ public sealed class OperationsRealtimeTests
         );
         Assert.DoesNotContain("RevokedPrivate", await reader.ReadToEndAsync(timeout.Token));
     }
+
+    [Fact]
+    public async Task OperatorMapUsesPublicStationsAndStreamsOnlyStationDeltas()
+    {
+        await using var factory = new ApiFactory();
+        using var admin = factory.CreateClient();
+        using var driver = factory.CreateClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        async Task<EVCharging.Application.Identity.AuthResult> RegisterAsync(string email)
+        {
+            var response = await admin.PostAsJsonAsync(
+                "/api/v1/auth/register",
+                new
+                {
+                    email,
+                    password = "map-test-passphrase",
+                    firstName = "Map",
+                    lastName = "User",
+                    language = "sq",
+                    phone = "+355691234567",
+                },
+                timeout.Token
+            );
+            return (
+                await response.Content.ReadFromJsonAsync<EVCharging.Application.Identity.AuthResult>(
+                    timeout.Token
+                )
+            )!;
+        }
+        var adminAuth = await RegisterAsync("admin@map.test");
+        var driverAuth = await RegisterAsync("driver@map.test");
+        var station = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+            (await db.Accounts.SingleAsync(a => a.Id == adminAuth.User.Id)).Role = UserRole.Admin;
+            db.Stations.Add(
+                new EVCharging.Domain.Charging.ChargingStation
+                {
+                    Id = station,
+                    Code = "MAP",
+                    Name = "Map point",
+                    City = "Tirane",
+                    Address = "Street",
+                    ConnectorCount = 1,
+                    PowerKW = 22,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+        admin.DefaultRequestHeaders.Authorization = new("Bearer", adminAuth.AccessToken);
+        driver.DefaultRequestHeaders.Authorization = new("Bearer", driverAuth.AccessToken);
+        var stations = await admin.GetFromJsonAsync<JsonElement>(
+            "/api/v1/admin/map/stations",
+            timeout.Token
+        );
+        Assert.Contains(stations.EnumerateArray(), x => x.GetProperty("id").GetGuid() == station);
+        Assert.Equal(
+            System.Net.HttpStatusCode.Forbidden,
+            (await driver.GetAsync("/api/v1/admin/map/stations", timeout.Token)).StatusCode
+        );
+        Assert.Equal(
+            System.Net.HttpStatusCode.Forbidden,
+            (await driver.GetAsync("/api/v1/admin/map/events", timeout.Token)).StatusCode
+        );
+        Assert.Equal(
+            System.Net.HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/v1/driver/stations", timeout.Token)).StatusCode
+        );
+        using var stream = await admin.GetAsync(
+            "/api/v1/admin/map/events",
+            HttpCompletionOption.ResponseHeadersRead,
+            timeout.Token
+        );
+        stream.EnsureSuccessStatusCode();
+        using var reader = new StreamReader(await stream.Content.ReadAsStreamAsync(timeout.Token));
+        while (await reader.ReadLineAsync(timeout.Token) is { } line)
+            if (line == "")
+                break;
+        var bus = factory.Services.GetRequiredService<StationEventBus>();
+        bus.Publish(
+            new(station, 1, "Changed", driverAuth.User.Id, Guid.NewGuid(), "OtherDriverPrivate")
+        );
+        var command = new ChargingCommandResult(
+            "RemoteStartTransaction",
+            true,
+            null,
+            null,
+            DateTimeOffset.UtcNow
+        );
+        bus.Publish(
+            new(
+                station,
+                2,
+                "Changed",
+                EventId: Guid.NewGuid(),
+                EventType: "StationChanged",
+                Command: command
+            )
+        );
+        string? data = null;
+        while (await reader.ReadLineAsync(timeout.Token) is { } line)
+            if (line.StartsWith("data: ") && line != "data: {}")
+            {
+                data = line[6..];
+                break;
+            }
+        Assert.NotNull(data);
+        var notice = JsonDocument.Parse(data!).RootElement;
+        Assert.Equal(station, notice.GetProperty("stationId").GetGuid());
+        Assert.Equal("StationChanged", notice.GetProperty("eventType").GetString());
+        Assert.Equal(JsonValueKind.Null, notice.GetProperty("session").ValueKind);
+        Assert.Equal(JsonValueKind.Null, notice.GetProperty("connector").ValueKind);
+        Assert.Equal(JsonValueKind.Null, notice.GetProperty("command").ValueKind);
+    }
 }

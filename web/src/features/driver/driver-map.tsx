@@ -19,10 +19,11 @@ const centerOf = (stations: Station[]): Coordinates => stations.length ? {
   longitude:stations.reduce((sum,x)=>sum+x.longitude,0)/stations.length
 } : {latitude:41.3275,longitude:19.8187};
 
-type Props = {stations: Station[]; history: ChargingHistory[]; language: Language; firstName: string};
-export function DriverMap({stations: initialStations, history: initialHistory, language, firstName}: Props) {
+type Props = {stations: Station[]; history: ChargingHistory[]; language: Language; firstName: string; variant?: "driver" | "operations"};
+export function DriverMap({stations: initialStations, history: initialHistory, language, firstName, variant = "driver"}: Props) {
   const sq = language === "sq";
-  const { stations, history, connected, unavailable } = useDriverLiveData(initialStations, initialHistory);
+  const operations = variant === "operations";
+  const { stations, history, connected, unavailable } = useDriverLiveData(initialStations, initialHistory, variant);
   const stationCities = useMemo(() => [...new Set(stations.map(x => x.city))].sort((a,b)=>a.localeCompare(b,"sq")), [stations]);
   const cityOptions = useMemo(() => [...new Set([...albanianCities,...stationCities])].sort((a,b)=>a.localeCompare(b,"sq")), [stationCities]);
   const [city, setCity] = useState<string|null>(null);
@@ -118,6 +119,9 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
   const available = stations.filter(hasAvailableConnector).length;
   const totalEnergy = history.reduce((sum,x)=>sum+x.energyKWh,0);
   const sessionCount = history.length;
+  const busy = stations.filter(x => x.connectors?.length
+    ? x.connectors.some(c => c.status === "Charging" || c.status === "Occupied")
+    : x.status === "Charging" || x.status === "Occupied").length;
   function position(station: Coordinates) {
     const point = toWorldPixels(station,zoom);
     return {left:point.x-worldCenter.x+size.width/2,top:point.y-worldCenter.y+size.height/2};
@@ -125,14 +129,20 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
   return <div className="driver-content">
     {stations.some(x=>x.isDemo) && <div className="demo-banner" role="note"><span aria-hidden="true">✦</span>
       {sq ? "Pamje demo: pikat, gjendjet dhe historiku janë shembuj për testim." : "Demo preview: stations, status and history are sample data."}</div>}
-    <div className="driver-welcome"><div><span className="driver-eyebrow">{sq ? "RRUGA JOTE FILLON KËTU" : "YOUR JOURNEY STARTS HERE"}</span>
+    {operations ? <div className="driver-welcome"><div><span className="driver-eyebrow">{sq ? "GJENDJA E RRJETIT" : "NETWORK STATUS"}</span>
+      <h1>{sq ? "Harta e pikave" : "Charging map"}</h1>
+      <p>{sq ? "Shiko në kohë reale gjendjen e pikave dhe të lidhësve, ashtu siç e shohin shoferët." : "See live station and connector status exactly as drivers see it."}</p></div>
+      <Link href="/dashboard/stations" className="driver-history-link">{sq ? "Menaxho pikat" : "Manage stations"} <span>↗</span></Link></div>
+    : <div className="driver-welcome"><div><span className="driver-eyebrow">{sq ? "RRUGA JOTE FILLON KËTU" : "YOUR JOURNEY STARTS HERE"}</span>
       <h1>{sq ? `Përshëndetje, ${firstName}.` : `Hello, ${firstName}.`}</h1>
       <p>{sq ? "Gjej pikën e përshtatshme dhe shiko karikimet e tua." : "Find the right charge point and see your charging history."}</p></div>
-      <Link href="/driver/history" className="driver-history-link">{sq ? "Shiko historikun" : "View history"} <span>↗</span></Link></div>
+      <Link href="/driver/history" className="driver-history-link">{sq ? "Shiko historikun" : "View history"} <span>↗</span></Link></div>}
     <div className="driver-kpis">
       <article><span>{sq ? "PIKA NË HARTË" : "POINTS ON MAP"}</span><strong>{stations.length}</strong><small>{stationCities.length} {sq?"qytete":"cities"}</small></article>
       <article><span>{sq ? "TË SHËNUARA TË LIRA" : "MARKED AVAILABLE"}</span><strong className="green">{available}</strong><small>{sq ? "me të paktën një lidhës të lirë" : "with at least one available connector"}</small></article>
-      <article><span>{sq ? "SEANCAT E FUNDIT" : "RECENT SESSIONS"}</span><strong>{sessionCount}</strong><small>{totalEnergy.toFixed(1)} kWh · {sq ? "deri në 100 seancat e fundit" : "up to 100 latest sessions"}</small></article>
+      {operations
+        ? <article><span>{sq ? "TË ZËNA / NË KARIKIM" : "OCCUPIED / CHARGING"}</span><strong>{busy}</strong><small>{sq ? "me të paktën një lidhës në përdorim" : "with at least one connector in use"}</small></article>
+        : <article><span>{sq ? "SEANCAT E FUNDIT" : "RECENT SESSIONS"}</span><strong>{sessionCount}</strong><small>{totalEnergy.toFixed(1)} kWh · {sq ? "deri në 100 seancat e fundit" : "up to 100 latest sessions"}</small></article>}
     </div>
     <section className="driver-map-section" aria-labelledby="map-title">
       <span className={`charging-live ${connected && !unavailable ? "is-live" : ""}`} role="status"><i aria-hidden="true" />{connected && !unavailable ? (sq ? "Përditësime aktive" : "Live updates") : (sq ? "Po rilidhet…" : "Reconnecting…")}</span>
@@ -266,7 +276,7 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               {sq?"Hap navigimin në":"Open directions in"} {mapProvider === "apple"?"Apple Maps":"Google Maps"}
               <span aria-hidden="true">↗</span>
             </a>
-            {showConnectorLinks && <StationConnectors station={active} language={language} view="driver" />}
+            {showConnectorLinks && <StationConnectors station={active} language={language} view={operations ? "operations" : "driver"} />}
             <AvailabilityCard station={active} language={language} nowMs={nowMs} stale={unavailable||!connected}/>
             <div className="station-specs">
               <div><span>{sq ? "FUQIA" : "POWER"}</span><strong>{active.powerKW} kW</strong></div>
@@ -274,10 +284,10 @@ export function DriverMap({stations: initialStations, history: initialHistory, l
               <div><span>{sq ? "ÇMIMI" : "PRICE"}</span><strong>€{euro(active.pricePerKWh)} / kWh</strong></div>
               <div><span>ID</span><strong>{active.code}</strong></div>
             </div>
-            {!showConnectorLinks && (!active.isDemo || active.statusSource === "Device") && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
+            {!operations && !showConnectorLinks && (!active.isDemo || active.statusSource === "Device") && <Link href={`/driver/stations/${active.id}`} className="driver-history-link">
               {sq ? "Hap pikën e karikimit" : "Open charge point"} ↗
             </Link>}
-            {!active.isDemo && <p className="station-footnote">{sq
+            {!operations && !active.isDemo && <p className="station-footnote">{sq
               ? "Skano QR-në e lidhësit në aplikacionin Android ose përdor kartën fizike te karikuesi."
               : "Scan the connector QR code in the Android app or use your physical card at the charger."}</p>}
             {active.isDemo&&<div className="station-footnote">{sq ? "Vendndodhja dhe gjendja janë të dhëna demo. Mos udhëto drejt kësaj pike pa e verifikuar." : "Location and status are demo data. Verify before travelling."}</div>}

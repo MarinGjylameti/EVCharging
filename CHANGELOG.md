@@ -7,6 +7,10 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+## 2026-12-22
+
+### `f1a55ed` — Simplify charging point view
+
 - Përmbledhja e karikuesit fizik tregon ID-në, gjendjen, lidhësit dhe
   mesazhin e fundit. Veprimet, QR-të dhe të dhënat teknike hapen te
   «Konfigurimi i karikuesit».
@@ -18,8 +22,6 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   heartbeat-it dhe korrelacionin e logëve të nisjes së pajisjes. Kaluan
   350 teste backend, 217 teste web, TypeScript dhe build-i i web-it.
   U anashkaluan 18 teste PostgreSQL sepse mungonte një databazë testimi.
-
-## 2026-12-22
 
 ### `932ca92` — Reduce idle charging traffic
 

@@ -6,7 +6,8 @@ import type { LivePolicy } from "./live-update-policy";
 
 // One stream and one in-flight snapshot per view. Coalesce bursts within a task,
 // then fetch immediately; changes during a request always get a trailing fetch.
-export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, policy?: LivePolicy<T>) {
+export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, policy?: LivePolicy<T>,
+  eventsUrl = "/api/driver/events") {
   const [snapshot, setSnapshot] = useState(initial);
   const [connected, setConnected] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -97,7 +98,7 @@ export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, 
       setConnected(false);
     }
     function connect() {
-      const stream = new EventSource("/api/driver/events");
+      const stream = new EventSource(eventsUrl);
       events = stream;
       lastEventAt = Date.now();
       const alive = () => {
@@ -172,7 +173,7 @@ export function useLiveSnapshot<T>(initial: T, url: string, stationId?: string, 
       clearInterval(fallback); document.removeEventListener("visibilitychange", visibilityChanged);
       window.removeEventListener("online", resync);
     };
-  }, [url, stationId, policy, replaceSnapshot]);
+  }, [url, stationId, policy, replaceSnapshot, eventsUrl]);
 
   return { snapshot, setSnapshot: replaceSnapshot, connected, unavailable };
 }

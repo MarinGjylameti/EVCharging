@@ -129,25 +129,31 @@ export const chargingLivePolicy: LivePolicy<StationCharging> = {
   },
 };
 
-export const driverLivePolicy: LivePolicy<DriverLiveSnapshot> = {
-  event(current, event) {
-    if (event.eventType === "StationRemoved") return { snapshot: { ...current, stations: current.stations.filter(x => x.id !== event.stationId) } };
-    if (event.station) {
-      const previous = current.stations.find(x => x.id === event.stationId);
-      if (previous && previous.version >= event.station.version) return null;
-      return { snapshot: { ...current, stations: previous
-        ? current.stations.map(x => x.id === event.stationId ? event.station! : x)
-        : [...current.stations, event.station] } };
-    }
-    if (event.eventType === "SessionCompleted") return { refreshUrl: "/api/driver/history" };
-    if (event.eventType) return null; // Measurements/claims do not change map or history.
-    return { refreshUrl: "/api/driver/live" };
-  },
-  merge(current, incoming, url) {
-    if (url === "/api/driver/history") return { ...current, history: incoming as unknown as DriverLiveSnapshot["history"] };
-    return { ...incoming, stations: incoming.stations.map(station => {
-      const previous = current.stations.find(x => x.id === station.id);
-      return previous && previous.version > station.version ? previous : station;
-    }) };
-  },
-};
+function stationMapPolicy(liveUrl: string, historyUrl: string | null): LivePolicy<DriverLiveSnapshot> {
+  return {
+    event(current, event) {
+      if (event.eventType === "StationRemoved") return { snapshot: { ...current, stations: current.stations.filter(x => x.id !== event.stationId) } };
+      if (event.station) {
+        const previous = current.stations.find(x => x.id === event.stationId);
+        if (previous && previous.version >= event.station.version) return null;
+        return { snapshot: { ...current, stations: previous
+          ? current.stations.map(x => x.id === event.stationId ? event.station! : x)
+          : [...current.stations, event.station] } };
+      }
+      if (event.eventType === "SessionCompleted") return historyUrl ? { refreshUrl: historyUrl } : null;
+      if (event.eventType) return null; // Measurements/claims do not change map or history.
+      return { refreshUrl: liveUrl };
+    },
+    merge(current, incoming, url) {
+      if (historyUrl && url === historyUrl) return { ...current, history: incoming as unknown as DriverLiveSnapshot["history"] };
+      return { ...incoming, stations: incoming.stations.map(station => {
+        const previous = current.stations.find(x => x.id === station.id);
+        return previous && previous.version > station.version ? previous : station;
+      }) };
+    },
+  };
+}
+
+export const driverLivePolicy = stationMapPolicy("/api/driver/live", "/api/driver/history");
+// Operators see the same public station map without driver history.
+export const operationsMapLivePolicy = stationMapPolicy("/api/operations/map/live", null);

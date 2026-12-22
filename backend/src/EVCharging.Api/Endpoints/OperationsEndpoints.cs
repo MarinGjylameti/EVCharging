@@ -248,5 +248,11 @@ public static class OperationsEndpoints
             )
             .RequireAuthorization("Superadmin");
         ops.MapGet("/events", OperationsEventsEndpoints.StreamAsync);
+        ops.MapGet(
+            "/map/stations",
+            async (IDriverQueries queries, CancellationToken ct) =>
+                Results.Ok(await queries.GetStationsAsync(ct))
+        );
+        ops.MapGet("/map/events", StationEventsEndpoints.OperatorMapStreamAsync);
     }
 }
