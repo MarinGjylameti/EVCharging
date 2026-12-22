@@ -7,21 +7,21 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- Forma e pikës u thjeshtua: qyteti, adresa dhe koordinatat nuk shkruhen më
-  te pika. Ato vijnë nga vendndodhja e zgjedhur, ndërsa emri i pikës e
-  identifikon atë (p.sh. «Karikuesi 7 Xhuxhat»). Superadmini ka butonin
-  «Vendndodhje e re», që hap faqen e vendndodhjeve dhe pas ruajtjes e kthen te
-  e njëjta pikë me vendndodhjen e re të zgjedhur. Zgjedhja në hartë kaloi te
-  forma e vendndodhjes.
-- Faqja e pikave tregon «Riaktivizo pikën» dhe «Fshi pikën» vetëm për pikat e
-  arkivuara. Historiku i auditit shfaq riaktivizimin dhe fshirjen.
+- U dokumentua procedura për migrimin `SoftDeleteArchivedStations` në Cloud
+  SQL, pasi revision-i i ri dështoi kur mungonte kolona `deleted_at`.
+
+## 2026-12-22
+
+### `67c2ffe` — Enhance station management with restore and delete functionality, and update location handling
+
+- Adminët mund të riaktivizojnë dhe fshijnë pikat e arkivuara; historiku i
+  auditit shfaq të dy veprimet. Forma merr adresën dhe koordinatat nga
+  vendndodhja, dhe mund të krijojë vendndodhje të re pa humbur draftin e pikës.
 - Kaluan TypeScript dhe 221 teste web, përfshirë testet e reja për formën,
   veprimet e pikës së arkivuar dhe BFF-në. Kaluan edhe 73 teste backend të
   menaxhimit; testet e reja verifikojnë riaktivizimin, fshirjen, ruajtjen e
   historikut, ripërdorimin e kodit dhe të pajisjes, si dhe adresën nga
   vendndodhja. 166 teste të tjera backend kaluan në të njëjtin run.
-
-## 2026-12-22
 
 ### `017788d` — Enhance station management with delete functionality and location handling improvements
 

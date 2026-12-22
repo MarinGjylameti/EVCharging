@@ -474,13 +474,23 @@ accounts start without a network card. Earlier station assignments and historica
 owners are preserved. The current service routes commands through the API instance
 holding the charger socket. Use the existing single-instance setup.
 
-For the GreenCharge Cloud Run service, apply the migration to the API's Cloud SQL
-database before redeploying the API. The verified configuration on 19 December
-2026 had `EVCHARGING_MIGRATE_ON_START=false`. The API reads `ocpp_connectors`
-before opening the HTTP port, so a missing `remote_start_driver_id` column
-(PostgreSQL `42703`) aborts startup and Cloud Run reports a port probe failure.
-Use the EF migration and verify its entry in `__EFMigrationsHistory`. Then check
-the new revision and `/health/ready` before testing QR on Android.
+For the GreenCharge Cloud Run service, apply pending EF migrations to the API's
+Cloud SQL database before redeploying the API. The 22 December 2026 revision
+failed because the `SoftDeleteArchivedStations` migration
+(`20261222104604_SoftDeleteArchivedStations`) had not been applied:
+`charging_stations.deleted_at` was missing (PostgreSQL `42703`). Startup station
+projection then failed before the HTTP port opened, so Cloud Run reported a port
+probe failure. The service had `EVCHARGING_MIGRATE_ON_START=false`.
+
+Run the published API image once as a Cloud Run Job to apply the migration:
+override its container command to `dotnet` and arguments to
+`EVCharging.Api.dll --migrate`. Give the job the same Cloud SQL instance,
+connection-string secret (`EVCHARGING_ConnectionStrings__Default`) and service
+account as the API service. This command applies pending migrations and exits;
+it does not start the API or OCPP simulator. Verify the migration ID in
+`__EFMigrationsHistory`, then redeploy the API and check the new revision and
+`/health/ready` before testing QR on Android. Keep
+`EVCHARGING_MIGRATE_ON_START=false` on the serving API.
 
 1. In **Stations → Physical charger**, map the exact charge point identity to
    the physical station with its actual number of connectors. Wait for any open
