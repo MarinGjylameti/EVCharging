@@ -12,12 +12,13 @@ export async function POST(request: Request) {
   let path = "/admin/stations";
   let method = "POST";
   let payload: unknown;
+  const versioned = ["archive", "restore", "delete"];
   if (body.operation === "create") payload = body.station;
-  else if ((body.operation === "update" || body.operation === "archive") &&
+  else if ((body.operation === "update" || versioned.includes(body.operation as string)) &&
     typeof body.id === "string" && guid.test(body.id)) {
     path += `/${body.id}`;
-    if (body.operation === "archive") {
-      path += "/archive";
+    if (body.operation !== "update") {
+      path += `/${body.operation}`;
       payload = {version:body.version};
     } else {
       method = "PATCH";

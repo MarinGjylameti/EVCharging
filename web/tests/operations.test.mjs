@@ -110,9 +110,16 @@ test("an anonymous operations SSE subscriber cannot contact the backend",async t
   const route=bff(t,null)("operations/events");globalThis.fetch=async()=>assert.fail("Anonymous upstream");
   assert.equal((await route.GET(new Request("https://web.example.test/api/operations/events"))).status,401);
 });
+test("station BFF forwards restore and delete only as versioned actions on a station ID",async t=>{
+  const route=bff(t)("stations");const seen=[];
+  globalThis.fetch=async(url,init)=>{seen.push([url,init.method,JSON.parse(init.body)]);return Response.json({id});};
+  for(const operation of ["restore","delete"])assert.equal((await route.POST(request({operation,id,version:4}))).status,200);
+  assert.deepEqual(seen,[["https://api.example.test/api/v1/admin/stations/"+id+"/restore","POST",{version:4}],["https://api.example.test/api/v1/admin/stations/"+id+"/delete","POST",{version:4}]]);
+  assert.equal((await route.POST(request({operation:"delete",id:"../account",version:4}))).status,400);assert.equal(seen.length,2);
+});
 function component(name,dependencies={}){
   if (name === "device-manager") dependencies["./connector-labels"] = labels;
-  return loadTypescript(new URL("../src/features/operations/"+name+".tsx",import.meta.url),{react:{...React,useEffect:()=>{},useState:initial=>[initial,()=>{}]},"./api":{},"./use-operations-live":{useOperationsLive:()=>true},"./device-driver-form":{DeviceDriverForm:()=>null},...analyticsDependencies,...dependencies});
+  return loadTypescript(new URL("../src/features/operations/"+name+".tsx",import.meta.url),{react:{...React,useEffect:()=>{},useState:initial=>[initial,()=>{}]},"./api":{},"./use-operations-live":{useOperationsLive:()=>true},"./device-driver-form":{DeviceDriverForm:()=>null},"../stations/station-map-picker":{StationMapPicker:()=>null},...analyticsDependencies,...dependencies});
 }
 test("administrator form exposes contact data, initial password and separate location and station grants",()=>{
   const {AdministratorsManager}=component("administrators-manager");

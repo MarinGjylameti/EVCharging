@@ -567,6 +567,109 @@ public sealed partial class OperationsManagementTests : IDisposable
     }
 
     [Fact]
+    public async Task ArchivedStationsCanBeRestoredOrDeletedWithoutLosingTheirHistory()
+    {
+        var (super, _) = await UserAsync("super@test.com", UserRole.Superadmin);
+        var location = await LocationAsync(super);
+        var station = await StationAsync(super, "REAL-001", location.Id);
+        await DeviceAsync(super, station.Id);
+        station = (await super.GetFromJsonAsync<StationDto[]>("/api/v1/admin/stations"))!.Single(
+            s => s.Id == station.Id
+        );
+        var notArchived = await super.PostAsJsonAsync(
+            $"/api/v1/admin/stations/{station.Id}/delete",
+            new { station.Version }
+        );
+        Assert.Equal(HttpStatusCode.Conflict, notArchived.StatusCode);
+        Assert.Contains("station_not_archived", await notArchived.Content.ReadAsStringAsync());
+        var archived = await PostAsync<StationDto>(
+            super,
+            $"/api/v1/admin/stations/{station.Id}/archive",
+            new { station.Version }
+        );
+        var restored = await PostAsync<StationDto>(
+            super,
+            $"/api/v1/admin/stations/{station.Id}/restore",
+            new { archived.Version }
+        );
+        Assert.False(restored.IsArchived);
+        Assert.True(restored.Version > archived.Version);
+        archived = await PostAsync<StationDto>(
+            super,
+            $"/api/v1/admin/stations/{station.Id}/archive",
+            new { restored.Version }
+        );
+        await PostAsync<StationDto>(
+            super,
+            $"/api/v1/admin/stations/{station.Id}/delete",
+            new { archived.Version }
+        );
+        Assert.DoesNotContain(
+            (await super.GetFromJsonAsync<StationDto[]>("/api/v1/admin/stations"))!,
+            s => s.Id == station.Id
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (
+                await super.PostAsJsonAsync(
+                    $"/api/v1/admin/stations/{station.Id}/restore",
+                    new { Version = archived.Version + 1 }
+                )
+            ).StatusCode
+        );
+        var audit = await super.GetStringAsync("/api/v1/admin/audit");
+        Assert.Contains("StationRestored", audit);
+        Assert.Contains("StationDeleted", audit);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+            Assert.NotNull(
+                (await db.Stations.SingleAsync(s => s.Id == station.Id, timeout.Token)).DeletedAt
+            );
+        }
+        var replacement = await StationAsync(super, "REAL-001", location.Id);
+        Assert.Equal("CP-001", (await DeviceAsync(super, replacement.Id)).Device.Identity);
+    }
+
+    [Fact]
+    public async Task StationsTakeTheirAddressAndMapPointFromTheirLocation()
+    {
+        var (super, _) = await UserAsync("super@test.com", UserRole.Superadmin);
+        var location = await LocationAsync(super);
+        var station = await PostAsync<StationDto>(
+            super,
+            "/api/v1/admin/stations",
+            Station("REAL-001", location.Id) with
+            {
+                City = "Durres",
+                Address = "Typed address",
+                Latitude = 40,
+                Longitude = 20,
+            }
+        );
+        Assert.Equal(("Tirane", "Street 123", 41.32, 19.81), Place(station));
+        var moved = new LocationInput(
+            location.Name,
+            "Durres",
+            "Rruga e Re 7",
+            41.31,
+            19.45,
+            location.Version
+        );
+        (
+            await super.PatchAsJsonAsync($"/api/v1/admin/locations/{location.Id}", moved)
+        ).EnsureSuccessStatusCode();
+        var updated = (
+            await super.GetFromJsonAsync<StationDto[]>("/api/v1/admin/stations")
+        )!.Single(s => s.Id == station.Id);
+        Assert.Equal(("Durres", "Rruga e Re 7", 41.31, 19.45), Place(updated));
+        Assert.Equal(station.Version + 1, updated.Version);
+
+        static (string, string, double, double) Place(StationDto s) =>
+            (s.City, s.Address, s.Latitude, s.Longitude);
+    }
+
+    [Fact]
     public async Task DisableRevokesTheConnectionAndReenableAcceptsTheSameUrl()
     {
         var (super, _) = await UserAsync("super@test.com", UserRole.Superadmin);

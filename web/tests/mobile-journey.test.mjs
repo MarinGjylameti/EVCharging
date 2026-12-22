@@ -26,7 +26,7 @@ test("phone station selection opens the editor, protects unsaved changes and ret
   t.after(() => { globalThis.window = oldWindow; globalThis.requestAnimationFrame = oldFrame; });
   const state = hooks();
   const { StationManager } = loadTypescript(new URL("../src/features/stations/station-manager.tsx", import.meta.url), {
-    react: state.react, "./station-map-picker": { StationMapPicker: () => null }, "../operations/device-manager": { DeviceManager: () => null },
+    react: state.react, "../operations/device-manager": { DeviceManager: () => null },
     "./station-connectors": stationConnectors, "@/lib/availability": availability,
     "../operations/use-operations-live": { useOperationsLive: () => true }, "../operations/api": {},
   });
@@ -44,13 +44,46 @@ test("phone station selection opens the editor, protects unsaved changes and ret
   assert.ok(nodes(tree, n => n.type === "input" && n.props.value === "Station A").length);
 });
 
+test("archived stations can be restored or deleted and the form takes its address from the location", async t => {
+  const oldWindow = globalThis.window, oldFrame = globalThis.requestAnimationFrame, oldFetch = globalThis.fetch;
+  globalThis.window = { confirm: () => true, matchMedia: () => ({ matches: false }) };
+  globalThis.requestAnimationFrame = () => 0;
+  const sent = [];
+  globalThis.fetch = async (url, init) => { const body = JSON.parse(init.body); sent.push(body); return Response.json({ ...archived, version: 6, isArchived: body.operation !== "restore" }); };
+  t.after(() => { globalThis.window = oldWindow; globalThis.requestAnimationFrame = oldFrame; globalThis.fetch = oldFetch; });
+  const location = { id: "location-a", name: "Xhuxhat", city: "Tirana", address: "Rruga e Kavajës 7", latitude: 41.3, longitude: 19.8, isArchived: false, version: 1 };
+  const archived = { ...station, locationId: location.id, isArchived: true, version: 5 };
+  const mount = () => {
+    const state = hooks();
+    const { StationManager } = loadTypescript(new URL("../src/features/stations/station-manager.tsx", import.meta.url), {
+      react: state.react, "../operations/device-manager": { DeviceManager: () => null },
+      "./station-connectors": stationConnectors, "@/lib/availability": availability,
+      "../operations/use-operations-live": { useOperationsLive: () => true }, "../operations/api": {},
+    });
+    const render = () => { state.reset(); return StationManager({ initial: [archived], locations: [location], language: "en", canEdit: true, superadmin: true }); };
+    nodes(render(), n => n.props.className === "station-admin-row")[0].props.onClick();
+    return render;
+  };
+  const button = (tree, text) => nodes(tree, n => n.type === "button" && [n.props.children].flat().includes(text))[0];
+  let render = mount(); const html = renderToStaticMarkup(render());
+  assert.match(html, /Restore station/); assert.match(html, /Delete station/); assert.doesNotMatch(html, /Archive station/);
+  assert.match(html, /Rruga e Kavajës 7 · Tirana/); assert.match(html, /New location/);
+  assert.doesNotMatch(html, />City</); assert.doesNotMatch(html, />Latitude</);
+  button(render(), "Restore station").props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent[0], { operation: "restore", id: archived.id, version: 5 });
+  assert.match(renderToStaticMarkup(render()), /Archive station/);
+  render = mount(); button(render(), "Delete station").props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent[1], { operation: "delete", id: archived.id, version: 5 });
+  assert.match(renderToStaticMarkup(render()), /No stations found/);
+});
+
 test("operator station data refreshes both connector rows and the available count without a page reload", async () => {
   const state = hooks();
   let refresh;
   const point = { ...station, connectorCount: 2, connectors: [{ number: 1, status: "Available" }, { number: 2, status: "Available" }] };
   const updated = { ...point, version: 2, connectors: [point.connectors[0], { number: 2, status: "Charging" }] };
   const { StationManager } = loadTypescript(new URL("../src/features/stations/station-manager.tsx", import.meta.url), {
-    react: state.react, "./station-map-picker": { StationMapPicker: () => null }, "../operations/device-manager": { DeviceManager: () => null },
+    react: state.react, "../operations/device-manager": { DeviceManager: () => null },
     "./station-connectors": stationConnectors, "@/lib/availability": availability,
     "../operations/use-operations-live": { useOperationsLive: fn => { refresh = fn; return true; } },
     "../operations/api": { operations: async resource => resource === "stations" ? [updated] : [] },

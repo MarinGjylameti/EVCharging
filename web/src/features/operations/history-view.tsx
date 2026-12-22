@@ -9,7 +9,7 @@ import { DriverCardForm } from "./driver-card-form";
 
 const actions:Record<string,[string,string]>={
   DriverCardChanged:["Karta e drejtuesit u ndryshua","Driver card changed"],
-  StationCreated:["Pika u krijua","Station created"],StationUpdated:["Pika u ndryshua","Station updated"],StationArchived:["Pika u arkivua","Station archived"],
+  StationCreated:["Pika u krijua","Station created"],StationUpdated:["Pika u ndryshua","Station updated"],StationArchived:["Pika u arkivua","Station archived"],StationRestored:["Pika u riaktivizua","Station restored"],StationDeleted:["Pika u fshi","Station deleted"],
   LocationCreated:["Vendndodhja u krijua","Location created"],LocationUpdated:["Vendndodhja u ndryshua","Location updated"],LocationArchived:["Vendndodhja u arkivua","Location archived"],
   AdministratorCreated:["Administratori u krijua","Administrator created"],AdministratorUpdated:["Administratori/lejet u ndryshuan","Administrator/permissions updated"],AdministratorArchived:["Administratori u arkivua","Administrator archived"],
   ChargingStarted:["Karikimi filloi","Charging started"],ChargingCompleted:["Karikimi përfundoi","Charging completed"],ChargerConnected:["Karikuesi u lidh","Charger connected"],ChargerDisconnected:["Karikuesi u shkëput","Charger disconnected"],ChargerStatusChanged:["Gjendja e karikuesit ndryshoi","Charger status changed"],

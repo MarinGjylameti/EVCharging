@@ -97,7 +97,8 @@ export function StationManager({initial, language, canEdit, locations:initialLoc
         setError(response.status===412 ? (sq?"Pika ka ndryshuar. Rifresko faqen.":"The station changed. Refresh the page.") :
           data.code==="station_code_taken" ? (sq?"Ky kod përdoret tashmë.":"This code already exists.") :
           data.code==="station_busy" ? (sq?"Përfundo karikimin aktiv përpara këtij veprimi.":"Finish the active charge before this action.") :
-          data.code==="location_assignment_required" ? (sq?"Zgjidh një vendndodhje aktive. Nëse vendndodhja e pikës është arkivuar, krijo ose zgjidh një tjetër.":"Choose an active location. If the station's location is archived, create or choose another.") :
+          data.code==="location_assignment_required" ? (operation==="restore" ? (sq?"Vendndodhja e kësaj pike nuk është aktive. Riaktivizo vendndodhjen përpara pikës.":"This station's location is not active. Restore the location first.") : (sq?"Zgjidh një vendndodhje aktive.":"Choose an active location.")) :
+          data.code==="station_not_archived" ? (sq?"Pika nuk është e arkivuar. Rifresko faqen.":"The station is not archived. Refresh the page.") :
           data.code==="device_connectors_locked" ? (sq?"Mund të shtosh lidhës te një pajisje fizike; lidhësit ekzistues nuk mund të hiqen.":"You can add connectors to a physical device; existing connectors cannot be removed.") :
           sq?"Kontrollo të dhënat dhe provo përsëri.":"Check the details and try again.");
         return;

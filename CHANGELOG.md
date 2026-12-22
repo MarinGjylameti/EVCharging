@@ -7,27 +7,74 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- Forma e pikës u thjeshtua: qyteti, adresa dhe koordinatat nuk shkruhen më
+  te pika. Ato vijnë nga vendndodhja e zgjedhur, ndërsa emri i pikës e
+  identifikon atë (p.sh. «Karikuesi 7 Xhuxhat»). Superadmini ka butonin
+  «Vendndodhje e re», që hap faqen e vendndodhjeve dhe pas ruajtjes e kthen te
+  e njëjta pikë me vendndodhjen e re të zgjedhur. Zgjedhja në hartë kaloi te
+  forma e vendndodhjes.
+- Faqja e pikave tregon «Riaktivizo pikën» dhe «Fshi pikën» vetëm për pikat e
+  arkivuara. Historiku i auditit shfaq riaktivizimin dhe fshirjen.
+- Kaluan TypeScript dhe 221 teste web, përfshirë testet e reja për formën,
+  veprimet e pikës së arkivuar dhe BFF-në. Kaluan edhe 73 teste backend të
+  menaxhimit; testet e reja verifikojnë riaktivizimin, fshirjen, ruajtjen e
+  historikut, ripërdorimin e kodit dhe të pajisjes, si dhe adresën nga
+  vendndodhja. 166 teste të tjera backend kaluan në të njëjtin run.
+
+## 2026-12-22
+
+### `017788d` — Enhance station management with delete functionality and location handling improvements
+
+- Faqja e pikave dërgon veprimet e riaktivizimit dhe fshirjes, heq pikën e
+  fshirë nga lista dhe e mban vendndodhjen si kusht për krijimin e pikës.
+  Commit-i hoqi zgjedhësin e hartës nga forma e pikës; forma ishte ende në
+  ndryshim.
+
+### `728f37a` — General refactoring 2
+
+- Forma e pikës merr adresën dhe koordinatat nga vendndodhja e zgjedhur dhe
+  ruan draftin kur përdoruesi shkon të krijojë një vendndodhje të re.
+
+### `1b62805` — General refactoring
+
+- Admini hap çdo karikues nga «Harta e pikave» («Shiko karikuesin») dhe sheh
+  karikimin live si shoferi, me emrin dhe email-in e shoferit dhe diagnostikën
+  e plotë, pavarësisht nga `TestMode`. Shoferët e tjerë shohin vetëm që lidhësi
+  është i zënë. Endpoint-i i ri është
+  `GET /api/v1/admin/stations/{id}/charging`.
+- Pikat e arkivuara mund të riaktivizohen ose të fshihen. Fshirja është e
+  butë: pika fshihet nga lista, historiku i seancave dhe i auditit ruhet, kodi
+  mund të ripërdoret dhe pajisja OCPP lirohet. Fshirja bllokohet gjatë
+  karikimit. Migrimi `SoftDeleteArchivedStations` shton `deleted_at` dhe e
+  kufizon unicitetin e kodit te pikat e pafshira.
+- Adresa dhe koordinatat e pikës merren nga vendndodhja. Ndryshimi i
+  vendndodhjes përditëson pikat e saj.
 - Logjet OCPP shfaqin paralajmërim kur një `StatusNotification` ka orë jashtë
   dritares ±5 minuta nga serveri. Pikat fizike e injorojnë këtë status, ndaj më
   parë pika mbetej pa ndryshim pa asnjë shpjegim (p.sh. simulator me «Start
-  time» të ngrirë). U shtua kontroll në testin ekzistues të logjeve; testet e
-  synuara OCPP dhe të logjeve kaluan (50).
+  time» të ngrirë).
+- Para commit-it kaluan TypeScript, 219 teste web dhe 82 teste backend të
+  synuara (realtime i operacioneve, logjet dhe menaxhimi).
+
+### `7847f00` — Add operations map with live connector status and update driver map functionality 2
+
+- Shton «Harta e pikave» në navigimin e adminit, normalizon rrugët BFF të
+  hartës dhe faqen `/dashboard/map`, dhe shton teste për variantin e adminit
+  të hartës.
+
+### `e7aa015` — Add operations map with live connector status and update driver map functionality
 
 - Paneli i administrimit ka faqen «Harta e pikave» (`/dashboard/map`), me të
   njëjtën hartë live si te shoferi: gjendjen e pikave dhe të lidhësve,
-  filtrat, qytetet dhe navigimin. Admini nuk ka më nevojë të hyjë si shofer
-  për të parë statuset.
+  filtrat, qytetet dhe navigimin.
 - Backend-i shton `GET /api/v1/admin/map/stations` dhe stream-in SSE
   `/api/v1/admin/map/events` për Admin dhe Superadmin. Stream-i dërgon vetëm
   ndryshimet publike të pikave, pa seanca, lidhës ose komanda. Rrugët e
-  shoferit mbeten vetëm për shoferët dhe sjellja e tyre nuk ndryshon.
+  shoferit nuk ndryshojnë.
 - Varianti i adminit fsheh historikun, lidhjet e karikimit dhe udhëzimet për
   QR-në, dhe tregon numrin e pikave të zëna ose në karikim.
-- Kaluan TypeScript, të gjitha testet web dhe 50 teste backend të
-  synuara (realtime, OCPP, simulator, test mode dhe API e shoferit), përfshirë
-  testet e reja për hartën e adminit.
-
-## 2026-12-22
+- Kaluan TypeScript, të gjitha testet web dhe 50 teste backend të synuara
+  (realtime, OCPP, simulator, test mode dhe API e shoferit).
 
 ### `f1a55ed` — Simplify charging point view
 
