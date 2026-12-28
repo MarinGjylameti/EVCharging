@@ -428,6 +428,11 @@ accepts the existing EAS build ID. Its `EXPO_DEBUG` setting is temporary
 diagnostic logging and should be removed after resolving submission config.
 
 Then select the uploaded build for the matching iOS version in App Store Connect.
+Keep `expo-location`'s `motionUsagePermission` configured so the generated
+`Info.plist` contains `NSMotionUsageDescription`. The dependency includes
+Core Motion APIs even though GreenCharge only requests foreground location.
+For Apple validation error `ITMS-90683`, generate a new production build
+after correcting the native configuration and submit that build's ID.
 Complete the product-page details, screenshots, App Privacy, age rating and
 review information before using **Add for Review**. Uploading the binary does not
 submit the app for review.
@@ -669,11 +674,10 @@ node ../.local/mobile-tools/node_modules/eas-cli/bin/run build --platform all --
 
 Upload the newly built Android AAB to the existing closed-testing track and
 submit the new iOS build to App Store Connect. Do not resubmit the previous
-Google Cloud binaries. On 22 December, Expo showed successful iOS upload of
-version 0.1.2 build 4 to the correct app, but the log explicitly skipped waiting
-for processing and TestFlight remained empty. An upload success is not proof
-that Apple finished processing or accepted the binary; check TestFlight and
-any processing/validation email before attaching the replacement build.
+Google Cloud binaries. On 22 December 2026, Expo uploaded iOS version 0.1.2
+build 5 to the correct app and skipped waiting for processing. Apple's
+validation email reported `ITMS-90683` for missing `NSMotionUsageDescription`.
+Check TestFlight and Apple's validation email before attaching a replacement build.
 The attempted new EAS build from Codex failed before receiving a build ID
 with `ENOTFOUND api.expo.dev`; the local release checks, TypeScript and 136
 mobile tests passed. No replacement store binaries were uploaded in that attempt.

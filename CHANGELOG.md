@@ -7,13 +7,10 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- QR-te e reja te konektoreve perdorin Charge Point ID-ne reale dhe numrin e
-  konektorit, jo GUID-in e stacionit. API-ja zgjidh lidhjen aktuale fizike,
-  verifikon identitetin nen lock dhe kthen ID-ne e stacionit per aplikacionin.
-  Skaneri Android ruan mbeshtetjen per QR-te e vjetra me GUID. Nuk kerkohet
-  migrim i databazes; perditeso API-ne dhe Android-in para zevendesimit te
-  etiketave. Kaluan TypeScript, 222 teste web dhe 138 teste mobile; backend-i
-  u kompilua pa gabime ose paralajmerime dhe kaluan 73 teste OperationsManagement.
+- U konfigurua `NSMotionUsageDescription` për iOS për të korrigjuar
+  `ITMS-90683`. Aplikacioni nuk kërkon leje për të dhënat e lëvizjes.
+  U verifikua çelësi në konfigurimin e gjeneruar nga Expo për iOS production.
+  Kaluan kontrolli i konfigurimit iOS, TypeScript dhe 138 teste mobile.
 
 - U shtua runbook-u për migrimin Render–Hetzner: u regjistrua zgjedhja për një
   VPS të ri me web/API/PostgreSQL, backup jashtë serverit, kopjimin e DB-së,
@@ -85,6 +82,18 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   rikthim, ndryshimi i origin-it të frontend-it dhe verifikimi i certifikatave.
   API-ja dhe frontend-i direkt kthyen `ready`; hyrja nga domain-i nuk u
   verifikua ende gjatë përhapjes së DNS-it.
+
+## 2026-12-28
+
+### `6456df7` — Update QR label generation to use exact Charge Point ID and enhance device identity handling
+
+- QR-te e reja te konektoreve perdorin Charge Point ID-ne reale dhe numrin e
+  konektorit, jo GUID-in e stacionit. API-ja zgjidh lidhjen aktuale fizike,
+  verifikon identitetin nen lock dhe kthen ID-ne e stacionit per aplikacionin.
+  Skaneri Android ruan mbeshtetjen per QR-te e vjetra me GUID. Nuk kerkohet
+  migrim i databazes; perditeso API-ne dhe Android-in para zevendesimit te
+  etiketave. Kaluan TypeScript, 222 teste web dhe 138 teste mobile; backend-i
+  u kompilua pa gabime ose paralajmerime dhe kaluan 73 teste OperationsManagement.
 
 ## 2026-12-22
 

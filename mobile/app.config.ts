@@ -33,7 +33,8 @@ const config: ExpoConfig = {
     "expo-secure-store", "expo-dev-client", "expo-sharing", "@react-native-community/datetimepicker",
     ["expo-location", {
       locationWhenInUsePermission: "greencharge përdor vendndodhjen për të treguar në hartë ku je dhe pikën më të afërt të karikimit. / Show your location and the nearest charging station.",
-      locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false, motionUsagePermission: false,
+      locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false,
+      motionUsagePermission: "Biblioteka e vendndodhjes mund të përdorë të dhënat e lëvizjes për të dalluar ecjen nga udhëtimi me makinë. GreenCharge nuk kërkon këtë qasje. / The location library can use motion data to tell whether you are walking or driving. GreenCharge does not request this access.",
       isIosBackgroundLocationEnabled: false, isAndroidBackgroundLocationEnabled: false, isAndroidForegroundServiceEnabled: false,
     }],
     ["expo-splash-screen", { image: "./assets/splash-mark.png", imageWidth: 160, resizeMode: "contain", backgroundColor: "#15372e" }],

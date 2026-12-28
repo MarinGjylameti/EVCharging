@@ -17,6 +17,7 @@ test("greencharge uses the existing app identifiers and native assets", () => {
   assert.match(location.locationWhenInUsePermission, /charging station/);
   assert.equal(location.locationAlwaysPermission, false);
   assert.equal(location.locationAlwaysAndWhenInUsePermission, false);
+  assert.match(location.motionUsagePermission, /GreenCharge does not request this access/);
   assert.equal(location.isIosBackgroundLocationEnabled, false);
   assert.equal(location.isAndroidBackgroundLocationEnabled, false);
   assert.equal(location.isAndroidForegroundServiceEnabled, false);
