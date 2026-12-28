@@ -757,9 +757,9 @@ it does not start the API or OCPP simulator. Verify the migration ID in
    and select **Save charger ID**. The new device must have no station assignment
    or active charge. The station retains its connector numbers, card settings
    and charging history. Check `mapped=True` on new transaction logs.
-2. After the driver registers, open **Superadmin → Drivers → Card ID** and enter
-   the exact case-sensitive OCPP `idTag` (up to 20 characters, including leading
-   zeroes). One card belongs to one active driver across physical stations.
+2. To enable physical RFID starts, open **Superadmin → Drivers → Card ID** and
+   enter the exact case-sensitive OCPP `idTag` (up to 20 characters, including
+   leading zeroes). One card belongs to one active driver across physical stations.
    Remove any older device-only assignment of that tag before linking it here.
    Clearing the field unlinks it. The independent device allowlist can still
    authorize a card without a personal owner. Existing history never transfers.
@@ -772,14 +772,18 @@ it does not start the API or OCPP simulator. Verify the migration ID in
    Existing station UUID labels remain supported. Deploy the updated API and
    Android app before replacing existing labels with the new web-generated ones.
    Check the label and physical connector numbers before testing.
-4. Sign in as that driver in a new Android build and select **Scan QR to start
-   charging**. Scanning a valid GreenCharge label immediately requests a start.
-   The Android scanner uses Google Play services and needs a native build.
-   Expo Go and iOS can still follow charges started with the physical card.
+4. Sign in with an active driver account. In a native Android build, select
+   **Scan QR to start charging** and scan the label on the selected connector.
+   On Android or iOS, you can also open a station on the map, select its
+   connector and tap **Start charging**. Both mobile actions request a remote
+   start. For drivers without an RFID card, the API sends a temporary OCPP tag
+   scoped to the reserved connector. The session appears after the charger
+   confirms the start with that tag. Test both actions on the physical charger.
 
 On the driver web map, **Open charge point** opens the physical station's
 connectors and session details even before the station has reported a live status.
-Use the printed QR in the Android app or present your card at the charger to start.
+Use the mobile app to request a remote start or present your linked RFID card at
+the charger.
 
 ### Test a two-connector charger
 

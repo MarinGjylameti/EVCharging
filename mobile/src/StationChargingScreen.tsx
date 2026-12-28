@@ -20,7 +20,7 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
   const [now, setNow] = useState(Date.now());
   const mounted = useRef(true), mutation = useRef(0), readRevision = useRef(0), busyRef = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const activeFlow = !!snapshot?.connectionRequest || !!snapshot?.blockingConnection || !!snapshot?.session && !snapshot.session.stoppedAt;
+  const activeFlow = !!snapshot?.remoteStartPending || !!snapshot?.connectionRequest || !!snapshot?.blockingConnection || !!snapshot?.session && !snapshot.session.stoppedAt;
   const idleOffline = !!snapshot && snapshot.deviceConnected === false && !activeFlow && !stale;
   const pollSeconds = idleOffline ? 30 : 5;
   useForegroundPoll(async () => { setNow(Date.now()); }, 1000, activeFlow, `${stationId}:${connector}`);
@@ -66,11 +66,34 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
     onConnectorChange?.(number);
   }
   const session = snapshot ? ownChargingSession(snapshot, connector) : null;
+  const shownSession = snapshot?.remoteStartPending && session?.stoppedAt ? null : session;
   const waiting = snapshot?.connectionRequest;
   const waitingExpired = waiting && now >= Date.parse(waiting.expiresAt);
   const blocker = snapshot ? blockingConnection(snapshot, now) : null;
   const blockerGuidance = blocker ? blockingConnectionGuidance(blocker.state, language) : null;
   const guidance = snapshot && !blocker ? chargingGuidance(snapshot, language, stale) : null;
+  const canStart = !!snapshot && !stale && !blocker && !snapshot.station.isDemo && snapshot.deviceConnected
+    && !snapshot.inUse && !snapshot.remoteStartPending && (!session || !!session.stoppedAt)
+    && snapshot.station.status !== "Maintenance" && snapshot.station.status !== "OutOfService"
+    && snapshot.connector?.deviceStatus !== "Faulted" && snapshot.connector?.deviceStatus !== "Unavailable"
+    && (snapshot.connector?.status === "Available" || snapshot.connector?.status === "Connecting");
+
+  async function start() {
+    if (!canStart || busyRef.current) return;
+    busyRef.current = true; mutation.current++; setBusy(true); setError("");
+    try {
+      await request(`/driver/stations/${stationId}/connectors/${connector}/start`, token, "POST");
+      mutation.current++;
+      if (mounted.current) setSnapshot(current => current && { ...current, remoteStartPending: true });
+      await refresh().catch(() => {});
+    } catch (failure) {
+      mutation.current++;
+      if (mounted.current) {
+        const code = failure instanceof Error ? failure.message : "genericError";
+        setError(code === "service_unavailable" ? "start_unconfirmed" : code);
+      }
+    } finally { busyRef.current = false; if (mounted.current) setBusy(false); }
+  }
   return <Screen language={language} refresh={() => refresh()}>
     <Pressable accessibilityRole="button" accessibilityLabel={sq ? "Kthehu te pikat" : "Back to stations"} onPress={onBack}
       style={({ pressed }) => ({ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 8, paddingRight: 14, opacity: pressed ? .6 : 1 })}>
@@ -93,7 +116,11 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
         return <Chip key={number} disabled={busy} title={`${sq ? "Lidhësi" : "Connector"} ${number}${status}`}
           selected={connector === number} onPress={() => selectConnector(number)}/>;
       })}</View>}
-      {session ? <ChargingProgressCard session={session} language={language} now={now} stale={stale} onOpenProfile={onOpenProfile}/> : guidance && <Card><Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{snapshot.canConnect && waiting ? (waitingExpired ? (sq ? "Koha e pritjes përfundoi" : "Waiting time expired") : (sq ? "Në pritje të nisjes nga karikuesi" : "Waiting for the charger to start")) : guidance.title}</Text><Text style={styles.body}>{snapshot.canConnect ? (sq ? "Seanca shfaqet kur pajisja konfirmon nisjen e karikimit." : "Your session appears when the charger confirms the start.") : guidance.body}</Text>{!snapshot.canConnect && guidance.steps.map((step, index) => <View key={step} style={[styles.row, { justifyContent: "flex-start", alignItems: "flex-start" }]}><Text style={styles.tag}>{index + 1}</Text><Text style={[styles.body, { flex: 1 }]}>{step}</Text></View>)}</Card>}
+      {shownSession && <ChargingProgressCard session={shownSession} language={language} now={now} stale={stale} onOpenProfile={onOpenProfile}/>}
+      {canStart ? <Card>
+        <Text style={styles.body}>{sq ? "Lidh makinën te ky lidhës përpara se të nisësh karikimin." : "Plug your vehicle into this connector before starting."}</Text>
+        <Button title={busy ? t.working : sq ? "Nis karikimin" : "Start charging"} disabled={busy} onPress={() => void start()}/>
+      </Card> : !shownSession && guidance && <Card><Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{snapshot.canConnect && waiting ? (waitingExpired ? (sq ? "Koha e pritjes përfundoi" : "Waiting time expired") : (sq ? "Në pritje të nisjes nga karikuesi" : "Waiting for the charger to start")) : guidance.title}</Text><Text style={styles.body}>{snapshot.canConnect ? (sq ? "Seanca shfaqet kur pajisja konfirmon nisjen e karikimit." : "Your session appears when the charger confirms the start.") : guidance.body}</Text>{!snapshot.canConnect && guidance.steps.map((step, index) => <View key={step} style={[styles.row, { justifyContent: "flex-start", alignItems: "flex-start" }]}><Text style={styles.tag}>{index + 1}</Text><Text style={[styles.body, { flex: 1 }]}>{step}</Text></View>)}</Card>}
       <Card>
         {!stale && <Text style={styles.label}>{snapshot.station.isDemo
           ? stationState(snapshot.station.status, language).text

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -9,8 +10,78 @@ namespace EVCharging.Infrastructure.Charging.Ocpp;
 
 internal static class DeviceTagAuthorization
 {
+    private const string AppStartTagPrefix = "APP-";
+
     public static string Hash(string tag) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tag)));
+
+    // The expiry and connector identify this reservation across the HTTP and OCPP requests.
+    public static string AppStartTag(Guid connectorId, Guid driverId, DateTimeOffset until)
+    {
+        var reservation = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{connectorId:N}:{driverId:N}:{until.ToUnixTimeMilliseconds()}"
+        );
+        return AppStartTagPrefix + Hash(reservation)[..16];
+    }
+
+    public static async Task<bool> AuthorizeAppStartAsync(
+        ChargingDbContext db,
+        Guid deviceId,
+        string tag,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
+    {
+        if (!tag.StartsWith(AppStartTagPrefix, StringComparison.Ordinal))
+            return false;
+        var pending = await db
+            .OcppConnectors.AsNoTracking()
+            .Where(x =>
+                x.ChargePointId == deviceId
+                && x.BusinessConnectorId != null
+                && x.RemoteStartUntil > now
+            )
+            .ToListAsync(ct);
+        foreach (var connector in pending)
+            if (await ResolveAppStartAsync(db, connector, tag, now, ct) is not null)
+                return true;
+        return false;
+    }
+
+    public static async Task<Guid?> ResolveAppStartAsync(
+        ChargingDbContext db,
+        OcppConnector connector,
+        string tag,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
+    {
+        if (
+            !tag.StartsWith(AppStartTagPrefix, StringComparison.Ordinal)
+            || connector.RemoteStartDriverId is not { } driverId
+            || connector.RemoteStartUntil is not { } until
+            || until <= now
+            || tag != AppStartTag(connector.Id, driverId, until)
+        )
+            return null;
+
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM accounts WHERE id = {driverId} FOR UPDATE",
+                ct
+            );
+        var eligible = await db.Accounts.AnyAsync(
+            a =>
+                a.Id == driverId
+                && a.Role == UserRole.Driver
+                && a.IsActive
+                && a.ArchivedAt == null
+                && string.IsNullOrWhiteSpace(a.ChargingCardId),
+            ct
+        );
+        return eligible ? driverId : null;
+    }
 
     public static string[] Hashes(OcppChargePoint device) =>
         string.IsNullOrEmpty(device.AuthorizedTagHashesJson)

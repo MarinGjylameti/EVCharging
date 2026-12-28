@@ -31,19 +31,29 @@ public sealed class OcppTransactionHandler(
         Guid? driverId = null;
         if (connector.BusinessConnectorId is not null)
         {
-            var authorization = await DeviceTagAuthorization.ResolveAsync(
+            driverId = await DeviceTagAuthorization.ResolveAppStartAsync(
                 db,
-                device,
+                connector,
                 idTag,
-                options.Value,
+                clock.GetUtcNow(),
                 ct
             );
-            if (!authorization.Accepted)
-                throw new OcppFault(
-                    "SecurityError",
-                    "The authorization tag is not registered for this charge point."
+            if (driverId is null)
+            {
+                var authorization = await DeviceTagAuthorization.ResolveAsync(
+                    db,
+                    device,
+                    idTag,
+                    options.Value,
+                    ct
                 );
-            driverId = authorization.DriverId;
+                if (!authorization.Accepted)
+                    throw new OcppFault(
+                        "SecurityError",
+                        "The authorization tag is not registered for this charge point."
+                    );
+                driverId = authorization.DriverId;
+            }
         }
         if (
             connector.BusinessConnectorId is not null
@@ -120,7 +130,7 @@ public sealed class OcppTransactionHandler(
                 idTagInfo = new { status = "Accepted" },
             };
         }
-        // Only the actual card identifies the owner, even if somebody else scanned this plug.
+        // The tag confirmed by the charger identifies the owner, including app reservation tags.
         connector.RemoteStartDriverId = null;
         connector.RemoteStartUntil = null;
         transaction.SessionId = transaction.Id;

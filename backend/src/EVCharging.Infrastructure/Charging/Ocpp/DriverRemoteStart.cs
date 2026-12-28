@@ -64,18 +64,21 @@ internal sealed class DriverRemoteStart(
                 $"SELECT 1 FROM accounts WHERE id = {driverId} FOR UPDATE",
                 ct
             );
-        var card = await db
-            .Accounts.AsNoTracking()
-            .Where(a =>
-                a.Id == driverId && a.Role == UserRole.Driver && a.IsActive && a.ArchivedAt == null
-            )
-            .Select(a => a.ChargingCardId)
-            .SingleOrDefaultAsync(ct);
-        if (string.IsNullOrWhiteSpace(card))
-            throw new RequestFailure(
-                409,
-                "card_required",
-                "Ask the operator to link your charging card."
+        var driver =
+            await db
+                .Accounts.AsNoTracking()
+                .Where(a =>
+                    a.Id == driverId
+                    && a.Role == UserRole.Driver
+                    && a.IsActive
+                    && a.ArchivedAt == null
+                )
+                .Select(a => new { a.ChargingCardId })
+                .SingleOrDefaultAsync(ct)
+            ?? throw new RequestFailure(
+                403,
+                "access_denied",
+                "An active driver account is required."
             );
 
         var target =
@@ -157,6 +160,9 @@ internal sealed class DriverRemoteStart(
 
         // Reserve only against duplicate commands. Ownership comes from StartTransaction.
         var until = now.AddMinutes(1);
+        var tag = string.IsNullOrWhiteSpace(driver.ChargingCardId)
+            ? DeviceTagAuthorization.AppStartTag(plug.Id, driverId, until)
+            : driver.ChargingCardId;
         plug.RemoteStartDriverId = driverId;
         plug.RemoteStartUntil = until;
         plug.Version++;
@@ -175,7 +181,7 @@ internal sealed class DriverRemoteStart(
         bool accepted;
         try
         {
-            accepted = await socket.RemoteStartAsync(connectorNumber, card);
+            accepted = await socket.RemoteStartAsync(connectorNumber, tag);
         }
         catch (RequestFailure failure)
         {

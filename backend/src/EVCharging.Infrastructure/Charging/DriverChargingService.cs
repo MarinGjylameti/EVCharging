@@ -58,7 +58,7 @@ public sealed class DriverChargingService(
             !station.IsDemo
             && await db.Accounts.AnyAsync(a => a.Id == driverId && a.ChargingCardId != null, ct);
         var pending =
-            cardAccess
+            !station.IsDemo
             && connector is not null
             && await db.OcppConnectors.AnyAsync(
                 c =>

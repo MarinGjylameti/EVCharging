@@ -37,6 +37,34 @@ test("returning to a charge loads its actual connector and manual changes update
   assert.match(calls.at(-1), /connector=1$/);
 });
 
+test("the map's connector detail starts once and waits for the charger without showing a session", async () => {
+  let current = { station: { ...station, connectorCount: 2 }, connector: { number: 2, status: "Available" }, deviceConnected: true, canConnect: false, inUse: false, session: null };
+  const requests = [];
+  const app = screen(async (path, _token, method) => {
+    if (method === "POST") {
+      requests.push(path);
+      current = { ...current, remoteStartPending: true };
+      return { status: "Pending" };
+    }
+    return current;
+  }, { initialConnector: 2 });
+  const start = () => nodes(app.render(), n => n.type === "Button" && n.props.title === "Start charging")[0];
+  app.render(); await app.refresh();
+  const button = start();
+  button.props.onPress(); button.props.onPress();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, [`/driver/stations/${station.id}/connectors/2/start`]);
+  assert.equal(start(), undefined);
+  assert.match(JSON.stringify(app.render()), /Waiting for the charger/);
+  assert.equal(nodes(app.render(), n => n.type === "ChargingProgressCard").length, 0);
+  current = { ...current, remoteStartPending: false, connector: { ...current.connector, deviceStatus: "Faulted" } };
+  await app.refresh();
+  assert.equal(start(), undefined);
+  current = { ...current, connector: { ...current.connector, deviceStatus: "Available" } };
+  await app.refresh();
+  assert.ok(start());
+});
+
 test("connector 2 shows a busy status before confirmation and then only its own live readings", async () => {
   const snapshot = {
     station: { ...station, connectorCount: 2, connectors: [{ number: 1, status: "Available" }, { number: 2, status: "Charging" }] },

@@ -41,6 +41,13 @@ public sealed class OcppActionHandler(
                     );
                 var accepted =
                     discoveryOnly
+                    || await DeviceTagAuthorization.AuthorizeAppStartAsync(
+                        db,
+                        device.Id,
+                        tag,
+                        clock.GetUtcNow(),
+                        ct
+                    )
                     || (
                         await DeviceTagAuthorization.ResolveAsync(
                             db,
