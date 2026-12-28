@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using EVCharging.Application.Charging;
 using EVCharging.Application.Common;
 using EVCharging.Domain.Charging;
@@ -21,6 +22,39 @@ internal sealed class DriverRemoteStart(
         Guid driverId,
         Guid stationId,
         int connectorNumber,
+        CancellationToken ct
+    ) => await RequestCoreAsync(driverId, stationId, connectorNumber, null, ct);
+
+    public async Task<Guid> RequestByDeviceIdentityAsync(
+        Guid driverId,
+        string identity,
+        int connectorNumber,
+        CancellationToken ct
+    )
+    {
+        if (!Regex.IsMatch(identity, "^[A-Za-z0-9_-]{2,40}\\z") || connectorNumber <= 0)
+            throw new RequestFailure(404, "invalid_connector", "Unknown physical connector.");
+
+        var stationId =
+            await (
+                from port in db.OcppConnectors.AsNoTracking()
+                join point in db.OcppChargePoints.AsNoTracking()
+                    on port.ChargePointId equals point.Id
+                where point.Identity == identity && port.ConnectorNumber == connectorNumber
+                select port.StationId
+            ).SingleOrDefaultAsync(ct)
+            ?? throw new RequestFailure(404, "invalid_connector", "Unknown physical connector.");
+
+        // Recheck the identity under the station mutation lock so a reassignment cannot start a different charger.
+        await RequestCoreAsync(driverId, stationId, connectorNumber, identity, ct);
+        return stationId;
+    }
+
+    private async Task RequestCoreAsync(
+        Guid driverId,
+        Guid stationId,
+        int connectorNumber,
+        string? identity,
         CancellationToken ct
     )
     {
@@ -62,6 +96,7 @@ internal sealed class DriverRemoteStart(
                     && connectorNumber <= station.ConnectorCount
                     && point.ProvisionedSerialNumber != null
                     && point.IsEnabled
+                    && (identity == null || point.Identity == identity)
                 select new
                 {
                     Plug = port,

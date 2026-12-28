@@ -72,11 +72,20 @@ test("card editor preserves leading zeroes, refuses stale edits and unlinks expl
 
 test("physical connectors have distinct downloadable QR codes generated locally", () => {
   const html = renderToStaticMarkup(React.createElement(labels.ConnectorLabels, {
-    stationId: id, identity: "CP-1", connectors: [1, 2], sq: false,
+    identity: "CP-1", connectors: [1, 2], sq: false,
   }));
   assert.match(html, /greencharge-CP-1-1.svg/);
   assert.match(html, /greencharge-CP-1-2.svg/);
   assert.equal(new Set(html.match(/src="data:image\/svg\+xml[^"]+"/g)).size, 2);
+});
+test("QR images encode the exact Charge Point ID rather than the station UUID", () => {
+  const values = [];
+  const { ConnectorLabels } = loadTypescript(new URL("../src/features/operations/connector-labels.tsx", import.meta.url), {
+    "../../../../shared/charging-qr": loadTypescript(new URL("../../shared/charging-qr.ts", import.meta.url)),
+    toqr: { toQR(value) { values.push(value); return [true]; } },
+  });
+  renderToStaticMarkup(React.createElement(ConnectorLabels, { identity: "NKR2023072805", connectors: [1, 2], sq: false }));
+  assert.deepEqual(values, ["greencharge:NKR2023072805:1", "greencharge:NKR2023072805:2"]);
 });
 test("device provisioning returns the connection path through the authenticated same-origin BFF",async t=>{
   const route=bff(t)("operations");let calls=0;

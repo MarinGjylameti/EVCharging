@@ -4,7 +4,8 @@ import { compile, hooks, jsx, nodes } from "./helpers/compile.mjs";
 
 const qr = compile("../../../shared/charging-qr.ts");
 const station = { id: "14eedf70-4774-4b4d-808e-8f91dbbc13ce", connectorCount: 2 };
-const valid = qr.chargingLabel(station.id, 2);
+const valid = `greencharge:${station.id}:2`;
+const deviceIdentity = "NKR2023072805";
 
 function harness(scan, request = async () => ({ status: "Pending" }), point = station) {
   const state = hooks(), calls = [], opened = [];
@@ -32,8 +33,28 @@ test("one deliberate scan starts the labelled connector once without submitting 
   assert.deepEqual(app.opened, [[station.id, 2]]);
 });
 
+test("new labels include the exact case-sensitive charger identity and use the server-resolved station", async () => {
+  const value = qr.chargingLabel(deviceIdentity, 2);
+  assert.equal(value, `greencharge:${deviceIdentity}:2`);
+  const app = harness(async () => value, async () => ({ status: "Pending", stationId: station.id }));
+  await Promise.all([app.start(), app.start()]);
+  assert.deepEqual(app.calls, [[`/driver/charge-points/${deviceIdentity}/connectors/2/start`, "account", "POST"]]);
+  assert.deepEqual(app.opened, [[station.id, 2]]);
+  assert.deepEqual(qr.readChargingLabel("greencharge:Case_Sensitive-123:1"), { kind: "device", identity: "Case_Sensitive-123", connector: 1 });
+  assert.deepEqual(qr.readChargingLabel(qr.chargingLabel(station.id, 2)), { kind: "device", identity: station.id, connector: 2 });
+  assert.deepEqual(qr.readChargingLabel(valid), { kind: "station", stationId: station.id, connector: 2 });
+});
+
+test("unknown device labels cannot open an unrelated station or retry a start", async () => {
+  const app = harness(async () => qr.chargingLabel("UNKNOWN", 1), async () => { throw new Error("invalid_connector"); });
+  await app.start();
+  assert.equal(app.calls.length, 1);
+  assert.deepEqual(app.opened, []);
+  assert.ok(app.error());
+});
+
 test("cancelled scans, arbitrary links, extra identity, invalid and demo connectors cannot send commands", async () => {
-  for (const value of [null, "https://example.org/charge", valid + "?driver=123", valid + ":CARD", valid.slice(0, -1) + "0", valid.slice(0, -1) + "3", valid.replace("14ee", "24ee")]) {
+  for (const value of [null, "https://example.org/charge", valid + "?driver=123", valid + ":CARD", valid.slice(0, -1) + "0", valid.slice(0, -1) + "3", valid.replace("14ee", "24ee"), "greencharge:CP/other:1", "greencharge:CP-1:1\n"]) {
     const app = harness(async () => value);
     await app.start();
     assert.equal(app.calls.length, 0);

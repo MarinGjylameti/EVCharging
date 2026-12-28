@@ -32,16 +32,25 @@ export function ScanToCharge({ token, stations, language, onPending }: {
       const value = await scanner.scan().catch(() => { throw new Error("scanner_unavailable"); });
       if (!mounted.current || value === null) return;
       const label = readChargingLabel(value);
-      const station = stations.find(s => s.id === label?.stationId && !s.isArchived && !s.isDemo);
-      if (!station || !label || label.connector > station.connectorCount) throw new Error("invalid_connector");
+      if (!label) throw new Error("invalid_connector");
+      let stationId: string;
 
       try {
-        await request(`/driver/stations/${station.id}/connectors/${label.connector}/start`, token, "POST");
+        if (label.kind === "station") {
+          const station = stations.find(s => s.id === label.stationId && !s.isArchived && !s.isDemo);
+          if (!station || label.connector > station.connectorCount) throw new Error("invalid_connector");
+          stationId = station.id;
+          await request(`/driver/stations/${stationId}/connectors/${label.connector}/start`, token, "POST");
+        } else {
+          const result = await request<{ stationId: string }>(`/driver/charge-points/${label.identity}/connectors/${label.connector}/start`, token, "POST");
+          if (!result?.stationId) throw new Error("start_unconfirmed");
+          stationId = result.stationId;
+        }
       } catch (failure) {
         if (failure instanceof Error && failure.message === "service_unavailable") throw new Error("start_unconfirmed");
         throw failure;
       }
-      if (mounted.current) onPending(station.id, label.connector);
+      if (mounted.current) onPending(stationId, label.connector);
     } catch (failure) {
       if (mounted.current) setError(errorText(failure, language));
     } finally {

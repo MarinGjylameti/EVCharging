@@ -85,9 +85,14 @@ public sealed partial class OperationsManagementTests
         var (two, second) = await UserAsync("two@test.com", UserRole.Driver);
         var station = await StationAsync(admin, "QR-POINT");
         var device = (await DeviceAsync(admin, station.Id)).Device;
-        var path = $"/api/v1/driver/stations/{station.Id}/connectors/2/start";
+        var path = $"/api/v1/driver/charge-points/{device.Identity}/connectors/2/start";
         var deviceUrl = $"/api/v1/admin/stations/{station.Id}/device";
         await LinkCardAsync(admin, id, "00123XYZ");
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await one.PostAsync(path.Replace(device.Identity, "UNKNOWN-CHARGER"), null)).StatusCode
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsync(path, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await one.PostAsync(path, null)).StatusCode);
         using var socket = await SocketAsync(device.Identity);
         await CallAsync(
@@ -120,7 +125,10 @@ public sealed partial class OperationsManagementTests
         Assert.False(request.IsCompleted);
         Assert.Equal(HttpStatusCode.Conflict, (await two.PostAsync(path, null)).StatusCode);
         await ReplyAsync(socket, command[1].GetString()!, "Accepted");
-        Assert.Equal(HttpStatusCode.Accepted, (await request).StatusCode);
+        var response = await request;
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>(timeout.Token);
+        Assert.Equal(station.Id, result.GetProperty("stationId").GetGuid());
         var pending = await ViewAsync(one, station.Id, 2);
         Assert.True(pending.RemoteStartPending);
         var disable = await admin.PatchAsJsonAsync(

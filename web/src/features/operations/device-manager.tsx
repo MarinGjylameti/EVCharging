@@ -74,7 +74,7 @@ export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canA
           {canAssignDriver&&<a className="button-outline inline-link" href="/dashboard/logs">{sq?"Hap loget e lidhjes OCPP":"Open OCPP connection logs"}</a>}
           <button type="button" className="button-outline" disabled={busy||disabled} onClick={()=>void control()}>{device.isEnabled?(sq?"Çaktivizo lidhjen":"Disable connection"):(sq?"Aktivizo lidhjen":"Enable connection")}</button>
         </div>
-        <ConnectorLabels stationId={stationId} identity={device.identity} connectors={device.connectors} sq={sq}/>
+        <ConnectorLabels identity={device.identity} connectors={device.connectors} sq={sq}/>
         {canAssignDriver && <>
           <p><a className="button-outline inline-link" href="/dashboard/drivers">{sq ? "Lidh kartën me llogarinë për QR" : "Link a card to a driver for QR"}</a></p>
           <details><summary>{sq ? "Caktim vetëm për këtë pajisje" : "Assignment for this device only"}</summary>

@@ -23,6 +23,25 @@ public static class DriverEndpoints
                 return Results.Accepted(value: new { status = "Pending" });
             }
         );
+        driver.MapPost(
+            "/charge-points/{identity}/connectors/{connector:int}/start",
+            async (
+                string identity,
+                int connector,
+                ClaimsPrincipal user,
+                IDriverRemoteStart start,
+                CancellationToken ct
+            ) =>
+            {
+                var stationId = await start.RequestByDeviceIdentityAsync(
+                    user.UserId(),
+                    identity,
+                    connector,
+                    ct
+                );
+                return Results.Accepted(value: new { status = "Pending", stationId });
+            }
+        );
         driver.MapGet(
             "/stations/{stationId:guid}/charging",
             async (

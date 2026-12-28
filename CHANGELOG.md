@@ -7,10 +7,91 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U dokumentua procedura për migrimin `SoftDeleteArchivedStations` në Cloud
-  SQL, pasi revision-i i ri dështoi kur mungonte kolona `deleted_at`.
+- QR-te e reja te konektoreve perdorin Charge Point ID-ne reale dhe numrin e
+  konektorit, jo GUID-in e stacionit. API-ja zgjidh lidhjen aktuale fizike,
+  verifikon identitetin nen lock dhe kthen ID-ne e stacionit per aplikacionin.
+  Skaneri Android ruan mbeshtetjen per QR-te e vjetra me GUID. Nuk kerkohet
+  migrim i databazes; perditeso API-ne dhe Android-in para zevendesimit te
+  etiketave. Kaluan TypeScript, 222 teste web dhe 138 teste mobile; backend-i
+  u kompilua pa gabime ose paralajmerime dhe kaluan 73 teste OperationsManagement.
+
+- U shtua runbook-u për migrimin Render–Hetzner: u regjistrua zgjedhja për një
+  VPS të ri me web/API/PostgreSQL, backup jashtë serverit, kopjimin e DB-së,
+  DNS-in, OCPP/mobile, verifikimin dhe rollback-un. U sqarua se migrimi nuk
+  është kryer dhe Render mbetet aktiv; nuk u ndryshua infrastruktura.
+- U shtuan në README konfigurimi i CX23 që u pa në Hetzner Console, çmimi
+  i shfaqur para TVSH-së dhe preferenca për ta shtyrë 2FA gjatë testimit.
+  U regjistrua krijimi i serverit në Helsinki dhe se siguria/aplikacioni nuk
+  janë konfiguruar ende; IP-ja publike nuk u kopjua në dokumentim.
+- U dokumentua se lokacioni i serverit nuk ndryshohet në vend dhe se zëvendësimi
+  kërkon server të ri, me mundësi faturimi të dyfishtë derisa i vjetri të fshihet.
+- U korrigjua gjendja Hetzner: serveri i parë në Helsinki u fshi para
+  konfigurimit; krijimi i serverit zëvendësues është ende në proces dhe
+  Nuremberg, Ubuntu 26.04 dhe rrjeti publik IPv4/IPv6 u zgjodhën në wizard.
+- U shtuan udhëzimet për gjetjen e SSH public key në Windows dhe paralajmërimi
+  që private key nuk ngarkohet apo ndahet.
+- U përditësua statusi i SSH: kontrolli fillestar gjeti vetëm `known_hosts`,
+  pastaj u krijua lokalisht key i dedikuar Ed25519 dhe public key-u u shtua e
+  përzgjodh në wizard-in Hetzner. Nuk u ruajtën fingerprint-i, passphrase-i
+  ose shtegu lokal.
+- U dokumentua se wizard-i i zëvendësuesit është te Volumes: asnjë volum shtesë
+  nuk u zgjodh dhe serveri ende nuk është blerë.
+- U shtua kërkesa për krijimin e firewall-it para publikimit (SSH i kufizuar,
+  HTTPS/HTTP publik, pa PostgreSQL publik) dhe u regjistrua tarifa 20% për
+  backup-et e Hetzner-it; backup-i i PostgreSQL jashtë VPS-it mbetet i detyrueshëm.
+- U sqarua se kufizimi i burimit për SSH varet nga IP-ja publike e rrjetit të
+  laptopit; gjatë provës mund të lihet përkohësisht i hapur kur përdoret SSH key.
+- U regjistrua preferenca për kufizimin e TCP 22 te IP-ja publike e rrjetit të
+  laptopit, duke sqaruar se autentikimi SSH key mbetet i domosdoshëm.
+- U sqarua se kufizimi SSH nuk prek hyrjen e përdoruesve/Adminëve në aplikacion;
+  HTTPS mbetet i aksesueshëm nga çdo rrjet.
+- U dokumentuan rregullat e firewall-it në wizard: mbaj TCP 22 me SSH key,
+  ICMP opsional, shto TCP 80/443 publik; firewall-i ende nuk është krijuar.
+- U verifikua nga pamja se formulari përmban TCP 22, ICMP, TCP 80 dhe TCP 443;
+  duhet ende të ruhet firewall-i e të bashkëngjitet me serverin.
+- U shtuan udhëzimet për formularin e krijimit të firewall-it: outbound,
+  Apply to dhe Labels bosh; emri të jetë `greencharge-fw`, pastaj lidhet me VPS-in.
+- U konfirmua krijimi i `greencharge-fw` me katër rregullat dhe përzgjedhja e
+  tij në wizard-in e serverit; vetë VPS-i ende nuk është blerë.
+- U verifikua se Backups është lënë i pazgjedhur në porosinë e testit për të
+  shmangur tarifën shtesë prej 20%; DB-ja production do ketë backup jashtë VPS-it.
+- U zgjodh emri i firewall-it `greencharge-fw`, sipas emrit të produktit.
+- U shënua se Placement groups/Labels nuk duhen për një VPS dhe se wizard-i
+  është ende i pakonfirmuar, në hapin Placement groups.
+- U dokumentua se Labels dhe Cloud config mbahen bosh, emri mund të bëhet
+  `evcharging-test-nbg1`, dhe firewall-i mbetet parakusht i paplotësuar.
+- U shtuan komandat PowerShell për krijimin lokal të key-t Ed25519 dhe kopjimin
+  vetëm të public key për Hetzner.
+- U shtua paralajmërimi që çelësat personalë të Hetzner-it të mos krijohen ose
+  përdoren në laptop pune pa lejen e politikës së IT-së.
+- U dokumentua kalimi i konfigurimit mobile production te API-ja e Render
+  dhe nevoja per build-e te reja Android/iOS. Kaluan kontrollet e konfigurimit
+  store, TypeScript dhe 136 teste mobile; EAS nuk nisi build-in nga mjedisi
+  Codex per shkak te gabimit DNS `ENOTFOUND api.expo.dev`. U dokumentua edhe
+  dallimi midis upload-it te suksesshem ne Apple dhe perpunimit ne TestFlight.
+- U dokumentua lidhja Expo-GitHub me base directory `/mobile`, nisja e
+  build-eve production nga dega `main` dhe shmangia e kerkesave dublikate.
+- U dokumentua rinisja vetem e worker-it testues Cloudflare, krijimi i
+  hostname-it te ri dhe lidhja e regjistruar ne edge. DNS-i dhe lidhja
+  fizike e karikuesit nuk u konfirmuan ne ate moment.
+
+- U dokumentua rikthimi në Render me Background Worker-in ekzistues të
+  Cloudflare dhe konfigurime të ndara nga Google Cloud. U kontrolluan
+  konfigurimet dhe skriptet lokale; nuk u ndryshua apo testua infrastruktura live.
+- U dokumentua kontrolli read-only i dashboard-it Render: dy frontend-e me të
+  njëjtin burim, backend në `external` dhe worker me rilidhje të regjistruar.
+  Nuk u pezullua asnjë shërbim dhe nuk u testua karikuesi fizik.
+- U dokumentua kalimi i domain-it web në Render, DNS-i i mëparshëm për
+  rikthim, ndryshimi i origin-it të frontend-it dhe verifikimi i certifikatave.
+  API-ja dhe frontend-i direkt kthyen `ready`; hyrja nga domain-i nuk u
+  verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-22
+
+### `3182676` - Document migration procedure for SoftDeleteArchivedStations in Cloud SQL
+
+- U dokumentua procedura për migrimin `SoftDeleteArchivedStations` në Cloud
+  SQL, pasi revision-i i ri dështoi kur mungonte kolona `deleted_at`.
 
 ### `67c2ffe` — Enhance station management with restore and delete functionality, and update location handling
 

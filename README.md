@@ -462,6 +462,231 @@ bundle. Send the release for review from **Publishing overview** when ready.
 If Codex PowerShell reports `ENOTFOUND api.expo.dev` before giving you a build
 ID, retry from the laptop's regular PowerShell terminal.
 
+## Hosting migration: Render to Hetzner
+
+**Status:** planned, not performed. Nisim me një Hetzner Cloud VPS të ri ku
+web-i, API-ja .NET dhe PostgreSQL punojnë në Docker Compose. Backup-et duhet
+të ruhen jashtë VPS-it. Render mbetet aktiv dhe burimi autoritativ i të dhënave
+derisa rikthimi i databazës dhe kontrollet e HTTPS, hyrjes, mobile dhe OCPP të
+kalojnë. Asnjë infrastrukturë, DNS ose databazë nuk u ndryshua gjatë përgatitjes
+së këtij udhëzimi.
+
+### Vendimet dhe çfarë duhet verifikuar
+
+- Një VPS është varianti më ekonomik, por serveri dhe databaza kanë të njëjtën
+  pikë dështimi. API-ja qëndron në një instancë të vetme; restart-i ndërpret
+  lidhjet OCPP aktive.
+- Duhet konfirmuar çmimi real mujor, përfshirë TVSH-në, IPv4, diskun dhe çdo
+  shërbim backup-i. Shënimet historike për planet Render/DNS janë të datës
+  22 dhjetor 2026 dhe nuk garantojnë gjendjen aktuale.
+- Duhet verifikuar madhësia/versioni i PostgreSQL në Render, eksporti i plotë,
+  regjistrat aktualë të iRegister, emrat e hosteve API/OCPP dhe URL-ja e
+  karikuesit fizik.
+- Repo-ja ka `backend/Dockerfile` të lidhur me
+  `backend/render-entrypoint.sh`, por ende nuk ka Docker Compose, Dockerfile
+  web, konfigurim Caddy apo procedurë Hetzner backup/restore. Këto duhen
+  përgatitur dhe testuar para nisjes në VPS. Mos vendos sekrete në Git ose chat.
+
+### Krijimi i VPS-it
+
+Në faqen Hetzner kliko **Cloud → Cloud Servers → Create Server**; mos zgjidh
+**AI** ose **Hetzner Inference API**. Si pikënisje zgjidh lokacion në Gjermani,
+Ubuntu LTS dhe arkitekturë x86-64, me të paktën 2 vCPU/4 GB RAM për web, API
+dhe databazën bashkë. Ky është vlerësim fillestar, jo test ngarkese; kontrollo
+çmimin në faqen e porosisë para konfirmimit. Kërkohet IPv4 publike dhe vetëm
+SSH public key (asnjëherë private key).
+
+Firewall-i duhet të lejojë TCP 22 vetëm nga IP-ja jote dhe TCP 80/443 publik.
+Mos ekspozo PostgreSQL 5432 ose portet e brendshme të API/web-it. Pas krijimit,
+përditëso OS-in, përdor SSH key me llogari jo-root, çaktivizo hyrjen SSH me
+fjalëkalim dhe kontrollo firewall-in. Mos krijo burime të tjera me pagesë pa
+kontrolluar totalin.
+
+Në Windows, çelësat ekzistues SSH zakonisht janë në `%USERPROFILE%\.ssh`.
+Kontrollo këtë dosje në File Explorer dhe kërko skedar që mbaron me `.pub`
+(p.sh. `id_ed25519.pub`); ky është çelësi publik që mund të shtohet në
+Hetzner. Skedari me të njëjtin emër pa `.pub` është privat: mos e ngarko,
+mos e dërgo dhe mos e vendos në Git. Nëse dosja/çelësi publik mungon, krijo
+një çelës të dedikuar për Hetzner para se të blesh serverin.
+
+Ky është laptop pune: mos krijo ose përdor çelës personal për Hetzner në të pa
+miratimin e politikës së IT-së. Nëse politika nuk e lejon, përdor pajisje
+personale të autorizuar për administrimin e serverit. Deri atëherë, mos
+vazhdo me SSH key, root password apo konfidenciale të tjera pune në Hetzner.
+
+Në PowerShell krijoje me:
+
+```powershell
+ssh-keygen -t ed25519 -C "hetzner-evcharging" -f "$env:USERPROFILE\.ssh\evcharging_hetzner"
+```
+
+Vendos një passphrase kur kërkohet dhe mos e dërgo në chat. Pastaj kopjo vetëm
+çelësin publik në clipboard:
+
+```powershell
+Get-Content "$env:USERPROFILE\.ssh\evcharging_hetzner.pub" | Set-Clipboard
+```
+
+Në Hetzner zgjidh **Add SSH key**, vendos një emër dhe ngjit përmbajtjen e
+clipboard-it. Mos hap/ngjit skedarin `evcharging_hetzner` pa `.pub`.
+
+### Databaza dhe deploy-i
+
+1. Konfirmo shërbimet dhe konfigurimet aktuale në Render. Kontrollo versionin
+   dhe madhësinë e PostgreSQL, si dhe sa hapësirë duhet në diskun e ri.
+2. Krijo dump të databazës në format të përshtatshëm për `pg_restore`; ruaje
+   jashtë VPS-it në destinacion të enkriptuar. Provo rikthimin në PostgreSQL-in
+   Hetzner dhe verifiko tabelat, të dhënat kryesore, indeksat dhe versionin e
+   skemës. Mbaje dump-in e pandryshuar.
+3. Migrimet EF Core zbatohen me një hap të qëllimshëm pas rikthimit dhe
+   kontrollit të ndryshimeve; mos i ekzekuto automatikisht në çdo nisje
+   production. Sekretet vendosen vetëm në `.env` lokale me leje të kufizuara
+   ose në mekanizëm secrets të hostit.
+4. Konfiguro Docker Compose dhe Caddy: web/API komunikojnë në rrjet privat,
+   Caddy terminon HTTPS dhe përcjell SSE/WebSocket, ndërsa PostgreSQL nuk
+   ekspozohet në internet. API përdor PostgreSQL privat, Production,
+   `EVCHARGING_Features__TestMode=false` dhe CORS/origin HTTPS të saktë.
+5. Vendos backup periodik të PostgreSQL jashtë këtij VPS-i dhe provo rikthimin.
+   Snapshot-i i të njëjtit VPS nuk mbron nga humbja e atij serveri. Regjistro
+   afatin e ruajtjes dhe mënyrën e rikthimit.
+
+Në kalim planifiko dritare pa shkrime dhe karikime: bëj eksportin final,
+riktheje/verifikoje, pastaj ndiz vetëm API-n e re. Mos lejo dy API aktive të
+shkruajnë në kopje të ndryshme të databazës.
+
+### DNS, klientët dhe OCPP
+
+Shënimet historike thonë se `ocppgreencharge.al` dhe `www` u kaluan në Render;
+lexo regjistrat e tanishëm në iRegister para ndryshimit. Pasi HTTPS dhe
+aplikacionet të jenë provuar:
+
+1. Cakto web-in në domain-in kryesor dhe `www`, dhe cakto një hostname API
+   (p.sh. `api.ocppgreencharge.al`) në IP-në Hetzner. Konfirmo emrat përfundimtarë
+   para certifikatave. Ruaj vlerat e vjetra DNS për rollback dhe ndrysho vetëm
+   regjistrat e nevojshëm; mos fshi autorizimin e certifikatës së Google Cloud
+   derisa të konfirmohet se nuk duhet më.
+2. Pas përhapjes DNS verifiko certifikatën HTTPS, API-n `/health/ready`,
+   hyrjen, BFF-në dhe domain-in nga një rrjet i jashtëm.
+3. Përditëso origin/CORS të web-it dhe API-së. Ndrysho
+   `EXPO_PUBLIC_API_BASE_URL` në production Expo dhe ndërto/publiko versione të
+   reja Android/iOS: aplikacionet e instaluara nuk marrin URL-në e re vetvetiu,
+   sepse ajo paketohet në JavaScript bundle.
+4. Përdor `wss://<api-host>/ws/cs` për simulatorin dhe karikuesin, me
+   `EVCHARGING_Tunnel__Mode=direct` nëse OCPP shërbehet nga API publike e
+   Hetznerit. Testo BootNotification, Heartbeat dhe një sesion të autorizuar,
+   përfshirë MeterValues/StopTransaction. Përdor identitet prove të veçantë;
+   mos zëvendëso lidhjen e karikuesit fizik me probe.
+5. Kontrollo loget, gabimet, hapësirën e diskut, RAM-in dhe backup-in para se
+   migrimi të quhet i përfunduar.
+
+Render dhe databaza e tij ruhen derisa web, API, mobile dhe OCPP të kalojnë
+kontrollet. Për rollback kthe DNS-in në vlerat e vjetra dhe sigurohu që Render
+të jetë shkruesi i vetëm. Të dhënat e shkruara në Hetzner nuk shfaqen vetvetiu
+në Render; para rollback-ut mund të duhet eksport/rikthim i veçantë. Mos fshi
+Render-in, DNS-in e vjetër ose backup-et pa konfirmim të pronarit.
+
+Pas çdo veprimi live në Hetzner, Render, Expo, iRegister ose pajisje, shëno
+datën, veprimin, çfarë u verifikua dhe çfarë mbeti e paprovuar në seksionin
+**Hosting migration: Render to Hetzner**; mos regjistro sekrete, të dhëna
+personale ose private key.
+
+**Vëzhgim nga Hetzner Console, 22 dhjetor 2026:** në porosinë e parë për
+projektin `Default` u zgjodh CX23 Cost-Optimized, x86, 2 vCPU, 4 GB RAM,
+40 GB SSD dhe 20 TB trafik. Ekrani shfaqi €5.49/muaj plus €0.50/muaj për IPv4,
+gjithsej €5.99/muaj pa TVSH; ky ishte çmimi i asaj porosie, kontrollo sërish
+totalin përpara blerjes. VPS-i i parë u krijua në Helsinki, por përdoruesi e
+fshiu pa e konfiguruar ose vendosur të dhëna; nuk ka shërbim të migruar.
+Helsinki është më larg se Gjermania, por latency nuk u mat dhe s’ka arsye të
+zgjedhësh rajonin vetëm nga supozimi. Krijimi i zëvendësuesit është në proces;
+në wizard u zgjodh lokacioni Nuremberg dhe në hapin **Image** u pa Ubuntu 26.04
+i zgjedhur. Në hapin **Networking** janë të zgjedhura Public IPv4 dhe IPv6;
+Private networks është lënë e pazgjedhur, siç mjafton për një VPS të vetëm.
+Përzgjedhja nuk do të thotë se serveri i ri është blerë.
+Kontrolli fillestar i dosjes Windows `%USERPROFILE%\.ssh` tregoi vetëm
+`known_hosts`. Më pas u krijua lokalisht një çift çelësash Ed25519 i dedikuar
+për Hetzner; public key-u u shtua te Hetzner me emrin `hetzner-evcharging` dhe
+u përzgjodh në wizard. Çelësi privat dhe passphrase-i nuk janë kopjuar në repo,
+chat apo mjedisin Hetzner.
+Në wizard, **Volumes** është lënë bosh; disku lokal 40 GB përdoret për fillim.
+Serveri zëvendësues ende nuk është blerë.
+Në hapin **Firewalls**, Hetzner tregoi se projekti nuk ka firewall ekzistues.
+Krijo dhe bashkëngjit një firewall para publikimit: TCP 80/443 publik për
+IPv4/IPv6; asnjë port publik PostgreSQL. Burimi i TCP 22 përcakton nga cilat
+IP lejohet të provohet administrimi SSH. Syno ta kufizosh te IP-ja e
+administrimit; nëse nuk e di ende dhe do të shmangësh bllokimin gjatë provës,
+lejo përkohësisht Any IPv4/IPv6 sepse wizard-i ka SSH key të përzgjedhur, pastaj
+kufizoje pasi të stabilizosh qasjen. Preferenca është që TCP 22 të pranojë vetëm
+IP-në publike të rrjetit ku përdoret laptopi (IPv4 `/32`) dhe hyrja të kërkojë
+SSH key. Firewall-i kufizon rrjetin, jo pajisjen: pajisje të tjera në të njëjtin
+rrjet publik mund të provojnë lidhjen, por nuk kanë private key. Ky kufizim
+vlen vetëm për SSH; përdoruesit dhe Adminët e aplikacionit hyjnë nga kudo
+përmes HTTPS në TCP 443 (dhe HTTP TCP 80 ridrejtohet te HTTPS). Në **Backups**,
+ekrani tregoi tarifë shtesë 20% të serverit.
+Mbaje çaktivizuar për provën pa të dhëna; para kalimit në prodhim vendos backup
+periodik të PostgreSQL jashtë VPS-it dhe provo rikthimin. Snapshot-i i serverit
+nuk zëvendëson backup-in e DB-së. Në wizard-in aktual kutia **Backups** është
+verifikuar e pazgjedhur.
+Në formularin e krijimit të firewall-it, rregullat fillestare ishin TCP 22 nga
+Any IPv4/IPv6 dhe ICMP nga Any IPv4/IPv6. Për konfigurimin fillestar mbaji këto
+dy rregulla (SSH key është përzgjedhur) dhe shto TCP 80 e TCP 443 nga Any
+IPv4/IPv6. Kjo është konfigurim i përkohshëm për setup; kufizo SSH më vonë nëse
+IP-ja publike e administrimit është e qëndrueshme. Më 22 dhjetor, firewall-i
+`greencharge-fw` u krijua me katër rregullat (TCP 22, ICMP, TCP 80, TCP 443);
+dalja lejohet si parazgjedhje. **Apply to** dhe Labels u lanë bosh kur u krijua,
+pasi serveri ende s’ekzistonte. Firewall-i tani është zgjedhur në wizard-in e
+serverit, por serveri ende nuk është blerë.
+Për një VPS të vetëm, **Placement groups** dhe **Labels** nuk janë të nevojshme;
+wizard-i është parë te hapi Placement groups dhe porosia ende nuk është
+konfirmuar. Firewall-i është krijuar dhe përzgjedhur në wizard.
+Në pamjet pasuese, **Labels** dhe **Cloud config** ishin bosh (lëri bosh).
+Emri parazgjedhur ishte `ubuntu-4gb-nbg1-1`; mund të ndryshohet në
+`evcharging-test-nbg1` për identifikim më të qartë. Kontrollo përmbledhjen dhe
+çmimin final para blerjes; serveri ende nuk është krijuar.
+
+Lokacioni i serverit nuk ndryshohet pasi të krijohet; kalimi kërkon server të
+ri dhe migrim të konfigurimit/të dhënave. Mos porosit zëvendësues derisa të
+kontrollosh çmimin dhe lokacionin. Nëse dy serverë ekzistojnë njëkohësisht,
+mund të faturohen të dy derisa i vjetri të fshihet. Firewall-i, SSH-ja, Docker,
+backup-et dhe aplikacioni nuk janë konfiguruar ende. Përdoruesi zgjodhi ta
+shtyjë 2FA gjatë provës; aktivizoje para kalimit në prodhim.
+
+#### Mobile API after the Render reactivation (22 December 2026)
+
+Both store releases read `EXPO_PUBLIC_API_BASE_URL` when bundling JavaScript.
+The Expo project production environment and the ignored local `mobile/.env`
+were switched from the Google Cloud API to
+`https://vcharging-api-demo.onrender.com`. The web domain alone does not
+redirect installed native apps; a new store build is necessary. The existing
+`preview-ui` profile already uses Render and remains an internal APK (push
+disabled). Preserve the Google Cloud infrastructure for a future switch.
+
+To start both store builds from the `mobile` directory, using the existing
+local EAS CLI installation, run:
+
+```powershell
+node ../.local/mobile-tools/node_modules/eas-cli/bin/run build --platform all --profile production --non-interactive --no-wait
+```
+
+Upload the newly built Android AAB to the existing closed-testing track and
+submit the new iOS build to App Store Connect. Do not resubmit the previous
+Google Cloud binaries. On 22 December, Expo showed successful iOS upload of
+version 0.1.2 build 4 to the correct app, but the log explicitly skipped waiting
+for processing and TestFlight remained empty. An upload success is not proof
+that Apple finished processing or accepted the binary; check TestFlight and
+any processing/validation email before attaching the replacement build.
+The attempted new EAS build from Codex failed before receiving a build ID
+with `ENOTFOUND api.expo.dev`; the local release checks, TypeScript and 136
+mobile tests passed. No replacement store binaries were uploaded in that attempt.
+
+The Expo project was subsequently linked to `MarinGjylameti/EVCharging` in
+GitHub, with its base directory set to `/mobile`. In Expo **Builds → Build
+from GitHub**, choose `main`, the `production` profile and Production
+environment. This can start builds from the already-pushed source without
+local CLI networking. Before starting, check for existing queued builds of
+the same commit and platform to avoid duplicates. The dashboard accepted both
+GitHub build requests on 22 December; the duplicate requests were canceled
+because two equivalent CLI store builds had already been queued.
+
 Expo SDK 57 uses `android.defaultConfig.versionName` from each local Android
 module when Gradle configures the release. The QR scanner uses its module version
 for that field. A successful Hermes export or Expo prebuild still needs a native
@@ -508,7 +733,12 @@ it does not start the API or OCPP simulator. Verify the migration ID in
    authorize a card without a personal owner. Existing history never transfers.
 3. In **Physical charger → Charger configuration → Charging QR labels**, download
    each SVG and place it on the matching connector. Labels contain only
-   `greencharge:<station UUID>:<connector number>`.
+   `greencharge:<exact Charge Point ID>:<connector number>` (for example,
+   `greencharge:NKR2023072805:1`). UUID-shaped device identities use a `device:`
+   marker to distinguish them from legacy station UUID labels. The backend
+   resolves the current physical mapping and verifies it before remote start.
+   Existing station UUID labels remain supported. Deploy the updated API and
+   Android app before replacing existing labels with the new web-generated ones.
    Check the label and physical connector numbers before testing.
 4. Sign in as that driver in a new Android build and select **Scan QR to start
    charging**. Scanning a valid GreenCharge label immediately requests a start.
@@ -917,6 +1147,59 @@ Deleting this disposable connector does not remove the API or database.
 Quick Tunnels have temporary hostnames and no uptime guarantee. These three
 trials are prepared alternatives, not proof that any untested hardware route
 will succeed. The named tunnel below is a later option for a stable hostname.
+
+### Render reactivation alongside Google Cloud
+
+The initial deployment preference is to reuse the existing Render API,
+PostgreSQL database and `cloudflared:2026.9.0` Background Worker (trial 3),
+while keeping the Google Cloud configuration separate and inactive until needed.
+Do not create another connector. Verify the Render API's actual public hostname,
+its own database connection and pending migrations before changing the API's
+`EVCHARGING_Tunnel__Mode` to `external`. Check the existing worker's Docker
+Command and logs before restarting it; a Quick Tunnel restart changes its URL.
+The web's API origin should point to Render, while its simulator WebSocket base
+and the physical charger should use the current tunnel hostname. If multiple
+Node web services exist, check their source repository, root directory, custom
+domains and API origin before suspending any duplicate. Verify the physical
+charging flow again before treating the configuration as ready.
+
+Dashboard check on 22 December 2026: `charging-api-demo` was already in
+`external` mode, and the existing worker ran the Quick Tunnel command with
+the matching public Render API origin and HTTP/2 connector transport. Its logs
+showed a successful edge reconnect. Both `greencharge` and
+`evcharging-web-demo` deployed the same `main` commit from the same web source,
+used the Free compute plan, and had no custom domains. Both pointed to the
+same Render API and direct simulator WebSocket URL, but each had its own web
+origin. The `greencharge` service used `npm ci --include=dev` for its build.
+Neither service was suspended during this read-only check. The current Quick
+Tunnel hostname and end-to-end charger connectivity remained unverified.
+
+Later on 22 December, the frontend's simulator WebSocket variable was still
+the direct Render address, not the Quick Tunnel hostname. The existing test
+worker alone was restarted to obtain a new hostname; cloudflared reported the
+new Quick Tunnel URL and a registered HTTP/2 edge connection. Always take the
+current URL from that worker's startup logs, verify DNS and `/health/ready`,
+and append `/ws/cs/<charge-point-id>` (unless the charger appends its ID).
+The restarted Quick Tunnel may need time for DNS propagation. A registered
+edge connection is not an end-to-end physical charger test.
+
+The custom web domain was moved from Google Cloud to Render on 22 December
+2026. In iRegister DNS, the root A record for `ocppgreencharge.al` changed
+from `35.219.200.106` (previous Google Cloud IP, retained for rollback) to
+`216.24.57.1`; the existing `www` CNAME changed from `ocppgreencharge.al` to
+`greencharge-7s0s.onrender.com`. Other DNS records, including Google Cloud's
+certificate authorization, were left unchanged. The Render `greencharge`
+service has both root and www (redirect to root) domains verified with issued
+certificates. Its `EVCHARGING_WEB_ORIGIN` is `https://ocppgreencharge.al`,
+required by the BFF's same-origin checks; keep the API base at
+`https://vcharging-api-demo.onrender.com`. Both web and API were on paid
+`0.5c-512mb` instances; the old `evcharging-web-demo` was suspended.
+Render reported an additional domain charge of $0.25/month. Public Google DNS
+returned the new A and CNAME, and the direct Render API `/health/ready` and web
+`/api/auth/ready` returned ready. The custom domain still returned unavailable
+from the browser during DNS propagation; retry from a fresh DNS resolver before
+diagnosing application or credential failures. Neither a successful login nor
+physical charging was verified at that time.
 
 ## Persistent OCPP tunnel
 

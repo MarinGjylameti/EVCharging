@@ -12,8 +12,8 @@ function labelImage(value: string) {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
-export function ConnectorLabels({ stationId, identity, connectors, sq }: {
-  stationId: string; identity: string; connectors: number[]; sq: boolean;
+export function ConnectorLabels({ identity, connectors, sq }: {
+  identity: string; connectors: number[]; sq: boolean;
 }) {
   return <details>
     <summary>{sq ? "Etiketat QR për karikim" : "Charging QR labels"}</summary>
@@ -21,7 +21,7 @@ export function ConnectorLabels({ stationId, identity, connectors, sq }: {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
       {connectors.map(number => {
         const title = `${identity} · ${sq ? "Lidhësi" : "Connector"} ${number}`;
-        const image = labelImage(chargingLabel(stationId, number));
+        const image = labelImage(chargingLabel(identity, number));
         return <a className="button-outline" key={number} href={image} download={`greencharge-${identity}-${number}.svg`}
           style={{ display: "grid", justifyItems: "center", height: "auto", padding: 12 }}>
           <strong>{title}</strong>

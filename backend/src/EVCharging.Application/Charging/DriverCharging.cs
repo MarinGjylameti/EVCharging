@@ -27,6 +27,13 @@ public sealed record DriverStationCharging(
 public interface IDriverRemoteStart
 {
     Task RequestAsync(Guid driverId, Guid stationId, int connectorNumber, CancellationToken ct);
+
+    Task<Guid> RequestByDeviceIdentityAsync(
+        Guid driverId,
+        string identity,
+        int connectorNumber,
+        CancellationToken ct
+    );
 }
 
 public interface IDriverCharging
