@@ -69,6 +69,8 @@ public sealed record DeviceDto(
     int[] UnmappedConnectors,
     int AuthorizedTagCount,
     long Version,
+    string? ControllerStatus,
+    string? ControllerErrorCode,
     Guid? AssignedDriverId = null,
     string? CardIdTag = null
 );

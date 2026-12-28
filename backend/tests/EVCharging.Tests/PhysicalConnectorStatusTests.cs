@@ -12,6 +12,70 @@ namespace EVCharging.Tests;
 public sealed partial class OperationsManagementTests
 {
     [Fact]
+    public async Task ControllerFaultIsVisibleUntilTheControllerReportsRecovery()
+    {
+        UseProductionFeatures();
+        var (admin, _) = await UserAsync("admin@test.com", UserRole.Superadmin);
+        var station = await StationAsync(admin, "CONTROLLER-FAULT");
+        var device = (await DeviceAsync(admin, station.Id)).Device;
+        using var socket = await SocketAsync(device.Identity);
+
+        async Task ReportAsync(int connectorId, string status, string errorCode)
+        {
+            var reply = await CallAsync(
+                socket,
+                "StatusNotification",
+                new
+                {
+                    connectorId,
+                    status,
+                    errorCode,
+                }
+            );
+            Assert.Equal(3, reply[0].GetInt32());
+        }
+
+        async Task<DeviceDto> ReadDeviceAsync() =>
+            (
+                await admin.GetFromJsonAsync<DeviceDto>(
+                    $"/api/v1/admin/stations/{station.Id}/device",
+                    timeout.Token
+                )
+            )!;
+
+        async Task<string> ReadConnectorStatusAsync() =>
+            Assert
+                .Single(
+                    Assert
+                        .Single(
+                            (
+                                await admin.GetFromJsonAsync<StationDto[]>(
+                                    "/api/v1/admin/stations",
+                                    timeout.Token
+                                )
+                            )!
+                        )
+                        .Connectors!,
+                    connector => connector.Number == 1
+                )
+                .Status;
+
+        await ReportAsync(0, "Faulted", "OtherError");
+        await ReportAsync(1, "Available", "NoError");
+        var faulted = await ReadDeviceAsync();
+        Assert.True(faulted.IsOnline);
+        Assert.Equal("Faulted", faulted.ControllerStatus);
+        Assert.Equal("OtherError", faulted.ControllerErrorCode);
+        Assert.Equal("OutOfService", await ReadConnectorStatusAsync());
+
+        await ReportAsync(0, "Available", "NoError");
+        var recovered = await ReadDeviceAsync();
+        Assert.Equal("Available", recovered.ControllerStatus);
+        Assert.Null(recovered.ControllerErrorCode);
+        Assert.Equal("Available", await ReadConnectorStatusAsync());
+    }
+
+    [Fact]
     public async Task SecondConnectorReportsLiveChargingAndResumesTheSameSessionWhileFirstStaysFree()
     {
         UseProductionFeatures();

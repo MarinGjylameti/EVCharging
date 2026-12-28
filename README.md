@@ -383,15 +383,39 @@ On the iOS version page, edit the **Version** field under **Product Page
 Information** (below the Support URL and Marketing URL) and save it to match
 the app version before attaching the build.
 
+#### iOS production build numbers
+
+Before starting a release build, check the latest iOS production build in EAS
+and the uploads for that version in App Store Connect. Start one build per
+release attempt and check its status before retrying. EAS increments the remote
+build number, so a canceled or failed attempt may leave a gap among uploads.
+Keep the counter moving forward and record each attempt once EAS assigns its
+number, including attempts that fail or never reach Apple. Update the status
+after checking the relevant dashboard.
+
+| Date | Version (build) | EAS build | App Store Connect |
+| --- | --- | --- | --- |
+| 2026-12-28 | `0.1.2 (7)` | [Succeeded, commit `51fad47`](https://expo.dev/accounts/marin98/projects/evcharging/builds/005b11ca-1570-45f1-84d8-a5d893d9096a) | [Available to Team (Expo) in TestFlight](https://appstoreconnect.apple.com/teams/55904be0-4b1f-4111-886b-44556bbeb1d5/apps/6850154321/testflight/ios/eadb21f8-814f-4105-bac7-4ec03e572510). Apple emailed the `ITMS-90725` SDK warning. |
+| 2026-12-22 | `0.1.2 (6)` | [Canceled](https://expo.dev/accounts/marin98/projects/evcharging/builds/4a13294f-386d-40b7-ba80-ffd1101babea) | No upload listed. |
+| 2026-12-22 | `0.1.2 (5)` | [Succeeded, commit `3182676`](https://expo.dev/accounts/marin98/projects/evcharging/builds/8d893085-ce2e-4115-a5bd-cc381af84c18) | Validation failed with `ITMS-90683`. |
+| 2026-12-21 | `0.1.2 (4)` | [Succeeded](https://expo.dev/accounts/marin98/projects/evcharging/builds/8796b4b5-84aa-47ed-9277-a994f7edcd5a) | Upload validation failed. |
+| 2026-12-21 | `0.1.2 (3)` | [Succeeded](https://expo.dev/accounts/marin98/projects/evcharging/builds/c285e6ad-6d2b-4c3e-9c54-03af4088c07a) | Upload validation failed. |
+
+The next expected iOS production build number is `8` if EAS has not allocated
+another number.
+
 The Android phone images in `.local/play-store` are illustrative mockups with
-demo map/data, not device captures. Generate matching portrait artwork for the
-selected iPhone Dynamic Island medium-display slot (1206 × 2622 px) with:
+demo map/data. Generate matching portrait artwork for iPhone Dynamic Island
+medium display (1206 × 2622 px) and iPad 13-inch (2064 × 2752 px) with:
 
 ```powershell
 .\mobile\scripts\generate-ios-store-screenshots.ps1
+.\mobile\scripts\generate-ios-store-screenshots.ps1 -Device iPad
 ```
 
-The PNGs are written to the ignored `.local/app-store` folder. They retain the
+The PNGs are written to the ignored `.local/app-store` folder. The iPad files
+use `-ipad-13-` in their names and keep the content centered without stretching
+the mobile illustrations. They retain the
 Albanian UI copy, so add an Albanian App Store localization before uploading
 them; do not use them as English (U.K.) screenshots. Check the artwork against
 the final iOS app before submission.
@@ -665,6 +689,10 @@ redirect installed native apps; a new store build is necessary. The existing
 `preview-ui` profile already uses Render and remains an internal APK (push
 disabled). Preserve the Google Cloud infrastructure for a future switch.
 
+When testing sign-in after switching API environments, verify that the test
+accounts exist in the active environment's database. Test accounts created on
+Google Cloud need to be created on Render if their data was never migrated.
+
 To start both store builds from the `mobile` directory, using the existing
 local EAS CLI installation, run:
 
@@ -810,6 +838,14 @@ The device panel checks an open connection with current permissions and the
 configured offline interval. Compare `deviceTime` with the log receipt time,
 `meterWh`, transaction ID and `stopReason` to identify queued reports. Check
 `vendorError` for device-specific detail when the charger reports OtherError.
+
+The physical-charger panel shows the last reported controller state separately
+from the connection. OCPP `connectorId: 0` describes the whole controller. A
+`NoError` report from connector 1 or 2 clears that connector's own error. To
+verify controller recovery, look for a subsequent controller report with the
+appropriate recovered state. Also check the status of the exact connector under
+test. A report of `Unavailable` with `NoError` still means that connector is
+unavailable.
 
 In OCPP 1.6, card authorization and transaction identity are separate from a
 vendor's prepaid balance or payment system. An `idTag` alone does not establish a

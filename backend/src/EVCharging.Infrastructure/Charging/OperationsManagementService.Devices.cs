@@ -53,6 +53,8 @@ public sealed partial class OperationsManagementService
             ports.Where(x => !x.Mapped).Select(x => x.ConnectorNumber).ToArray(),
             DeviceTagAuthorization.Hashes(device).Length,
             device.ManagementVersion,
+            device.ReportedStatus,
+            device.ErrorCode is "NoError" ? null : device.ErrorCode,
             device.AssignedDriverId,
             device.DriverCardIdTag
         );

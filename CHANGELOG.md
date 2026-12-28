@@ -7,10 +7,16 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U konfigurua `NSMotionUsageDescription` për iOS për të korrigjuar
-  `ITMS-90683`. Aplikacioni nuk kërkon leje për të dhënat e lëvizjes.
-  U verifikua çelësi në konfigurimin e gjeneruar nga Expo për iOS production.
-  Kaluan kontrolli i konfigurimit iOS, TypeScript dhe 138 teste mobile.
+- Gjeneratori i pamjeve për App Store nxjerr edhe katër ilustrime për iPad 13″.
+  U kontrolluan vizualisht dhe u verifikua formati PNG RGB 2064 × 2752 px.
+
+- Paneli i karikuesit fizik shfaq gjendjen dhe kodin e fundit të kontrolluesit
+  OCPP veçmas nga lidhja. Një raport i lidhësit nuk heq alarmin e kontrolluesit.
+  Kaluan kompilimi i backend-it, 74 teste OperationsManagement, TypeScript për
+  web dhe 222 teste web.
+
+- U dokumentua numërimi i build-eve iOS production dhe kontrolli në EAS
+  para çdo nisjeje. U verifikua build-i `0.1.2 (7)` te grupi i brendshëm në TestFlight.
 
 - U shtua runbook-u për migrimin Render–Hetzner: u regjistrua zgjedhja për një
   VPS të ri me web/API/PostgreSQL, backup jashtë serverit, kopjimin e DB-së,
@@ -84,6 +90,13 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-28
+
+### `51fad47` — Add iOS motion usage description
+
+- U konfigurua `NSMotionUsageDescription` për iOS për të korrigjuar
+  `ITMS-90683`. Aplikacioni nuk kërkon leje për të dhënat e lëvizjes.
+  U verifikua çelësi në konfigurimin e gjeneruar nga Expo për iOS production.
+  Kaluan kontrolli i konfigurimit iOS, TypeScript dhe 138 teste mobile.
 
 ### `6456df7` — Update QR label generation to use exact Charge Point ID and enhance device identity handling
 

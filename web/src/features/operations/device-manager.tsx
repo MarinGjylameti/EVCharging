@@ -41,6 +41,10 @@ export function DeviceManager({stationId,language,webSocketBaseUrl,disabled,canA
         <dt>{sq ? "Gjendja" : "Status"}</dt><dd>{!device.isEnabled
           ? (sq ? "I çaktivizuar" : "Disabled")
           : device.isOnline ? (sq ? "I lidhur" : "Connected") : (sq ? "I shkëputur" : "Disconnected")}</dd>
+        {device.controllerStatus && <>
+          <dt>{sq ? "Gjendja e fundit e kontrolluesit (OCPP 0)" : "Last reported controller status (OCPP 0)"}</dt>
+          <dd>{device.controllerStatus}{device.controllerErrorCode && ` · ${device.controllerErrorCode}`}</dd>
+        </>}
         <dt>{sq ? "Lidhësit" : "Connectors"}</dt><dd>{device.connectors.join(", ") || "—"}</dd>
         <dt>{sq ? "Mesazhi i fundit" : "Last message"}</dt>
         <dd>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString(sq ? "sq-AL" : "en-GB") : "—"}</dd>
