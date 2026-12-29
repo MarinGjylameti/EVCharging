@@ -19,6 +19,25 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   për format, tastierën, fjalëkalimet dhe mesazhet. Regjistrimi mobile kërkon
   pranimin e politikës së privatësisë. API-ja ruan versionin e pranuar në
   auditimin ekzistues kur klienti e dërgon. Klientët e vjetër mbeten të pajtueshëm.
+- U ridizenjuan hyrja, regjistrimi, llogaria dhe historiku mobile në stil
+  kompakt për temat e çelët dhe të errët. Regjistrimi kërkon një checkbox të
+  pazgjedhur fillimisht dhe një lidhje të veçantë te politika; dërgon
+  `privacyPolicyVersion: "47ab986"` vetëm pas pranimit dhe bllokohet me mesazh
+  të qartë kur politika mungon. Hyrja nuk ka checkbox, vetëm një lidhje të
+  thjeshtë te politika. Hyrja te paneli i plotë u hoq.
+- Skeda Llogaria shfaq inicialet, rolin, rreshta të grupuar dhe daljen nga
+  llogaria. Profili dhe automjeti hapen veçmas, me Ndrysho/Ruaj/Anulo, dhe
+  ruajnë versionin origjinal gjatë redaktimit. Mbyllja pa ruajtur kërkon
+  konfirmim. Pas një konflikti versioni nuk ka riprovim automatik. Ndryshimi
+  i fjalëkalimit dhe fshirja në dy hapa (vetëm për drejtuesit) hapen në modale
+  native që pastrojnë fjalëkalimet kur mbyllen. Butoni Rifresko u zëvendësua
+  me tërheqjen për rifreskim.
+- Historiku ka zgjedhës kompakt periudhe, përmbledhje të grupuar për energjinë,
+  seancat dhe koston sipas monedhës, grafik të aksesueshëm dhe seanca që
+  zgjerohen. Kohëzgjatja shfaqet vetëm kur fillimi dhe mbarimi janë të vlefshëm.
+  U shtuan teste për pranimin e politikës, payload-in, redaktimet e mbrojtura,
+  dukshmërinë sipas rolit, anulimin, fshirjen dhe filtrat e historikut. Kaluan
+  175 teste mobile dhe kontrolli TypeScript; pamja në pajisje nuk u verifikua.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
