@@ -13,6 +13,7 @@
 *.keystore
 **/google-services.json
 **/GoogleService-Info.plist
+/nje pass.txt
 
 # Build and dependency outputs
 **/bin/

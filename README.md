@@ -457,13 +457,14 @@ after checking the relevant dashboard.
 
 | Date | Version (build) | EAS build | App Store Connect |
 | --- | --- | --- | --- |
+| 2026-12-28 | `0.1.3 (8)` | [Succeeded, based on commit `d59ee05` with local changes](https://expo.dev/accounts/marin98/projects/evcharging/builds/00881206-c37e-45bd-8c26-90e777504e67) | [Processed in TestFlight](https://appstoreconnect.apple.com/teams/55904be0-4b1f-4111-886b-44556bbeb1d5/apps/6850154321/testflight/ios/bbe91300-6f6b-43a5-87ff-972bb48deb39). Team (Expo) is assigned. GreenCharge Beta is waiting for review as of 2026-12-29. |
 | 2026-12-28 | `0.1.2 (7)` | [Succeeded, commit `51fad47`](https://expo.dev/accounts/marin98/projects/evcharging/builds/005b11ca-1570-45f1-84d8-a5d893d9096a) | [Available to Team (Expo) in TestFlight](https://appstoreconnect.apple.com/teams/55904be0-4b1f-4111-886b-44556bbeb1d5/apps/6850154321/testflight/ios/eadb21f8-814f-4105-bac7-4ec03e572510). Apple emailed the `ITMS-90725` SDK warning. |
 | 2026-12-22 | `0.1.2 (6)` | [Canceled](https://expo.dev/accounts/marin98/projects/evcharging/builds/4a13294f-386d-40b7-ba80-ffd1101babea) | No upload listed. |
 | 2026-12-22 | `0.1.2 (5)` | [Succeeded, commit `3182676`](https://expo.dev/accounts/marin98/projects/evcharging/builds/8d893085-ce2e-4115-a5bd-cc381af84c18) | Validation failed with `ITMS-90683`. |
 | 2026-12-21 | `0.1.2 (4)` | [Succeeded](https://expo.dev/accounts/marin98/projects/evcharging/builds/8796b4b5-84aa-47ed-9277-a994f7edcd5a) | Upload validation failed. |
 | 2026-12-21 | `0.1.2 (3)` | [Succeeded](https://expo.dev/accounts/marin98/projects/evcharging/builds/c285e6ad-6d2b-4c3e-9c54-03af4088c07a) | Upload validation failed. |
 
-The next expected iOS production build number is `8` if EAS has not allocated
+The next expected iOS production build number is `9` if EAS has not allocated
 another number.
 
 The phone images in `.local/play-store` are internal mockups with demo map/data.
@@ -526,10 +527,16 @@ submit the app for review.
 
 ### GreenCharge Android releases
 
-For a mobile-only update, build a signed AAB for `al.evcharging.mobile` using
-the existing GreenCharge Expo project. Git push and a Firebase App Hosting
-rollout are unnecessary for this workflow. The EAS `production` build profile
-produces an AAB. The Play Console track for testers is **Closed testing → Alpha**.
+The EAS `production` build profile produces a signed AAB for
+`al.evcharging.mobile`. EAS Submit uploads the AAB directly to
+**Play Console → Closed testing → Alpha** as a draft release. Finish the draft
+in Play Console and send it for review from **Publishing overview** when ready.
+
+For one-time setup, enable the Google Play Android Developer API, grant a Google
+service account permission for testing releases for GreenCharge in Play
+Console, and assign its JSON key in Expo under **Credentials → Android →
+al.evcharging.mobile → Google service account key for Expo Submit**. See
+[Expo's Google Play credential setup](https://docs.expo.dev/submit/android/#prerequisites).
 
 From the repository root in Windows PowerShell, check the mobile configuration:
 
@@ -545,11 +552,25 @@ npx.cmd --yes eas-cli build --platform android --profile production
 ```
 
 The app version is set in `mobile/package.json`. EAS manages the Android
-`versionCode` remotely and increments it for this profile. Once Expo shows
-**Build finished**, download the `.aab` and open **Play Console → GreenCharge →
-Closed testing → Alpha → Manage track → Create new release**. Upload the bundle
-and confirm the app version and a `versionCode` higher than the latest uploaded
-bundle. Send the release for review from **Publishing overview** when ready.
+`versionCode` remotely and increments it for this profile. To upload an existing
+**Succeeded** Android Play Store build, copy the ID after `/builds/` in the
+Expo URL. Replace `EXPO_BUILD_ID` with that ID:
+
+```powershell
+npx.cmd --yes eas-cli submit --platform android --profile production --id EXPO_BUILD_ID
+```
+
+To build and upload in one step, run:
+
+```powershell
+npx.cmd --yes eas-cli build --platform android --profile production --auto-submit
+```
+
+Once the workflow file is pushed to GitHub, you can also open **Expo → Workflows
+→ EAS Submit — Android → Run workflow** and enter the ID of the existing Android
+production build. Use one upload method per build and check **Expo →
+Submissions** for its result. Confirm the version and `versionCode` in the Alpha
+draft in Play Console.
 
 If Codex PowerShell reports `ENOTFOUND api.expo.dev` before giving you a build
 ID, retry from the laptop's regular PowerShell terminal.

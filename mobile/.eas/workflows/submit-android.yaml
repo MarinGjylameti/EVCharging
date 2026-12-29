@@ -1,0 +1,17 @@
+name: EAS Submit — Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        type: string
+        required: true
+        description: Expo build ID of a completed Android production AAB.
+
+jobs:
+  submit:
+    name: Upload draft release to Google Play Alpha
+    type: submit
+    params:
+      build_id: ${{ inputs.build_id }}
+      profile: production

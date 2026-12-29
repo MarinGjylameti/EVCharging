@@ -7,29 +7,16 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- Emri poshtë ikonës së aplikacionit është **Green Charge**. Kaluan tri
-  testet e konfigurimit dhe Expo gjeneroi etiketën për iOS dhe Android.
+- U shtua dërgimi direkt i AAB-së në **Google Play → Closed testing → Alpha**
+  si draft, me EAS CLI ose me workflow-in manual të Expo. Kaluan kontrollet
+  lokale të konfigurimit për të dyja platformat, si dhe leximi i profilit EAS
+  dhe i workflow-it. Dërgimi kërkon lidhjen e çelësit Google me Expo.
 
-- Në Android dhe iOS, **Llogaria → Cilësimet → Pamja** ofron temën e çelët,
-  temën e errët dhe **Auto**. Zgjedhja ruhet në pajisje. Auto ndjek pamjen e
-  sistemit dhe reagon ndaj ndryshimit të saj ndërsa aplikacioni është hapur.
-  U verifikua shqipja si gjuhë fillestare dhe gjuha e ruajtur pas hyrjes.
-  Kaluan TypeScript, 149 teste mobile dhe eksportet Hermes për të dy platformat.
-  Konfigurimi Expo gjeneroi pamjen automatike në iOS dhe DayNight në Android.
-
-- QR-ja në Android hap pikën me lidhësin e skanuar të zgjedhur. Nisja e
-  karikimit kërkon shtypjen e butonit **Nis karikimin**. Për etiketat me
-  identitet fizik, API-ja kontrollon që pajisja të përputhet edhe në çastin e
-  nisjes. Nga Android dhe iOS, drejtuesi mund të kërkojë ndalimin e seancës së
-  vet fizike me një rrëshqitje të plotë. API-ja merr konfirmimin e përfundimit
-  nga `StopTransaction` para se ta mbyllë seancën në historik.
-- U ridizajnuan hyrja, pikat, historiku dhe llogaria. Pamja e karikimit vendos
-  baterinë, kohën e përafërt dhe matjet e seancës në një panel të errët.
-  Cilësimet e llogarisë kanë një hyrje për fshirjen në aplikacion me fjalëkalim
-  dhe konfirmim. U dokumentuan provat fizike dhe informacioni për App Review.
-  Kaluan TypeScript, 144 teste mobile, eksportet Hermes për Android dhe iOS,
-  dhe 357 teste backend. 18 teste backend u anashkaluan nga konfigurimi lokal.
-  Prova me telefona dhe karikues fizik mbetet për build-in e shpërndarjes.
+- U shtuan rregulla në `.gitignore` dhe `.easignore` për një skedar lokal.
+  Rregulli i EAS e përjashton nga arkivi edhe kur Git e ka në indeks.
+  Kontrolli i konfigurimit iOS dhe TypeScript kaluan. EAS CLI nuk arriti të
+  lidhej me Expo nga ky mjedis, ndaj nuk u nis build i ri.
+- U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
 - Gjeneratori i pamjeve për App Store nxjerr edhe katër ilustrime për iPad 13″.
   U kontrolluan vizualisht dhe u verifikua formati PNG RGB 2064 × 2752 px.
@@ -107,6 +94,34 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   rikthim, ndryshimi i origin-it të frontend-it dhe verifikimi i certifikatave.
   API-ja dhe frontend-i direkt kthyen `ready`; hyrja nga domain-i nuk u
   verifikua ende gjatë përhapjes së DNS-it.
+
+## 2026-12-29
+
+### `850e8d9` — Add remote stop functionality and enhance theme management
+
+- Emri poshtë ikonës së aplikacionit është **Green Charge**. Kaluan tri
+  testet e konfigurimit dhe Expo gjeneroi etiketën për iOS dhe Android.
+
+- Në Android dhe iOS, **Llogaria → Cilësimet → Pamja** ofron temën e çelët,
+  temën e errët dhe **Auto**. Zgjedhja ruhet në pajisje. Auto ndjek pamjen e
+  sistemit dhe reagon ndaj ndryshimit të saj ndërsa aplikacioni është hapur.
+  U verifikua shqipja si gjuhë fillestare dhe gjuha e ruajtur pas hyrjes.
+  Kaluan TypeScript, 149 teste mobile dhe eksportet Hermes për të dy platformat.
+  Konfigurimi Expo gjeneroi pamjen automatike në iOS dhe DayNight në Android.
+
+- QR-ja në Android hap pikën me lidhësin e skanuar të zgjedhur. Nisja e
+  karikimit kërkon shtypjen e butonit **Nis karikimin**. Për etiketat me
+  identitet fizik, API-ja kontrollon që pajisja të përputhet edhe në çastin e
+  nisjes. Nga Android dhe iOS, drejtuesi mund të kërkojë ndalimin e seancës së
+  vet fizike me një rrëshqitje të plotë. API-ja merr konfirmimin e përfundimit
+  nga `StopTransaction` para se ta mbyllë seancën në historik.
+- U ridizajnuan hyrja, pikat, historiku dhe llogaria. Pamja e karikimit vendos
+  baterinë, kohën e përafërt dhe matjet e seancës në një panel të errët.
+  Cilësimet e llogarisë kanë një hyrje për fshirjen në aplikacion me fjalëkalim
+  dhe konfirmim. U dokumentuan provat fizike dhe informacioni për App Review.
+  Kaluan TypeScript, 144 teste mobile, eksportet Hermes për Android dhe iOS,
+  dhe 357 teste backend. 18 teste backend u anashkaluan nga konfigurimi lokal.
+  Prova me telefona dhe karikues fizik mbetet për build-in e shpërndarjes.
 
 ## 2026-12-28
 
