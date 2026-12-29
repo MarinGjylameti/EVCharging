@@ -7,6 +7,11 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
+- U plotësua drafti i përgjigjes për App Review me funksionet, shërbimet,
+  rajonet, rrjedhën e fshirjes së llogarisë dhe mungesën e IAP-ve të verifikuara
+  në aplikacion. Kredencialet demo dhe dokumentet e operatorit nuk u vendosën
+  në repo; duhen shtuar privatisht në App Store Connect kur zbatohen.
+
 - U shtua dërgimi direkt i AAB-së në **Google Play → Closed testing → Alpha**
   si draft, me EAS CLI ose me workflow-in manual të Expo. Kaluan kontrollet
   lokale të konfigurimit për të dyja platformat, si dhe leximi i profilit EAS

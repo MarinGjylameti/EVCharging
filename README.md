@@ -417,33 +417,44 @@ the app version before attaching the build.
   and any applicable rights documentation. GreenCharge shows calculated session
   costs and currently offers no Apple In-App Purchases.
 
-Use this draft after verifying the submitted build. Fill in the station,
-equipment, video and access details in App Store Connect.
+Use this draft for the App Review reply and **App Review Information → Notes**.
+Before sending it, add the working Driver demo credentials privately in App
+Store Connect, make sure that account can sign in to the submitted build and
+has charging history, and attach the physical-device recording. Do not put
+credentials in this repository. If reviewers need to test a live charge, give
+them access to a compatible GreenCharge charger and vehicle, or make sure the
+recording demonstrates the live flow. Attach any applicable operator
+authorization documents separately.
 
 > GreenCharge Albania helps electric vehicle drivers find GreenCharge stations
 > in Albania, check connector availability, and follow their own charging
 > sessions and history. The interface is available in Albanian and English.
-> Live charging requires a compatible station on the GreenCharge network.
+> The app has no region-specific feature variants; station availability depends
+> on the GreenCharge network in Albania.
 >
-> Sign in using the Driver demo credentials in App Review Information. Open
-> **Stations**, select **[test station]**, and open **[connector]**. With a
-> vehicle connected, select **Start charging**. After charging begins, the
-> session displays available battery readings, power, energy and estimated cost.
-> Drag the **Slide to stop charging** control to request a stop. Open **History** to see
-> the completed session or **[preloaded sample session]**. For account deletion,
-> register a disposable account, then open **Account → Settings → Privacy and
-> account → Delete account**, enter the password and confirm.
+> Sign in using the Driver demo credentials entered in App Review Information;
+> no sample files are required. Open **Stations**, select an available station
+> and connector, then select **Start charging** with a compatible vehicle
+> connected to an available GreenCharge charger. The session shows available
+> battery readings, power, energy and estimated cost. Drag **Slide to stop
+> charging** to request a stop. Open **History** to review charging records.
+> To demonstrate account deletion, register a disposable account, then open
+> **Account → Settings → Privacy and account → Delete account**, enter its
+> current password and confirm. Finish any active charge before deleting the
+> account; keep the reviewer demo account intact.
 >
-> GreenCharge’s API provides authentication, station data and charging records.
-> The app uses OpenStreetMap for map tiles, Apple Maps or Google Maps for
-> directions, and Expo Push Notifications for optional charging updates when
-> enabled. The charging backend communicates with hardware via OCPP. The app
-> does not offer In-App Purchases. Displayed charging costs are informational.
+> The GreenCharge API provides authentication, station data and charging
+> records. The app uses OpenStreetMap map tiles (with in-app attribution),
+> Apple Maps or Google Maps for directions, and Expo Push Notifications for
+> optional updates when enabled. The charging backend communicates with
+> compatible hardware using OCPP. The app does not offer In-App Purchases and
+> does not collect payment; displayed charging costs are informational.
 >
-> Physical-device recording and charging setup **[link or attachment and
-> equipment details]**. Additional Full workspace accounts and role-specific
-> instructions **[if available in the submitted build]**. Authorization or
-> third-party documentation **[if applicable]**.
+> A physical-device screen recording is attached to this reply. Live charging
+> requires a compatible vehicle and charger on the GreenCharge network. The map
+> displays OpenStreetMap tiles with attribution. Provide any applicable
+> documentation authorizing the GreenCharge charging service as a separate
+> attachment.
 
 #### iOS production build numbers
 
