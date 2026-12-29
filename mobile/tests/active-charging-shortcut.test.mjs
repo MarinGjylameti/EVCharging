@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 
 const { ActiveChargingShortcut } = compile("../../src/ActiveChargingShortcut.tsx", {
   "react/jsx-runtime": jsx,
   "react-native": { Text: "Text", View: "View", Pressable: "Pressable", StyleSheet: { create: value => value } },
-  "./ui": { colors: {} },
+  "./ui": mockUI(),
 });
 const session = { id: "session", stationId: "point", stationName: "Central", connectorId: 2, status: "Charging", stoppedAt: null };
 const render = (sessions, options = {}) => ActiveChargingShortcut({ sessions, language: "sq", currentStationId: null, currentConnector: 1, stale: false, onOpen() {}, ...options });

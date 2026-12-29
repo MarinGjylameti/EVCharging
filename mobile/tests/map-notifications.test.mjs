@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, hooks, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const history = compile("../../../shared/history.ts");
@@ -12,8 +12,7 @@ const mapModules = { "./map-camera": camera, "./MapTile": { MapTile: "MapTile" }
 const locationModule = { "./map-location": { readInitialLocation: async () => null } };
 const stationsData = compileStationData();
 const notificationsData = compile("../../src/notification-data.ts", { "../../shared/history": history });
-const ui = Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Notice", "Screen"].map(name => [name, name]));
-ui.styles = {}; ui.colors = { ink: "green", muted: "gray", border: "gray", white: "white" };
+const ui = mockUI(Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Notice", "Screen"].map(name => [name, name])));
 class ValueXY {
   constructor(value, config) { assert.equal(config.useNativeDriver, true); this.x = {}; this.y = {}; this.setValue(value); }
   setValue(value) { this.x.value = value.x; this.y.value = value.y; }

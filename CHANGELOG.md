@@ -7,10 +7,29 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- Drejtuesit aktivë mund të nisin karikimin nga detajet e pikës në hartën
-  mobile ose me QR në Android. Llogaritë pa kartë RFID përdorin një identifikues
-  të përkohshëm për lidhësin e rezervuar. Seanca lidhet pasi pajisja konfirmon nisjen.
-  Kaluan TypeScript, 139 teste mobile dhe 76 teste OperationsManagement.
+- Emri poshtë ikonës së aplikacionit është **Green Charge**. Kaluan tri
+  testet e konfigurimit dhe Expo gjeneroi etiketën për iOS dhe Android.
+
+- Në Android dhe iOS, **Llogaria → Cilësimet → Pamja** ofron temën e çelët,
+  temën e errët dhe **Auto**. Zgjedhja ruhet në pajisje. Auto ndjek pamjen e
+  sistemit dhe reagon ndaj ndryshimit të saj ndërsa aplikacioni është hapur.
+  U verifikua shqipja si gjuhë fillestare dhe gjuha e ruajtur pas hyrjes.
+  Kaluan TypeScript, 149 teste mobile dhe eksportet Hermes për të dy platformat.
+  Konfigurimi Expo gjeneroi pamjen automatike në iOS dhe DayNight në Android.
+
+- QR-ja në Android hap pikën me lidhësin e skanuar të zgjedhur. Nisja e
+  karikimit kërkon shtypjen e butonit **Nis karikimin**. Për etiketat me
+  identitet fizik, API-ja kontrollon që pajisja të përputhet edhe në çastin e
+  nisjes. Nga Android dhe iOS, drejtuesi mund të kërkojë ndalimin e seancës së
+  vet fizike me një rrëshqitje të plotë. API-ja merr konfirmimin e përfundimit
+  nga `StopTransaction` para se ta mbyllë seancën në historik.
+- U ridizajnuan hyrja, pikat, historiku dhe llogaria. Pamja e karikimit vendos
+  baterinë, kohën e përafërt dhe matjet e seancës në një panel të errët.
+  Cilësimet e llogarisë kanë një hyrje për fshirjen në aplikacion me fjalëkalim
+  dhe konfirmim. U dokumentuan provat fizike dhe informacioni për App Review.
+  Kaluan TypeScript, 144 teste mobile, eksportet Hermes për Android dhe iOS,
+  dhe 357 teste backend. 18 teste backend u anashkaluan nga konfigurimi lokal.
+  Prova me telefona dhe karikues fizik mbetet për build-in e shpërndarjes.
 
 - Gjeneratori i pamjeve për App Store nxjerr edhe katër ilustrime për iPad 13″.
   U kontrolluan vizualisht dhe u verifikua formati PNG RGB 2064 × 2752 px.
@@ -90,6 +109,17 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-28
+
+### `d59ee05` — Bump version to 0.1.3 in package.json and package-lock.json
+
+- U përditësua versioni i aplikacionit mobile në `0.1.3` në manifest dhe lockfile.
+
+### `ba7fe41` — Enhance driver experience with QR and map-based charging initiation for drivers without RFID cards
+
+- Drejtuesit aktivë mund të nisin karikimin nga detajet e pikës në hartën
+  mobile ose me QR në Android. Llogaritë pa kartë RFID përdorin një identifikues
+  të përkohshëm për lidhësin e rezervuar. Seanca lidhet pasi pajisja konfirmon nisjen.
+  Kaluan TypeScript, 139 teste mobile dhe 76 teste OperationsManagement.
 
 ### `b52c905` — Enhance device management with controller status reporting and error handling
 

@@ -5,9 +5,10 @@ import { compile } from "./helpers/compile.mjs";
 
 test("greencharge uses the existing app identifiers and native assets", () => {
   const config = compile("../../app.config.ts").default;
-  assert.equal(config.name, "greencharge");
+  assert.equal(config.name, "Green Charge");
   assert.equal(config.slug, "evcharging");
   assert.equal(config.ios.bundleIdentifier, "al.evcharging.mobile");
+  assert.equal(config.ios.userInterfaceStyle, "automatic");
   assert.equal(config.android.package, "al.evcharging.mobile");
   assert.equal(config.scheme, "evcharging"); assert.equal(config.android.softwareKeyboardLayoutMode, "resize");
   assert.ok(!config.android.blockedPermissions.includes("android.permission.ACCESS_FINE_LOCATION"));

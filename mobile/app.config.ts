@@ -9,11 +9,11 @@ const environment = buildEnvironment(process.env, linkedProjectId());
 const localHttp = !["preview", "preview-ui", "production"].includes(environment.profile) && environment.api.startsWith("http:");
 const googleServices = process.env.GOOGLE_SERVICES_JSON || "./google-services.json";
 const config: ExpoConfig = {
-  name: "greencharge", slug: "evcharging", version,
-  platforms: ["ios", "android"], orientation: "portrait", userInterfaceStyle: "light",
+  name: "Green Charge", slug: "evcharging", version,
+  platforms: ["ios", "android"], orientation: "portrait",
   scheme: "evcharging", icon: "./assets/icon.png",
   ios: {
-    supportsTablet: true, bundleIdentifier: "al.evcharging.mobile",
+    supportsTablet: true, bundleIdentifier: "al.evcharging.mobile", userInterfaceStyle: "automatic",
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       ...(localHttp ? {

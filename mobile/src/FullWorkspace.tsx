@@ -7,9 +7,11 @@ import * as Sharing from "expo-sharing";
 import type { Language } from "../../contracts/account";
 import { readForegroundLocation } from "./map-location";
 import { workspaceBrowserScript, workspaceNavigation, workspaceRequest } from "./workspace-config";
-import { Button, colors, styles } from "./ui";
+import { Button, useUI, themedStyles } from "./ui";
 
 export function FullWorkspace({ origin, language, onClose }: { origin: string; language: Language; onClose: () => void }) {
+  const { styles, colors, scheme } = useUI();
+  const panel = panelStyles[scheme];
   const sq = language === "sq";
   const startPage = `${origin}/dashboard`;
   const view = useRef<WebView>(null);
@@ -113,15 +115,15 @@ export function FullWorkspace({ origin, language, onClose }: { origin: string; l
   </Modal>;
 }
 
-const panel = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.ink },
+const panelStyles = themedStyles(colors => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.strong },
   header: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 14,
-    backgroundColor: colors.ink, borderBottomWidth: 3, borderBottomColor: colors.lime },
-  title: { flex: 1, color: colors.white, fontSize: 18, fontWeight: "700", paddingVertical: 8 },
+    backgroundColor: colors.strong, borderBottomWidth: 3, borderBottomColor: colors.lime },
+  title: { flex: 1, color: colors.onStrong, fontSize: 18, fontWeight: "700", paddingVertical: 8 },
   action: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 },
   close: { color: colors.lime, fontSize: 14, fontWeight: "700" },
   icon: { color: colors.lime, fontSize: 28 },
-  loading: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "#f7f8f2e8" },
+  loading: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: colors.loadingOverlay },
   failure: { ...StyleSheet.absoluteFill, backgroundColor: colors.background },
   failureContent: { flexGrow: 1, justifyContent: "center", gap: 14, padding: 24 },
-});
+}));

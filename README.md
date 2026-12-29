@@ -290,6 +290,16 @@ The project is under active development.
 
 See [CHANGELOG.md](CHANGELOG.md) for the change history.
 
+## Mobile appearance and language
+
+GreenCharge opens in Albanian on a fresh install and uses the account language
+after sign-in. **Llogaria → Cilësimet → Pamja** offers a light theme, a dark
+theme and **Auto**. The phone stores this choice locally. Auto releases the
+native appearance override and applies device changes without restarting the
+app. iOS uses automatic appearance in the Expo configuration. The Android
+config plugin sets the AppCompat DayNight theme and the activity handles
+`uiMode` changes.
+
 ## Mobile scope and store readiness — 18 October 2026
 
 Phase 1 remains monitoring, station administration, personal history, profile and
@@ -314,7 +324,7 @@ EVCHARGING_PRIVACY_RETENTION=
 ```
 
 Use the client's legal name, monitored privacy email, and approved retention and
-deletion disclosure. Drivers can delete their account from Android Settings or
+deletion disclosure. Drivers can delete their account from mobile Settings or
 by signing in at `/account-deletion` in the browser. The current password and
 confirmation are required. An active charge must finish first. The operation
 removes credentials, sessions, devices and notifications. Charging history
@@ -331,9 +341,10 @@ EXPO_PUBLIC_ACCOUNT_DELETION_URL=
 ```
 
 Use public HTTPS pages without user identifiers, tokens or credentials. Privacy
-is accessible before login and in Settings; the account-deletion entry appears in
-Settings. Use `/account-deletion` as the public deletion URL and verify the flow
-with a test account from both entry points. Production configuration
+is accessible before login and in Settings. The in-app deletion flow is under
+**Account → Settings → Privacy and account → Delete account** and asks for the
+current password and confirmation. Keep `/account-deletion` as the public web
+deletion URL and verify both flows with separate test accounts. Production configuration
 rejects missing/invalid pages; internal preview builds remain available for hardware
 testing. These checks validate configuration, not the live page or the outcome
 of store review.
@@ -370,6 +381,9 @@ Before submission, the release owner must complete:
 
 ### GreenCharge iOS releases
 
+The installed app displays **Green Charge** below its icon. Set this label
+with `name` in `mobile/app.config.ts` and install a new native build to see it.
+
 For an iOS release, use the existing Expo project and EAS production profile.
 The explicit App ID and iOS bundle identifier are `al.evcharging.mobile`.
 Enable **Push Notifications** for the App ID; leave unrelated capabilities off.
@@ -382,6 +396,54 @@ manages the iOS build number remotely for the production profile.
 On the iOS version page, edit the **Version** field under **Product Page
 Information** (below the Support URL and Marketing URL) and save it to match
 the app version before attaching the build.
+
+#### Evidence for App Review
+
+- Test the submitted build on a physical iPhone and iPad. Record the screen
+  from launch on the latest supported OS. Show registration, sign-in, the
+  station map and connector, charging progress, history and account deletion.
+  Use a disposable account for deletion. Capture App Store screenshots from
+  the running app, prioritizing map, connector, charging and history screens.
+- Use a separate, working Driver demo account with sample charging history on
+  the API used by the submitted build. If the Full workspace is present,
+  describe the roles reviewers can access and provide test credentials for each
+  relevant role in App Review Information. Keep credentials out of the repo.
+- Document the physical equipment needed to start and stop a live charge. If
+  the reviewer needs the charger to exercise the flow, add companion footage
+  showing the iPhone interacting with the real equipment. [Review information](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/)
+- Reply in the existing App Review thread and copy the details to **App Review
+  Information → Notes**. Include the public EV driver audience, operating area
+  and supported languages, the steps and services used by the submitted build,
+  and any applicable rights documentation. GreenCharge shows calculated session
+  costs and currently offers no Apple In-App Purchases.
+
+Use this draft after verifying the submitted build. Fill in the station,
+equipment, video and access details in App Store Connect.
+
+> GreenCharge Albania helps electric vehicle drivers find GreenCharge stations
+> in Albania, check connector availability, and follow their own charging
+> sessions and history. The interface is available in Albanian and English.
+> Live charging requires a compatible station on the GreenCharge network.
+>
+> Sign in using the Driver demo credentials in App Review Information. Open
+> **Stations**, select **[test station]**, and open **[connector]**. With a
+> vehicle connected, select **Start charging**. After charging begins, the
+> session displays available battery readings, power, energy and estimated cost.
+> Drag the **Slide to stop charging** control to request a stop. Open **History** to see
+> the completed session or **[preloaded sample session]**. For account deletion,
+> register a disposable account, then open **Account → Settings → Privacy and
+> account → Delete account**, enter the password and confirm.
+>
+> GreenCharge’s API provides authentication, station data and charging records.
+> The app uses OpenStreetMap for map tiles, Apple Maps or Google Maps for
+> directions, and Expo Push Notifications for optional charging updates when
+> enabled. The charging backend communicates with hardware via OCPP. The app
+> does not offer In-App Purchases. Displayed charging costs are informational.
+>
+> Physical-device recording and charging setup **[link or attachment and
+> equipment details]**. Additional Full workspace accounts and role-specific
+> instructions **[if available in the submitted build]**. Authorization or
+> third-party documentation **[if applicable]**.
 
 #### iOS production build numbers
 
@@ -404,8 +466,9 @@ after checking the relevant dashboard.
 The next expected iOS production build number is `8` if EAS has not allocated
 another number.
 
-The Android phone images in `.local/play-store` are illustrative mockups with
-demo map/data. Generate matching portrait artwork for iPhone Dynamic Island
+The phone images in `.local/play-store` are internal mockups with demo map/data.
+Use screenshots of the running app on the App Store. For internal presentation,
+generate matching portrait artwork for iPhone Dynamic Island
 medium display (1206 × 2622 px) and iPad 13-inch (2064 × 2752 px) with:
 
 ```powershell
@@ -772,13 +835,20 @@ it does not start the API or OCPP simulator. Verify the migration ID in
    Existing station UUID labels remain supported. Deploy the updated API and
    Android app before replacing existing labels with the new web-generated ones.
    Check the label and physical connector numbers before testing.
-4. Sign in with an active driver account. In a native Android build, select
-   **Scan QR to start charging** and scan the label on the selected connector.
-   On Android or iOS, you can also open a station on the map, select its
-   connector and tap **Start charging**. Both mobile actions request a remote
-   start. For drivers without an RFID card, the API sends a temporary OCPP tag
-   scoped to the reserved connector. The session appears after the charger
-   confirms the start with that tag. Test both actions on the physical charger.
+4. Deploy the API before distributing the updated mobile builds. Sign in as an
+   active driver and use **Scan charger QR** to open the station with the labelled
+   connector selected. Confirm that scanning alone leaves the charger idle.
+   On Android or iOS, the map also opens the station and lets you select the
+   connector. Plug in and tap **Start charging** on the details screen. For
+   drivers without an RFID card, the API sends a temporary OCPP tag scoped to
+   the reserved connector. The session appears after the charger confirms the
+   start with that tag. Verify both paths with a physical charger.
+5. On Android and iOS, drag the **Slide to stop charging** control all the way to the right
+   in your active session. Keep the vehicle connected until the station reports
+   the stop. The app shows the request while it waits for `StopTransaction`,
+   which completes the session and history. If the station is offline or rejects
+   the request, use the charger's controls. Verify the swipe, charger response,
+   completed history and cancelled swipes on a physical connector.
 
 On the driver web map, **Open charge point** opens the physical station's
 connectors and session details even before the station has reported a live status.
@@ -952,8 +1022,8 @@ claims or manufacture a meter reading to remove a warning.
 If the physical device permanently loses the stop, the current implementation
 can leave that connector blocked for another start and its final history/cost
 unresolved. An audited operator reconciliation procedure with actual device/meter
-evidence is still a production requirement; no such endpoint or remote-stop
-workflow has been added.
+evidence is still a production requirement. The in-app stop requests normal
+completion from an online charger and depends on its recorded StopTransaction.
 
 Before production, record acceptance evidence for lost start/stop acknowledgements,
 long reconnects, API and charger restart, offline message delivery, two connectors,
@@ -998,11 +1068,11 @@ lookup fails. Mobile uses the same server permissions and filtered responses.
 | Superadmin operational logs and normal station management | Available, with role checks | Available, with the same role checks |
 
 Stored demo data is retained, so enabling test mode makes it visible again. No
-physical history or existing session ownership is deleted. With testing OFF,
-new physical charges at a mapped station require a matching assigned card or an explicitly allowed
-card; an allowed card without an assigned Driver does not expose its session to
-another account. Configure the account card in **Superadmin → Drivers** before
-testing either a physical card or an Android QR start.
+physical history or existing session ownership is deleted. A physical RFID
+start requires a matching assigned card or an explicitly allowed card. An
+allowed card without an assigned Driver does not expose its session to another
+account. Configure account cards in **Superadmin → Drivers** for RFID tests.
+For in-app starts by drivers without RFID, the API uses a temporary OCPP tag.
 
 The master switch overrides the old `EVCHARGING_Ocpp__SimulatorEnabled` and
 `EVCHARGING_Ocpp__AllowAnonymousSimulators` settings when OFF. With the master ON,

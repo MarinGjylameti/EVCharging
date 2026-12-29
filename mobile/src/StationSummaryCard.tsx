@@ -3,12 +3,14 @@ import type { Language, Station } from "../../contracts/account";
 import { connectorState, stationSummaryState } from "./station-data";
 import { messages } from "./i18n";
 import { StationAvailability } from "./StationAvailability";
-import { Button, colors, styles } from "./ui";
+import { Button, useUI, themedStyles } from "./ui";
 
 export function StationSummaryCard({ station, language, stale, onOpen, onNavigate, onClose, actionsVisible = true, onToggleActions }: {
   station: Station; language: Language; stale: boolean; onOpen: (connector: number) => void; onNavigate: () => void; onClose?: () => void;
   actionsVisible?: boolean; onToggleActions?: () => void;
 }) {
+  const { styles, colors, scheme } = useUI();
+  const layout = summaryStyles[scheme];
   const sq = language === "sq", t = messages[language], status = stationSummaryState(station, language);
   const multiple = !station.isDemo && station.connectorCount > 1;
   const summary = <View style={layout.summary}>
@@ -23,7 +25,7 @@ export function StationSummaryCard({ station, language, stale, onOpen, onNavigat
     </View>
     <View style={layout.status}>
       <View style={[layout.dot, { backgroundColor: stale ? colors.muted : status.color }]}/>
-      <Text style={{ color: stale ? colors.muted : status.color, fontWeight: "600", fontSize: 13, flexShrink: 1 }}>{stale ? `${sq ? "Gjendja e fundit" : "Last status"}: ` : ""}{status.text}</Text>
+      <Text style={{ color: stale ? colors.muted : scheme === "dark" ? colors.text : status.color, fontWeight: "600", fontSize: 13, flexShrink: 1 }}>{stale ? `${sq ? "Gjendja e fundit" : "Last status"}: ` : ""}{status.text}</Text>
     </View>
     <Text style={styles.body}>{station.address} · {station.city}</Text>
     <View style={layout.specs}>
@@ -46,7 +48,7 @@ export function StationSummaryCard({ station, language, stale, onOpen, onNavigat
           style={({ pressed }) => [layout.connector, pressed && { borderColor: colors.green }]}>
           <View style={[layout.dot, { backgroundColor: color }]}/>
           <Text style={layout.connectorName}>{sq ? "Lidhësi" : "Connector"} {number}</Text>
-          <Text style={{ color, fontWeight: "600", flexShrink: 1, textAlign: "right" }}>{state.text}</Text>
+          <Text style={{ color: !stale && scheme === "dark" ? colors.text : color, fontWeight: "600", flexShrink: 1, textAlign: "right" }}>{state.text}</Text>
           <Text accessible={false} style={layout.chevron}>›</Text>
         </Pressable>;
       })}
@@ -60,26 +62,26 @@ export function StationSummaryCard({ station, language, stale, onOpen, onNavigat
   </View>;
 }
 
-const layout = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 22, padding: 18, gap: 14 },
+const summaryStyles = themedStyles(colors => StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 22, padding: 18, gap: 14 },
   summary: { gap: 14 },
   chevron: { color: colors.green, fontSize: 24, width: 24, textAlign: "center" },
   heading: { flexDirection: "row", alignItems: "center", gap: 12 },
-  icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
+  icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.strong, alignItems: "center", justifyContent: "center" },
   bolt: { fontSize: 29, fontWeight: "700", color: colors.lime },
   eyebrow: { fontSize: 10, letterSpacing: 1, fontWeight: "700", color: colors.muted },
-  name: { fontSize: 20, fontWeight: "700", color: colors.ink },
+  name: { fontSize: 20, fontWeight: "700", color: colors.text },
   close: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
-  status: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 7, backgroundColor: "#f0f5ed", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, maxWidth: "100%" },
+  status: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 7, backgroundColor: colors.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, maxWidth: "100%" },
   dot: { width: 7, height: 7, borderRadius: 4 },
   connector: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 12 },
-  connectorName: { flexGrow: 1, fontWeight: "700", color: colors.ink },
+  connectorName: { flexGrow: 1, fontWeight: "700", color: colors.text },
   specs: { flexDirection: "row", flexWrap: "wrap", gap: 14, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 },
   spec: { minWidth: 95, flexGrow: 1, gap: 4 },
   caption: { fontSize: 12, color: colors.muted },
-  value: { fontSize: 17, fontWeight: "600", color: colors.ink },
+  value: { fontSize: 17, fontWeight: "600", color: colors.text },
   unit: { fontSize: 12, fontWeight: "400" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   action: { minWidth: 120, flexGrow: 1, flexBasis: "44%" },
   demo: { fontSize: 12, lineHeight: 18, color: colors.muted },
-});
+}));

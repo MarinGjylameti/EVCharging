@@ -20,14 +20,17 @@ import { HistoryScreen } from "./src/HistoryScreen";
 import { NotificationsScreen } from "./src/NotificationsScreen";
 import { registerPush, pushAvailable } from "./src/push";
 import { waitForMobileApi } from "./src/wait-for-api";
-import { Brand, Button, Notice, Screen, styles, colors } from "./src/ui";
+import { Brand, Button, Notice, Screen, useUI } from "./src/ui";
+import { ThemeProvider } from "./src/theme";
 import { FullWorkspace } from "./src/FullWorkspace";
 import { workspaceOrigin } from "./src/workspace-config";
 
 type Tab = "stations" | "history" | "profile" | "notifications" | "settings";
+type ChargingTarget = { stationId: string; connector: number; expectedDeviceIdentity?: string };
 const fullWorkspaceOrigin = workspaceOrigin(process.env.EXPO_PUBLIC_ACCOUNT_DELETION_URL);
 
 function AppContent() {
+  const { colors, styles } = useUI();
   const [language, setLanguage] = useState<Language>("sq");
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -36,9 +39,10 @@ function AppContent() {
   const tokenRef = useRef<string | null>(null);
   const [expiresAt, setExpiresAt] = useState("");
   const [tab, setTab] = useState<Tab>("stations");
-  const [stationId, setStationId] = useState<string | null>(null);
+  const [chargingTarget, setChargingTarget] = useState<ChargingTarget | null>(null);
+  const stationId = chargingTarget?.stationId ?? null;
+  const chargingConnector = chargingTarget?.connector ?? 1;
   const mapSession = useRef<MapSession>({});
-  const [chargingConnector, setChargingConnector] = useState(1);
   const [loading, setLoading] = useState(true);
   const [warming, setWarming] = useState(false);
   const bootController = useRef<AbortController | null>(null);
@@ -62,7 +66,7 @@ function AppContent() {
     mapSession.current = {};
     tokenRef.current = null; userRef.current = null; loaderRef.current!.setSession(null);
     setToken(null); setUser(null); setExpiresAt(""); setData(emptyDriverData());
-    setTab("stations"); setStationId(null); setError(reason);
+    setTab("stations"); setChargingTarget(null); setError(reason);
     setNetworkStale(false);
     await clearSession();
   }, []);
@@ -107,7 +111,7 @@ function AppContent() {
   useEffect(() => {
     if (!pushAvailable) return;
     const open = () => {
-      if (tokenRef.current) { setTab("notifications"); setStationId(null); void refresh().catch(() => {}); }
+      if (tokenRef.current) { setTab("notifications"); setChargingTarget(null); void refresh().catch(() => {}); }
       else pendingNotification.current = true;
     };
     const received = Notifications.addNotificationReceivedListener(() => { void refresh().catch(() => {}); });
@@ -125,7 +129,7 @@ function AppContent() {
   }, [user?.pushEnabled, token]);
   useEffect(() => {
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (stationId) { setStationId(null); return true; }
+      if (stationId) { setChargingTarget(null); return true; }
       if (tab === "settings" || tab === "notifications") { setTab("profile"); return true; }
       if (tab !== "stations") { setTab("stations"); return true; }
       return false;
@@ -145,7 +149,7 @@ function AppContent() {
     await saveSession({ token: auth.accessToken, expiresAt: auth.expiresAt });
     tokenRef.current = auth.accessToken; loaderRef.current!.setSession(auth.accessToken);
     setToken(auth.accessToken); setExpiresAt(auth.expiresAt); updateUser(auth.user); setError("");
-    setTab("stations"); setStationId(null); setData(emptyDriverData());
+    setTab("stations"); setChargingTarget(null); setData(emptyDriverData());
     setNetworkStale(false);
     void refresh().catch(failure => { if (auth.accessToken === tokenRef.current) setError(failure instanceof Error ? failure.message : "genericError"); });
   }
@@ -155,27 +159,51 @@ function AppContent() {
   const section = !stationId && (tab === "stations" || tab === "notifications") ? data.sections[tab] : null;
   const sectionError = section?.error ? errorText(new Error(section.error), language) : "";
   const retry = () => void refresh().catch(failure => setError(failure instanceof Error ? failure.message : "genericError"));
+  function openStation(id: string, connector: number, expectedDeviceIdentity?: string) {
+    if (tokenRef.current === token) setChargingTarget({ stationId: id, connector, expectedDeviceIdentity });
+  }
   return <View style={{ flex: 1 }}>
-    <View style={[styles.row, { paddingHorizontal: 20, paddingVertical: 10, flexWrap: "wrap", backgroundColor: colors.white }]}>
-      <Brand/>
-      <Pressable accessibilityRole="button" onPress={() => { setStationId(null); setTab("notifications"); }} style={{ minHeight: 44, justifyContent: "center" }}><Text style={styles.label}>{t.notifications} · {data.sections.notifications.loaded ? data.notifications.length : "—"}</Text></Pressable>
+    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <View style={[styles.row, { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: 20, paddingVertical: 4, flexWrap: "wrap", columnGap: 12, rowGap: 0 }]}>
+        <Brand/>
+        <Pressable accessibilityRole="button" onPress={() => { setChargingTarget(null); setTab("notifications"); }} style={{ minHeight: 44, paddingVertical: 8, justifyContent: "center" }}><Text style={styles.label}>{t.notifications} · {data.sections.notifications.loaded ? data.notifications.length : "—"}</Text></Pressable>
+      </View>
     </View>
     {error ? <View style={{ paddingHorizontal: 20 }}><Notice text={errorText(new Error(error), language)}/></View> : null}
     {section?.loaded && sectionError ? <View style={{ paddingHorizontal: 20 }}><Notice text={`${sectionError} ${language === "sq" ? "Po shfaqen të dhënat e fundit të ngarkuara." : "Showing the last loaded data."}`}/><Button title={t.retry} secondary onPress={retry}/></View> : null}
-    {!stationId && tab === "stations" && section?.loaded && <ScanToCharge key={token} token={token} stations={data.stations} language={language}
-      onPending={(id, connector) => { if (tokenRef.current === token) { setChargingConnector(connector); setStationId(id); } }}/>}
     {section && !section.loaded ? <Screen language={language}>{section.pending && <ActivityIndicator color={colors.green}/>}<Notice text={sectionError}/>{!sectionError && <Text style={styles.body}>{t.loading}</Text>}<Button title={t.retry} secondary onPress={retry}/></Screen> :
-      stationId ? <StationChargingScreen key={`${token}:${stationId}:${chargingConnector}`} stationId={stationId} token={token} language={language} initialConnector={chargingConnector} onConnectorChange={setChargingConnector} onSessionEnded={sessionEnded} onOpenConnection={(id, connector) => { setChargingConnector(connector); setStationId(id); }} onBack={() => setStationId(null)} onOpenProfile={() => { setStationId(null); setTab("profile"); }}/> :
-      tab === "stations" ? <StationsScreen stations={data.stations} stale={networkStale || !!data.sections.stations.error} language={language} refresh={refresh} mapSession={mapSession.current} onSelect={(id, connector) => { setChargingConnector(connector); setStationId(id); }}/> :
+      chargingTarget ? <StationChargingScreen key={`${token}:${chargingTarget.stationId}:${chargingConnector}`}
+        stationId={chargingTarget.stationId} token={token} language={language}
+        initialConnector={chargingConnector} expectedDeviceIdentity={chargingTarget.expectedDeviceIdentity}
+        onConnectorChange={connector => setChargingTarget(current => current === chargingTarget ? { ...current, connector } : current)}
+        onSessionEnded={sessionEnded} onOpenConnection={openStation}
+        onBack={() => setChargingTarget(null)} onOpenProfile={() => { setChargingTarget(null); setTab("profile"); }}/> :
+      tab === "stations" ? <StationsScreen stations={data.stations} stale={networkStale || !!data.sections.stations.error} language={language} refresh={refresh} mapSession={mapSession.current} onSelect={openStation}
+        scanAction={<ScanToCharge key={token} token={token} stations={data.stations} language={language} onOpenStation={openStation}/>}/> :
       tab === "history" ? <HistoryScreen key={token} token={token} language={language}/> :
-      tab === "profile" ? <Screen language={language}><View style={styles.row}><Text style={styles.title}>{t.overview}</Text><Button title={t.settings} secondary onPress={() => setTab("settings")}/></View><ProfileScreen key={user.id} user={user} token={token} onUpdate={updateUser} language={language}/></Screen> :
+      tab === "profile" ? <Screen language={language}>
+        <View style={styles.hero}>
+          <Text accessibilityRole="header" style={styles.heroTitle}>{t.overview}</Text>
+          <Text style={styles.heroBody}>{user.firstName} {user.lastName}</Text>
+          <View style={{ alignSelf: "flex-start" }}><Button title={t.settings} tone="accent" onPress={() => setTab("settings")}/></View>
+        </View>
+        <ProfileScreen key={user.id} user={user} token={token} onUpdate={updateUser} language={language}/>
+      </Screen> :
       tab === "settings" ? <SettingsScreen user={user} token={token} onUpdate={updateUser} onExpired={() => expire("passwordChanged")} onDeleted={() => expire()} onBack={() => setTab("profile")} onOpenWorkspace={onOpenWorkspace} refresh={refresh} onLogout={async () => { try { await request("/auth/logout", token, "POST"); } finally { await expire(); } }}/> :
       <NotificationsScreen notifications={data.notifications} language={language} refresh={refresh}/>}
     <ActiveChargingShortcut sessions={data.sessions} language={language} currentStationId={stationId} currentConnector={chargingConnector} stale={networkStale || !data.sections.sessions.loaded || !!data.sections.sessions.error}
-      onOpen={session => { setChargingConnector(session.connectorId); setStationId(session.stationId); setTab("stations"); }}/>
+      onOpen={session => { openStation(session.stationId, session.connectorId); setTab("stations"); }}/>
     <BottomNavigation active={tab === "settings" || tab === "notifications" ? "profile" : tab} language={language}
-      onSelect={value => { setStationId(null); setTab(value); }}/>
+      onSelect={value => { setChargingTarget(null); setTab(value); }}/>
     {workspace}
   </View>;
 }
-export default function App() { return <SafeAreaProvider><SafeAreaView style={styles.screen}><StatusBar barStyle="dark-content"/><AppContent/></SafeAreaView></SafeAreaProvider>; }
+function AppFrame() {
+  const { styles, scheme } = useUI();
+  return <SafeAreaView style={styles.screen}>
+    <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"}/><AppContent/>
+  </SafeAreaView>;
+}
+export default function App() {
+  return <SafeAreaProvider><ThemeProvider><AppFrame/></ThemeProvider></SafeAreaProvider>;
+}

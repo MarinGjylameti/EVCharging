@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View, type ScrollView } from "react-native";
 import type { Language, Station } from "../../contracts/account";
 import { messages, errorText } from "./i18n";
@@ -8,9 +8,11 @@ import { StationMap } from "./StationMap";
 import { readInitialLocation } from "./map-location";
 import type { MapSession } from "./map-camera";
 import { StationSummaryCard } from "./StationSummaryCard";
-import { Button, Card, ChoiceField, Chip, Notice, Screen, colors, styles } from "./ui";
+import { Button, Card, ChoiceField, Chip, Notice, Screen, useUI, themedStyles } from "./ui";
 
-export function StationsScreen({ stations, language, refresh, onSelect, stale = false, mapSession }: { stations: Station[]; language: Language; refresh: () => Promise<void>; onSelect: (stationId: string, connector: number) => void; stale?: boolean; mapSession?: MapSession }) {
+export function StationsScreen({ stations, language, refresh, onSelect, stale = false, mapSession, scanAction }: { stations: Station[]; language: Language; refresh: () => Promise<void>; onSelect: (stationId: string, connector: number) => void; stale?: boolean; mapSession?: MapSession; scanAction?: ReactNode }) {
+  const { styles, colors, scheme } = useUI();
+  const layout = stationStyles[scheme];
   const t = messages[language], sq = language === "sq";
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;
   const [location, setLocation] = useState(session.location);
@@ -54,18 +56,21 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
     finally { navigating.current = false; }
   }
   return <Screen language={language} refresh={refresh} scrollEnabled={!interacting} scrollRef={scrollRef}>
-    <View style={layout.heading}>
-      <View style={{ flex: 1, gap: 5 }}><Text accessibilityRole="header" style={layout.title}>{t.stations}</Text><Text style={layout.subtitle}>{sq ? "Zgjidh pikën. Shiko detajet. Kariko." : "Choose a station. View details. Charge."}</Text></View>
-      <View style={layout.networkIcon} accessible={false}><Text style={layout.bolt}>ϟ</Text></View>
+    <View style={styles.hero}>
+      <View style={layout.heroHeading}>
+        <Text accessibilityRole="header" style={styles.heroTitle}>{sq ? "Pikat e karikimit" : "Charging stations"}</Text>
+        <Text style={layout.count}>{countLabel}</Text>
+      </View>
+      {scanAction}
     </View>
     <View style={layout.toolbar}>
-      <View style={layout.segments}>{(["map", "list"] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
+      <View style={layout.segments} accessibilityRole="tablist">{(["map", "list"] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
         accessibilityLabel={value === "map" ? (sq ? "Harta" : "Map") : (sq ? "Lista" : "List")} onPress={() => setMode(value)}
         style={[layout.segment, mode === value && layout.segmentActive]}>
-        <Text style={[layout.segmentText, mode === value && { color: colors.white }]}>{value === "map" ? (sq ? "Harta" : "Map") : (sq ? "Lista" : "List")}</Text>
+        <Text style={[layout.segmentText, mode === value && { color: colors.onStrong }]}>{value === "map" ? (sq ? "Harta" : "Map") : (sq ? "Lista" : "List")}</Text>
       </Pressable>)}</View>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }} accessibilityLabel={sq ? "Filtrat" : "Filters"} onPress={() => setFiltersOpen(value => !value)} style={[layout.filterButton, filterCount > 0 && { borderColor: colors.green }]}>
-        <View accessible={false} style={layout.filterIcon}>{[18, 12, 6].map(width => <View key={width} style={{ width, height: 2, backgroundColor: colors.ink, borderRadius: 1 }}/>)}</View>
+        <View accessible={false} style={layout.filterIcon}>{[18, 12, 6].map(width => <View key={width} style={{ width, height: 2, backgroundColor: colors.text, borderRadius: 1 }}/>)}</View>
         <Text style={layout.segmentText}>{sq ? "Filtrat" : "Filters"}{filterCount ? " · " + filterCount : ""}</Text>
       </Pressable>
     </View>
@@ -76,7 +81,7 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
       <Button title={(sq ? "Shfaq " : "Show ") + countLabel} onPress={() => setFiltersOpen(false)}/>
       {filterCount > 0 && <Button title={sq ? "Pastro filtrat" : "Reset filters"} secondary onPress={resetFilters}/>}
     </View>}
-    <View style={layout.results}><Text style={layout.resultCount}>{countLabel}</Text>{!!summary && <Text style={layout.summary}>{summary}</Text>}</View>
+    {!!summary && <Text style={layout.summary}>{summary}</Text>}
     {!!error && <Notice text={error}/>}
     {stale && <Notice text={sq ? "Lidhja është ndërprerë. Gjendjet e pikave janë nga përditësimi i fundit." : "Connection lost. Station statuses are from the last update."}/>}
     {shown.length > 0 ? mode === "map" ? <>
@@ -95,22 +100,17 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
   </Screen>;
 }
 
-const layout = StyleSheet.create({
-  heading: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 },
-  title: { fontSize: 30, fontWeight: "700", letterSpacing: -1, color: colors.ink },
-  subtitle: { fontSize: 13, lineHeight: 20, color: colors.muted },
-  networkIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
-  bolt: { color: colors.ink, fontSize: 30, fontWeight: "700" },
+const stationStyles = themedStyles(colors => StyleSheet.create({
+  heroHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8 },
+  count: { borderRadius: 9, overflow: "hidden", backgroundColor: colors.lime, color: colors.onLime, fontSize: 13, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 6 },
   toolbar: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" },
-  segments: { flexDirection: "row", flexGrow: 1, flexBasis: 160, borderRadius: 16, backgroundColor: "#e9eee4", padding: 4 },
+  segments: { flexDirection: "row", flexGrow: 1, flexBasis: 160, borderRadius: 16, backgroundColor: colors.soft, padding: 4 },
   segment: { flex: 1, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, justifyContent: "center", alignItems: "center" },
-  segmentActive: { backgroundColor: colors.ink },
-  segmentText: { fontSize: 14, fontWeight: "600", color: colors.ink },
-  filterButton: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, borderRadius: 15, paddingHorizontal: 14, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
+  segmentActive: { backgroundColor: colors.strong },
+  segmentText: { fontSize: 14, fontWeight: "600", color: colors.text },
+  filterButton: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, borderRadius: 15, paddingHorizontal: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   filterIcon: { width: 18, gap: 4, alignItems: "center" },
-  filters: { borderRadius: 20, padding: 16, gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
-  results: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  resultCount: { fontSize: 13, fontWeight: "700", color: colors.ink },
+  filters: { borderRadius: 20, padding: 16, gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   summary: { fontSize: 12, color: colors.muted, flexShrink: 1 },
   mapHint: { fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: "center", paddingHorizontal: 12 },
-});
+}));

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using EVCharging.Application.Charging;
 using EVCharging.Application.Common;
 using EVCharging.Domain.Charging;
@@ -12,18 +11,20 @@ namespace EVCharging.Infrastructure.Charging.Ocpp;
 
 internal sealed class DriverRemoteStart(
     ChargingDbContext db,
+    IDriverQueries queries,
     OcppConnectionRegistry registry,
     TimeProvider clock,
     IOptions<OcppOptions> options,
     ILoggerFactory logs
 ) : IDriverRemoteStart
 {
-    public async Task RequestAsync(
+    public Task RequestAsync(
         Guid driverId,
         Guid stationId,
         int connectorNumber,
+        string? expectedDeviceIdentity,
         CancellationToken ct
-    ) => await RequestCoreAsync(driverId, stationId, connectorNumber, null, ct);
+    ) => RequestCoreAsync(driverId, stationId, connectorNumber, expectedDeviceIdentity, ct);
 
     public async Task<Guid> RequestByDeviceIdentityAsync(
         Guid driverId,
@@ -32,20 +33,11 @@ internal sealed class DriverRemoteStart(
         CancellationToken ct
     )
     {
-        if (!Regex.IsMatch(identity, "^[A-Za-z0-9_-]{2,40}\\z") || connectorNumber <= 0)
-            throw new RequestFailure(404, "invalid_connector", "Unknown physical connector.");
-
-        var stationId =
-            await (
-                from port in db.OcppConnectors.AsNoTracking()
-                join point in db.OcppChargePoints.AsNoTracking()
-                    on port.ChargePointId equals point.Id
-                where point.Identity == identity && port.ConnectorNumber == connectorNumber
-                select port.StationId
-            ).SingleOrDefaultAsync(ct)
-            ?? throw new RequestFailure(404, "invalid_connector", "Unknown physical connector.");
-
-        // Recheck the identity under the station mutation lock so a reassignment cannot start a different charger.
+        var stationId = await queries.ResolvePhysicalConnectorStationAsync(
+            identity,
+            connectorNumber,
+            ct
+        );
         await RequestCoreAsync(driverId, stationId, connectorNumber, identity, ct);
         return stationId;
     }
@@ -81,6 +73,7 @@ internal sealed class DriverRemoteStart(
                 "An active driver account is required."
             );
 
+        // A physical QR must still match the station under the mutation lock.
         var target =
             await (
                 from port in db.OcppConnectors

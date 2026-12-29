@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, hooks, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 
 const availability = compile("../../../shared/availability.ts");
 const native = { Text: "Text", View: "View", Pressable: "Pressable", StyleSheet: { create: value => value } };
@@ -11,6 +11,7 @@ for (const platform of ["ios", "android"]) test(`${platform}: public station est
   const state = hooks(); let poll;
   const { StationAvailability } = compile("../../src/StationAvailability.tsx", {
     react: state.react, "react/jsx-runtime": jsx, "react-native": { ...native, Platform: { OS: platform } },
+    "./ui": mockUI(),
     "../../shared/availability": availability, "./use-foreground-poll": { useForegroundPoll: callback => { poll = callback; } },
   });
   const station = { status: "Charging", availabilityForecast: forecast(now) };
@@ -30,7 +31,7 @@ function summaryCard() {
   const data = compileStationData();
   const { StationSummaryCard } = compile("../../src/StationSummaryCard.tsx", {
     "react/jsx-runtime": jsx, "react-native": native, "./station-data": data, "./i18n": compile("../../src/i18n.ts"),
-    "./StationAvailability": { StationAvailability: "StationAvailability" }, "./ui": { colors: {}, styles: {}, Button: "Button" },
+    "./StationAvailability": { StationAvailability: "StationAvailability" }, "./ui": mockUI({ Button: "Button" }),
   });
   return StationSummaryCard;
 }

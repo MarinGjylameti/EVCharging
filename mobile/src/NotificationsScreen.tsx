@@ -4,9 +4,10 @@ import type { Language, Notification } from "../../contracts/account";
 import { historyDateLabel } from "../../shared/history";
 import { notificationDay, notificationPage, notificationTime } from "./notification-data";
 import { messages } from "./i18n";
-import { Button, Card, ChoiceField, Screen, styles } from "./ui";
+import { Button, Card, ChoiceField, Screen, useUI } from "./ui";
 
 export function NotificationsScreen({ notifications, language, refresh }: { notifications: Notification[]; language: Language; refresh: () => Promise<void> }) {
+  const { styles } = useUI();
   const sq = language === "sq", t = messages[language];
   const [day, setDay] = useState(""), [page, setPage] = useState(1);
   const result = notificationPage(notifications, day, page);

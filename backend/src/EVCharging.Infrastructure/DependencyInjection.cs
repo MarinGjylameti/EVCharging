@@ -132,6 +132,7 @@ public static class DependencyInjection
         services.AddScoped<OcppTransactionHandler>();
         services.AddSingleton<OcppConnectionRegistry>();
         services.AddScoped<IDriverRemoteStart, DriverRemoteStart>();
+        services.AddScoped<IDriverRemoteStop, DriverRemoteStop>();
         services.AddScoped<OcppActionHandler>();
         services.AddScoped<IOcppGateway, OcppGateway>();
         services.AddSingleton<StationEventBus>();

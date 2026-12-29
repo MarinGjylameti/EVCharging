@@ -16,12 +16,33 @@ public static class DriverEndpoints
                 int connector,
                 ClaimsPrincipal user,
                 IDriverRemoteStart start,
-                CancellationToken ct
+                CancellationToken ct,
+                string? expectedDeviceIdentity
             ) =>
             {
-                await start.RequestAsync(user.UserId(), stationId, connector, ct);
+                await start.RequestAsync(
+                    user.UserId(),
+                    stationId,
+                    connector,
+                    expectedDeviceIdentity,
+                    ct
+                );
                 return Results.Accepted(value: new { status = "Pending" });
             }
+        );
+        driver.MapGet(
+            "/charge-points/{identity}/connectors/{connector:int}",
+            async (string identity, int connector, IDriverQueries queries, CancellationToken ct) =>
+                Results.Ok(
+                    new
+                    {
+                        stationId = await queries.ResolvePhysicalConnectorStationAsync(
+                            identity,
+                            connector,
+                            ct
+                        ),
+                    }
+                )
         );
         driver.MapPost(
             "/charge-points/{identity}/connectors/{connector:int}/start",
@@ -74,6 +95,19 @@ public static class DriverEndpoints
             "/charging-sessions",
             async (ClaimsPrincipal user, IDriverQueries queries, CancellationToken ct) =>
                 Results.Ok(await queries.GetChargingStateAsync(user.UserId(), ct))
+        );
+        driver.MapPost(
+            "/charging-sessions/{sessionId:guid}/stop",
+            async (
+                Guid sessionId,
+                ClaimsPrincipal user,
+                IDriverRemoteStop stop,
+                CancellationToken ct
+            ) =>
+            {
+                await stop.RequestAsync(user.UserId(), sessionId, ct);
+                return Results.Accepted(value: new { status = "Pending" });
+            }
         );
 
         driver.MapGet(

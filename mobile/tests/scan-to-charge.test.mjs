@@ -7,7 +7,7 @@ const station = { id: "14eedf70-4774-4b4d-808e-8f91dbbc13ce", connectorCount: 2 
 const valid = `greencharge:${station.id}:2`;
 const deviceIdentity = "NKR2023072805";
 
-function harness(scan, request = async () => ({ status: "Pending" }), point = station) {
+function harness(scan, request = async () => ({ stationId: station.id }), point = station) {
   const state = hooks(), calls = [], opened = [];
   let cleanup;
   const { ScanToCharge } = compile("../../src/ScanToCharge.tsx", {
@@ -15,37 +15,38 @@ function harness(scan, request = async () => ({ status: "Pending" }), point = st
     "react-native": { Platform: { OS: "android" }, View: "View" },
     expo: { requireOptionalNativeModule: () => ({ scan }) },
     "../../shared/charging-qr": qr, "./ui": { Button: "Button", Notice: "Notice" },
+    "./config": compile("../../src/config.ts"),
     "./i18n": compile("../../src/i18n.ts"),
     "./api": { request(...args) { calls.push(args); return request(...args); } },
   });
   function render() {
     state.reset();
-    return ScanToCharge({ token: "account", language: "en", stations: [point], onPending: (...args) => opened.push(args) });
+    return ScanToCharge({ token: "account", language: "en", stations: [point], onOpenStation: (...args) => opened.push(args) });
   }
   const start = nodes(render(), n => n.type === "Button")[0].props.onPress;
   return { start, calls, opened, cleanup, error: () => nodes(render(), n => n.type === "Notice")[0]?.props.text };
 }
 
-test("one deliberate scan starts the labelled connector once without submitting an account or card", async () => {
+test("a legacy label opens the correct station and connector without sending any request", async () => {
   const app = harness(async () => valid);
   await Promise.all([app.start(), app.start()]);
-  assert.deepEqual(app.calls, [[`/driver/stations/${station.id}/connectors/2/start`, "account", "POST"]]);
+  assert.deepEqual(app.calls, []);
   assert.deepEqual(app.opened, [[station.id, 2]]);
 });
 
 test("new labels include the exact case-sensitive charger identity and use the server-resolved station", async () => {
   const value = qr.chargingLabel(deviceIdentity, 2);
   assert.equal(value, `greencharge:${deviceIdentity}:2`);
-  const app = harness(async () => value, async () => ({ status: "Pending", stationId: station.id }));
+  const app = harness(async () => value);
   await Promise.all([app.start(), app.start()]);
-  assert.deepEqual(app.calls, [[`/driver/charge-points/${deviceIdentity}/connectors/2/start`, "account", "POST"]]);
-  assert.deepEqual(app.opened, [[station.id, 2]]);
+  assert.deepEqual(app.calls.map(args => args.slice(0, 3)), [[`/driver/charge-points/${deviceIdentity}/connectors/2`, "account", "GET"]]);
+  assert.deepEqual(app.opened, [[station.id, 2, deviceIdentity]]);
   assert.deepEqual(qr.readChargingLabel("greencharge:Case_Sensitive-123:1"), { kind: "device", identity: "Case_Sensitive-123", connector: 1 });
   assert.deepEqual(qr.readChargingLabel(qr.chargingLabel(station.id, 2)), { kind: "device", identity: station.id, connector: 2 });
   assert.deepEqual(qr.readChargingLabel(valid), { kind: "station", stationId: station.id, connector: 2 });
 });
 
-test("unknown device labels cannot open an unrelated station or retry a start", async () => {
+test("unknown device labels cannot open an unrelated station", async () => {
   const app = harness(async () => qr.chargingLabel("UNKNOWN", 1), async () => { throw new Error("invalid_connector"); });
   await app.start();
   assert.equal(app.calls.length, 1);
@@ -65,20 +66,32 @@ test("cancelled scans, arbitrary links, extra identity, invalid and demo connect
   assert.equal(demo.calls.length, 0);
 });
 
-test("a stale scan after sign-out cannot start a charge", async () => {
+test("a scan finishing after sign-out cannot open a station", async () => {
   const app = harness(async () => valid);
   const pending = app.start();
   app.cleanup();
   await pending;
   assert.equal(app.calls.length, 0);
+  assert.equal(app.opened.length, 0);
 });
 
-test("missing card, rejection and an uncertain result explain next steps without resending", async () => {
-  for (const [code, expected] of [["card_required", /administrator/], ["start_rejected", /rejected/], ["service_unavailable", /No confirmation/]]) {
-    const app = harness(async () => valid, async () => { throw new Error(code); });
-    await app.start();
-    assert.equal(app.calls.length, 1);
-    assert.deepEqual(app.opened, []);
-    assert.match(app.error(), expected);
-  }
+test("a cancelled lookup cannot navigate when the reply arrives", async () => {
+  let reply;
+  const app = harness(async () => qr.chargingLabel(deviceIdentity, 2), () => new Promise(resolve => { reply = resolve; }));
+  const pending = app.start();
+  await new Promise(resolve => setImmediate(resolve));
+  const signal = app.calls[0][4];
+  app.cleanup();
+  assert.equal(signal.aborted, true);
+  reply({ stationId: station.id });
+  await pending;
+  assert.deepEqual(app.opened, []);
+});
+
+test("a lookup failure reports a connection error and leaves the scanner available", async () => {
+  const app = harness(async () => qr.chargingLabel(deviceIdentity, 2), async () => { throw new Error("service_unavailable"); });
+  await app.start();
+  assert.equal(app.calls.length, 1);
+  assert.deepEqual(app.opened, []);
+  assert.match(app.error(), /Could not connect/);
 });

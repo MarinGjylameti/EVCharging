@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using EVCharging.Application.Charging;
+using EVCharging.Application.Common;
 using EVCharging.Domain.Charging;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -97,6 +99,35 @@ public sealed class DriverQueries(
         return stations
             .Select(x => ChargingRealtime.StationDto(x, now, connectors.GetValueOrDefault(x.Id)))
             .ToArray();
+    }
+
+    public async Task<Guid> ResolvePhysicalConnectorStationAsync(
+        string identity,
+        int connectorNumber,
+        CancellationToken ct
+    )
+    {
+        if (!Regex.IsMatch(identity, "^[A-Za-z0-9_-]{2,40}\\z") || connectorNumber <= 0)
+            throw new RequestFailure(404, "invalid_connector", "Unknown physical connector.");
+
+        return await (
+                from port in db.OcppConnectors.AsNoTracking()
+                join point in db.OcppChargePoints.AsNoTracking()
+                    on port.ChargePointId equals point.Id
+                join station in db.Stations.AsNoTracking() on port.StationId equals station.Id
+                join connector in db.ChargingConnectors.AsNoTracking()
+                    on port.BusinessConnectorId equals connector.Id
+                where
+                    point.Identity == identity
+                    && !station.IsArchived
+                    && !station.IsDemo
+                    && connector.StationId == station.Id
+                    && connector.Number == connectorNumber
+                    && port.ConnectorNumber == connectorNumber
+                    && connectorNumber <= station.ConnectorCount
+                select port.StationId
+            ).SingleOrDefaultAsync(ct)
+            ?? throw new RequestFailure(404, "invalid_connector", "Unknown physical connector.");
     }
 
     public async Task<IReadOnlyList<DriverHistoryDto>> GetHistoryAsync(

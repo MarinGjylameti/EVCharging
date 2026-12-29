@@ -1,9 +1,19 @@
-const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProperties, withProjectBuildGradle } = require("expo/config-plugins");
+const { AndroidConfig, withAndroidManifest, withAndroidStyles, withAppBuildGradle, withGradleProperties, withProjectBuildGradle } = require("expo/config-plugins");
 
 module.exports = function withAndroidRelease(config) {
   config = withAndroidManifest(config, mod => {
     const activity = AndroidConfig.Manifest.getMainActivityOrThrow(mod.modResults);
     delete activity.$["android:screenOrientation"];
+    return mod;
+  });
+
+  config = withAndroidStyles(config, mod => {
+    const styles = mod.modResults.resources.style ??= [];
+    const appTheme = styles.find(style => style.$.name === "AppTheme");
+    // AppCompat supplies system appearance and the default colors of native dialogs.
+    const parent = "Theme.AppCompat.DayNight.NoActionBar";
+    if (appTheme) appTheme.$.parent = parent;
+    else styles.push({ $: { name: "AppTheme", parent } });
     return mod;
   });
 

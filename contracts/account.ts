@@ -73,6 +73,7 @@ export type DriverConnectorState = {
 };
 export type StationCharging = {
   remoteStartPending?: boolean;
+  remoteStopAvailable?: boolean;
   driverAccessMode?: "Demo" | "Card" | null;
   station: Station; canConnect: boolean; deviceConnected: boolean; inUse: boolean;
   connectionRequest: { id: string; state: string; expiresAt: string } | null;

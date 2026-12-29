@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, hooks, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 import { historyPageFixture } from "../../tests/helpers/history-page.mjs";
 const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
@@ -72,8 +72,7 @@ test("push rejects Expo Go and missing project IDs; denied permissions never reg
   const client = pushClient({ permission: { granted: false, canAskAgain: false } }); await assert.rejects(client.registerPush("driver-token", true), /pushDenied/);
   assert.deepEqual(client.events, ["channel", "permission"]);
 });
-const ui = Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Field", "Notice", "Screen"].map(name => [name, name]));
-ui.styles = {}; ui.colors = { ink: "green", muted: "gray", green: "green", border: "gray" };
+const ui = mockUI(Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Field", "Notice", "Screen"].map(name => [name, name])));
 const historyData = compile("../../../shared/history.ts"), i18n = compile("../../src/i18n.ts");
 const native = { Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text", View: "View", StyleSheet: { create: styles => styles } };
 
@@ -93,6 +92,47 @@ test("UI preview explains unavailable push and language changes retain the accou
   assert.deepEqual(requests, [["/me/settings", "driver-token", "PATCH", { language: "sq", pushEnabled: true, version: 4 }]]);
 });
 
+test("appearance settings offer each mode and save it locally without updating the account", async () => {
+  const choices = [];
+  const state = hooks();
+  const { SettingsScreen } = compile("../../src/SettingsScreen.tsx", {
+    react: state.react, "react/jsx-runtime": jsx, "react-native": { ...native, Switch: "Switch" },
+    "./ui": { ...ui, useUI: () => ({ ...ui.useUI(), preference: "auto", setPreference: async option => choices.push(option) }) },
+    "./i18n": i18n, "./PrivacyLinks": { PrivacyLinks: "PrivacyLinks" }, "./NavigationSettings": { NavigationSettings: "NavigationSettings" },
+    "./push": { pushAvailable: false }, "./api": { request: async () => assert.fail("Theme is a device preference") },
+  });
+  const screen = SettingsScreen({ user: { language: "sq" }, token: "driver-token" });
+  const appearance = nodes(screen, item => item.type === "Chip" && ["E çelët", "E errët", "Auto"].includes(item.props.title));
+  assert.deepEqual(appearance.map(option => [option.props.title, option.props.selected]), [["E çelët", false], ["E errët", false], ["Auto", true]]);
+  appearance[1].props.onPress();
+  await tick();
+  assert.deepEqual(choices, ["dark"]);
+});
+
+test("native account deletion asks for the password and explicit confirmation before posting", async () => {
+  const state = hooks(), requests = [];
+  let buttons, deleted = 0;
+  const user = { language: "en", pushEnabled: false, version: 1 };
+  const { SettingsScreen } = compile("../../src/SettingsScreen.tsx", {
+    react: state.react, "react/jsx-runtime": jsx,
+    "react-native": { ...native, Switch: "Switch", Alert: { alert: (_title, _message, actions) => { buttons = actions; } } },
+    "./ui": ui, "./i18n": i18n, "./PrivacyLinks": { PrivacyLinks: "PrivacyLinks" },
+    "./NavigationSettings": { NavigationSettings: "NavigationSettings" }, "./push": { pushAvailable: false },
+    "./api": { request: async (...args) => requests.push(args) },
+  });
+  const render = () => { state.reset(); return SettingsScreen({ user, token: "driver-token", onDeleted: async () => { deleted++; } }); };
+  const button = title => nodes(render(), item => item.type === "Button" && item.props.title === title)[0];
+  button("Delete account").props.onPress();
+  assert.equal(button("Continue to delete").props.disabled, true);
+  nodes(render(), item => item.type === "Field" && item.props.label === "Current password").at(-1).props.onChangeText("test-password");
+  button("Continue to delete").props.onPress();
+  assert.deepEqual(requests, []);
+  buttons.find(action => action.style === "destructive").onPress();
+  await tick();
+  assert.deepEqual(requests, [["/auth/delete-account", "driver-token", "POST", { currentPassword: "test-password" }]]);
+  assert.equal(deleted, 1);
+});
+
 function mountHistory(history) {
   const state = hooks();
   const { HistoryScreen } = compile("../../src/HistoryScreen.tsx", { react: state.react, "react/jsx-runtime": jsx, "react-native": native, "../../shared/history": historyData, "./i18n": i18n, "./ui": ui, "./DateField": { DateField: "DateField" },
@@ -100,10 +140,11 @@ function mountHistory(history) {
   return () => { state.reset(); return HistoryScreen({ token: "driver-token", language: "en" }); };
 }
 const charges = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, stationId: i % 2 ? "A" : "B", stationName: `Station ${i % 2 ? "A" : "B"}`, endedAt: "2026-10-07T12:00:00Z", startedAt: "2026-10-07T11:00:00Z", energyKWh: 12, totalCost: 4, currency: "EUR", unitPriceSnapshot: .35 }));
-const activity = tree => nodes(tree, item => item.type === "Pressable" && item.props.accessibilityState?.expanded !== undefined);
+const activity = tree => nodes(tree, item => item.type === "Pressable" && item.props.accessibilityState?.expanded !== undefined && item.props.accessibilityLabel !== "History filters");
 test("native history limits activities to eight and station filters also update activities", () => {
   const render = mountHistory(charges); let tree = render(); assert.equal(activity(tree).length, 8);
   const next = nodes(tree, item => item.type === "Button" && item.props.title === "Next →")[0]; next.props.onPress(); tree = render(); assert.equal(activity(tree).length, 4);
+  nodes(tree, item => item.props.accessibilityLabel === "History filters")[0].props.onPress(); tree = render();
   const station = nodes(tree, item => item.type === "ChoiceField" && item.props.label === "Station")[0]; station.props.onChange("A"); tree = render(); assert.equal(activity(tree).length, 6);
   assert.ok(activity(tree).every(item => JSON.stringify(item).includes("Station A")));
 });
@@ -146,7 +187,7 @@ test("registration checks confirmation before health/API and coalesces repeated 
   const state = hooks(), requests = [], authenticated = []; let health = 0;
   const { AuthScreen } = compile("../../src/AuthScreen.tsx", { react: state.react, "react/jsx-runtime": jsx, "react-native": native, "./PrivacyLinks": { PrivacyLinks: "PrivacyLinks" }, "./i18n": i18n, "./ui": { ...ui, Brand: "Brand" }, "./wait-for-api": { waitForMobileApi: async () => { health++; return true; } }, "./api": { request: async (...args) => { requests.push(args); return { accessToken: "driver-token" }; } } });
   const render = () => { state.reset(); return AuthScreen({ language: "en", setLanguage() {}, onAuthenticated: async result => authenticated.push(result) }); };
-  let tree = render(); nodes(tree, item => item.type === "Chip" && item.props.title === "Register")[0].props.onPress(); tree = render();
+  let tree = render(); nodes(tree, item => item.props.accessibilityRole === "tab" && item.props.accessibilityLabel === "Register")[0].props.onPress(); tree = render();
   for (const [label, value] of [["First name", "Arta"], ["Last name", "Deda"], ["Email", " arta@example.com "], ["Phone", "+355691234567"], ["Password", "my-long-password"], ["Confirm password", "different"]]) nodes(tree, item => item.type === "Field" && item.props.label === label)[0].props.onChangeText(value);
   tree = render(); nodes(tree, item => item.type === "Button" && item.props.title === "Create account")[0].props.onPress(); await tick(); assert.equal(health, 0); assert.equal(requests.length, 0);
   tree = render(); nodes(tree, item => item.type === "Field" && item.props.label === "Confirm password")[0].props.onChangeText("my-long-password");

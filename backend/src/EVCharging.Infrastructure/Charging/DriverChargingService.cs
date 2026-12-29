@@ -132,6 +132,19 @@ public sealed class DriverChargingService(
                 )
             ).SingleOrDefaultAsync(ct);
         var connectors = await StationProjection.ReadConnectorsAsync(db, [station], ct);
+        var remoteStopAvailable =
+            !station.IsDemo
+            && own is not null
+            && own.StoppedAt is null
+            && claim?.DriverId == driverId
+            && claim.State == "Linked"
+            && await db.OcppChargingTransactions.AnyAsync(
+                transaction =>
+                    transaction.SessionId == own.Id
+                    && transaction.StoppedAt == null
+                    && transaction.PhysicalClosedAt == null,
+                ct
+            );
         return new(
             ChargingRealtime.StationDto(station, now, connectors.GetValueOrDefault(stationId)),
             canConnect,
@@ -166,7 +179,8 @@ public sealed class DriverChargingService(
                 : demoAccess ? "Demo"
                 : "Card",
             blockingConnection,
-            pending && !inUse && activeSessionId is null
+            pending && !inUse && activeSessionId is null,
+            remoteStopAvailable
         );
     }
 

@@ -34,7 +34,7 @@ test("only the UI preview disables push and it still validates HTTPS and project
   assert.throws(() => buildEnvironment(env, id), /PRIVACY_URL/);
 });
 
-test("privacy is available before login; account settings open only the configured deletion page", async t => {
+test("the privacy policy is available before login and points to the configured public page", async t => {
   const previous = Object.fromEntries(Object.keys(pages).map(key => [key, process.env[key]]));
   Object.assign(process.env, pages);
   t.after(() => { for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value; });
@@ -44,10 +44,7 @@ test("privacy is available before login; account settings open only the configur
     "react-native": { View: "View", Text: "Text", Linking: { openURL: async value => opened.push(value) } },
     "./ui": { Button: "Button", Notice: "Notice", styles: {} },
   });
-  const render = account => { state.reset(); return PrivacyLinks({ language: "en", account }); };
-  assert.equal(nodes(render(false), n => n.type === "Button").length, 1);
-  const tree = render(true), buttons = nodes(tree, n => n.type === "Button");
-  assert.equal(buttons.length, 2); buttons[1].props.onPress(); await Promise.resolve();
-  assert.deepEqual(opened, [pages.EXPO_PUBLIC_ACCOUNT_DELETION_URL]);
-  assert.match(JSON.stringify(tree), /does not delete your account/);
+  const buttons = nodes(PrivacyLinks({ language: "en" }), n => n.type === "Button");
+  assert.equal(buttons.length, 1); buttons[0].props.onPress(); await Promise.resolve();
+  assert.deepEqual(opened, [pages.EXPO_PUBLIC_PRIVACY_URL]);
 });

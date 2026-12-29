@@ -6,7 +6,7 @@ import { mapScene, mapTranslation } from "./map-scene";
 import { fitMobileMap, initialMapView, type MapSession } from "./map-camera";
 import { stationState, stationSummaryState } from "./station-data";
 import { MapTile } from "./MapTile";
-import { Button, Notice, colors } from "./ui";
+import { Button, Notice, useUI } from "./ui";
 
 const height = 360;
 type Gesture = { view: MapView; points: WorldPoint[] };
@@ -17,6 +17,7 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
   stations: Station[]; language: Language; stale: boolean; selectedId?: string; onSelect: (station: Station) => void; onInteraction: (active: boolean) => void;
   mapSession?: MapSession; location?: Coordinates | null;
 }) {
+  const { colors, scheme } = useUI();
   const sq = language === "sq", mapRef = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;
   const [width, setWidth] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
@@ -120,11 +121,13 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
         onInteraction(true);
       }}
       onTouchEnd={event => { if (!event.nativeEvent.touches.length) finishGesture(); }} onTouchCancel={finishGesture}
-      style={{ height, overflow: "hidden", borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: "#e5ebdf" }} {...responder.panHandlers}>
+      style={{ height, overflow: "hidden", borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.mapBackground }} {...responder.panHandlers}>
       <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: scene.left, top: scene.top, width: scene.right - scene.left, height: scene.bottom - scene.top, transform: translation.getTranslateTransform() }}>
         <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>{scene.tiles.map(tile => <MapTile key={`${attempt}:${scene.zoom}:${tile.x}:${tile.y}`}
           url={`https://tile.openstreetmap.org/${scene.zoom}/${tile.x}/${tile.y}.png`}
-          style={{ position: "absolute", left: tile.left - scene.left, top: tile.top - scene.top, width: scene.size, height: scene.size }} onError={tileFailed}/>)}</View>
+          style={{ position: "absolute", left: tile.left - scene.left, top: tile.top - scene.top, width: scene.size, height: scene.size }} onError={tileFailed}/>)}
+          {scheme === "dark" && <View pointerEvents="none" style={{ position: "absolute", inset: 0, backgroundColor: "#10271f55" }}/>}
+        </View>
       {width > 0 && points.map(station => {
         const point = toWorldPixels(station, view.zoom), left = point.x - center.x + width / 2 - 22, top = point.y - center.y + height / 2 - 22;
         if (left < scene.left - 44 || left > scene.right || top < scene.top - 44 || top > scene.bottom) return null;
@@ -132,7 +135,7 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
         const selected = selectedId === station.id;
         return <Pressable key={station.id} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${station.name}, ${stale ? (sq ? "gjendja e fundit: " : "last status: ") : ""}${status.text}. ${sq ? "Shiko detajet" : "View details"}`} onPress={() => onSelect(station)}
           style={{ position: "absolute", left: left - scene.left, top: top - scene.top, width: 44, height: 44, zIndex: selected ? 2 : 1, alignItems: "center", justifyContent: "center" }}>
-          <View style={{ width: selected ? 44 : 40, height: selected ? 44 : 40, borderRadius: 22, borderWidth: selected ? 4 : 3, borderColor: selected ? colors.lime : "white", backgroundColor: stale ? colors.muted : status.color, alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#153b2d", shadowOpacity: .28, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } }}>
+          <View style={{ width: selected ? 44 : 40, height: selected ? 44 : 40, borderRadius: 22, borderWidth: selected ? 4 : 3, borderColor: selected ? colors.lime : "white", backgroundColor: stale ? "#536b5e" : status.color, alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#153b2d", shadowOpacity: .28, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } }}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: "white", fontSize: status.count ? 15 : 22, fontWeight: "800" }}>{status.count ?? (station.status === "OutOfService" ? "×" : station.status === "Maintenance" ? "Ⅱ" : station.status === "Unknown" ? "?" : "ϟ")}</Text>
           </View>
         </Pressable>;
@@ -142,13 +145,13 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#087cf0" }}/>
       </View>}
       </Animated.View>
-      <View style={{ position: "absolute", zIndex: 3, right: 10, top: 10, borderRadius: 14, overflow: "hidden", backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border }}>{([1, -1] as const).map(delta => <Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta > 0 ? (sq ? "Afro hartën" : "Zoom in") : (sq ? "Largo hartën" : "Zoom out")} onPress={() => zoom(delta)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderTopWidth: delta < 0 ? 1 : 0, borderTopColor: colors.border }}><Text style={{ color: colors.ink, fontSize: 24 }}>{delta > 0 ? "+" : "−"}</Text></Pressable>)}</View>
-      <Pressable accessibilityRole="button" accessibilityLabel={sq ? "Shfaq të gjitha pikat në hartë" : "Fit stations on map"} onPress={() => changeView(fitMobileMap(location ? [...points, location] : points, width, height))} style={{ position: "absolute", zIndex: 3, left: 10, bottom: 10, width: 44, height: 44, borderRadius: 14, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 27, color: colors.ink }}>⤢</Text></Pressable>
-      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright").catch(() => setFailed(true))} style={{ position: "absolute", zIndex: 3, right: 0, bottom: 0, minHeight: 44, maxWidth: "76%", paddingHorizontal: 8, justifyContent: "center", backgroundColor: "#fffffff2" }}><Text style={{ color: colors.ink, fontSize: 10 }}>© OpenStreetMap contributors</Text></Pressable>
+      <View style={{ position: "absolute", zIndex: 3, right: 10, top: 10, borderRadius: 14, overflow: "hidden", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>{([1, -1] as const).map(delta => <Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta > 0 ? (sq ? "Afro hartën" : "Zoom in") : (sq ? "Largo hartën" : "Zoom out")} onPress={() => zoom(delta)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderTopWidth: delta < 0 ? 1 : 0, borderTopColor: colors.border }}><Text style={{ color: colors.text, fontSize: 24 }}>{delta > 0 ? "+" : "−"}</Text></Pressable>)}</View>
+      <Pressable accessibilityRole="button" accessibilityLabel={sq ? "Shfaq të gjitha pikat në hartë" : "Fit stations on map"} onPress={() => changeView(fitMobileMap(location ? [...points, location] : points, width, height))} style={{ position: "absolute", zIndex: 3, left: 10, bottom: 10, width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 27, color: colors.text }}>⤢</Text></Pressable>
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright").catch(() => setFailed(true))} style={{ position: "absolute", zIndex: 3, right: 0, bottom: 0, minHeight: 44, maxWidth: "76%", paddingHorizontal: 8, justifyContent: "center", backgroundColor: colors.surface }}><Text style={{ color: colors.text, fontSize: 10 }}>© OpenStreetMap contributors</Text></Pressable>
     </View>
     {!stale && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, paddingHorizontal: 4 }}>{[...new Set(points.map(point => point.status))].map(value => {
       const status = stationState(value, language);
-      return <View key={value} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: status.color }}/><Text style={{ fontSize: 11, color: colors.ink }}>{status.text}</Text></View>;
+      return <View key={value} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: status.color }}/><Text style={{ fontSize: 11, color: colors.text }}>{status.text}</Text></View>;
     })}</View>}
     {failed && <><Notice text={sq ? "Harta nuk u ngarkua plotësisht. Mund të përdorësh edhe listën e pikave." : "The map did not load completely. You can still use the station list."}/><Button secondary title={sq ? "Riprovo hartën" : "Retry map"} onPress={() => { setFailed(false); setAttempt(value => value + 1); }}/></>}
     {points.length !== stations.length && <Notice text={sq ? "Disa pika nuk kanë koordinata të vlefshme. Shikoji te Lista." : "Some stations have no valid coordinates. Find them in List."}/>}

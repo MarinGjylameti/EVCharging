@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, compileStationData, hooks, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, hooks, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 const station = { id: "14eedf70-4774-4b4d-808e-8f91dbbc13ce", name: "Station", address: "Address", city: "Tirana", status: "Available", connectorType: "CCS2", connectorCount: 1, powerKW: 50, pricePerKWh: .75, currency: "EUR" };
 function screen(read, options = {}) {
   const state = hooks(); let refresh, clock, pollInterval;
   const { StationChargingScreen } = compile("../../src/StationChargingScreen.tsx", {
-    react: state.react, "react/jsx-runtime": jsx, "react-native": { ActivityIndicator: "ActivityIndicator", Pressable: "Pressable", Text: "Text", View: "View" },
+    react: state.react, "react/jsx-runtime": jsx, "react-native": { ActivityIndicator: "ActivityIndicator", Pressable: "Pressable", Text: "Text", View: "View", StyleSheet: { create: styles => styles } },
     "./api": { request: read }, "./config": compile("../../src/config.ts"), "./i18n": compile("../../src/i18n.ts"),
     "./station-data": compileStationData(), "../../shared/charging-guidance": compile("../../../shared/charging-guidance.ts"),
     "./ChargingProgressCard": { ChargingProgressCard: "ChargingProgressCard" },
+    "./SwipeToStop": { SwipeToStop: "SwipeToStop" },
     "./use-foreground-poll": { useForegroundPoll: (run, interval, enabled) => { if (interval === 1000) clock = enabled ? run : undefined; else { refresh = run; pollInterval = interval; } } },
-    "./ui": { Button: "Button", Card: "Card", Chip: "Chip", Notice: "Notice", Screen: "Screen", colors: {}, styles: {} },
+    "./ui": mockUI({ Button: "Button", Card: "Card", Chip: "Chip", Notice: "Notice", Screen: "Screen" }),
   });
   return { render: () => { state.reset(); return StationChargingScreen({ stationId: station.id, token: "test", language: "en", onBack() {}, onOpenProfile() {}, ...options }); }, refresh: () => refresh(), tick: () => clock?.(), interval: () => pollInterval };
 }
@@ -63,6 +64,74 @@ test("the map's connector detail starts once and waits for the charger without s
   current = { ...current, connector: { ...current.connector, deviceStatus: "Available" } };
   await app.refresh();
   assert.ok(start());
+});
+
+test("a QR destination starts only on button press and constrains the command to the scanned charger", async () => {
+  const calls = [];
+  const app = screen(async (path, _token, method) => {
+    calls.push([path, method]);
+    return { station: { ...station, connectorCount: 2 }, connector: { number: 2, status: "Available" }, deviceConnected: true, session: null };
+  }, { initialConnector: 2, expectedDeviceIdentity: "Case_Sensitive-123" });
+  app.render();
+  await app.refresh();
+  assert.deepEqual(calls, [[`/driver/stations/${station.id}/charging?connector=2`, "GET"]]);
+  nodes(app.render(), n => n.type === "Button" && n.props.title === "Start charging")[0].props.onPress();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.filter(([, method]) => method === "POST"), [
+    [`/driver/stations/${station.id}/connectors/2/start?expectedDeviceIdentity=Case_Sensitive-123`, "POST"],
+  ]);
+});
+
+test("stop waits for the charger to report completion and does not dispatch again while pending", async () => {
+  const session = { id: "personal-session", status: "Charging", connectorId: 1, stoppedAt: null };
+  const calls = [], ended = [];
+  let snapshot = { station, session, deviceConnected: true, remoteStopAvailable: true };
+  const app = screen(async (path, _token, method) => {
+    if (method === "POST") { calls.push(path); return { status: "Pending" }; }
+    return snapshot;
+  }, { onSessionEnded: id => ended.push(id) });
+  const progress = () => nodes(app.render(), n => n.type === "ChargingProgressCard")[0];
+  const swipe = () => nodes(progress().props.controls, n => n.type === "SwipeToStop")[0];
+  app.render(); await app.refresh();
+  assert.deepEqual(calls, []);
+  const action = swipe().props.onStop;
+  action(); action();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, ["/driver/charging-sessions/personal-session/stop"]);
+  assert.equal(swipe(), undefined);
+  assert.equal(progress().props.session.stoppedAt, null);
+  assert.deepEqual(ended, []);
+  snapshot = { ...snapshot, session: { ...session, stoppedAt: "2026-10-18T11:05:00Z" }, remoteStopAvailable: false };
+  await app.refresh();
+  assert.equal(swipe(), undefined);
+  assert.deepEqual(ended, [session.id]);
+});
+
+test("the stop slider ignores a tap, short drags and cancellation; a full swipe or explicit accessibility confirmation stops", () => {
+  const state = hooks();
+  let gesture, alert, stops = 0;
+  const { SwipeToStop } = compile("../../src/SwipeToStop.tsx", {
+    react: state.react, "react/jsx-runtime": jsx,
+    "react-native": { StyleSheet: { create: styles => styles }, Text: "Text", View: "View",
+      PanResponder: { create: handlers => { gesture = handlers; return { panHandlers: {} }; } },
+      Animated: { View: "AnimatedView", Value: class { setValue() {} }, timing: () => ({ start() {} }) },
+      Alert: { alert: (...args) => { alert = args; } },
+    },
+  });
+  const tree = SwipeToStop({ language: "en", disabled: false, onStop: () => stops++ });
+  tree.props.onLayout({ nativeEvent: { layout: { width: 300 } } });
+  assert.equal(tree.props.onPress, undefined);
+  assert.equal(gesture.onMoveShouldSetPanResponder(null, { dx: 6, dy: 0, numberActiveTouches: 1 }), false);
+  assert.equal(gesture.onMoveShouldSetPanResponder(null, { dx: 12, dy: 20, numberActiveTouches: 1 }), false);
+  gesture.onPanResponderRelease(null, { dx: 150, dy: 0 });
+  gesture.onPanResponderTerminate();
+  assert.equal(stops, 0);
+  gesture.onPanResponderRelease(null, { dx: 237, dy: 8 });
+  assert.equal(stops, 1);
+  tree.props.onAccessibilityAction({ nativeEvent: { actionName: "activate" } });
+  assert.equal(stops, 1);
+  alert[2].find(button => button.style === "destructive").onPress();
+  assert.equal(stops, 2);
 });
 
 test("connector 2 shows a busy status before confirmation and then only its own live readings", async () => {

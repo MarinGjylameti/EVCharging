@@ -49,6 +49,11 @@ public interface IDriverQueries
         Guid? stationId = null
     );
     Task<IReadOnlyList<DriverStationDto>> GetStationsAsync(CancellationToken ct);
+    Task<Guid> ResolvePhysicalConnectorStationAsync(
+        string identity,
+        int connectorNumber,
+        CancellationToken ct
+    );
     Task<IReadOnlyList<DriverHistoryDto>> GetHistoryAsync(Guid driverId, CancellationToken ct);
 }
 

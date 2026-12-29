@@ -3,9 +3,10 @@ import { Text, View } from "react-native";
 import type { Language } from "../../contracts/account";
 import type { MapProvider } from "../../shared/map-directions";
 import { readMapProvider, saveMapProvider } from "./map-preference";
-import { Card, Chip, Notice, styles } from "./ui";
+import { Card, Chip, Notice, useUI } from "./ui";
 
 export function NavigationSettings({ language }: { language: Language }) {
+  const { styles } = useUI();
   const sq = language === "sq";
   const [provider, setProvider] = useState<MapProvider>("google");
   const [busy, setBusy] = useState(true), [error, setError] = useState(false), [saved, setSaved] = useState(false);

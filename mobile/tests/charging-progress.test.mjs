@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compile, compileStationData, jsx, nodes } from "./helpers/compile.mjs";
+import { compile, compileStationData, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 
 const now = Date.parse("2026-10-18T10:00:00Z");
 const session = {
@@ -16,7 +16,7 @@ function card(platform = "ios") {
     "../../shared/charging-estimate": compile("../../../shared/charging-estimate.ts"),
     "./station-data": compileStationData(),
     "./i18n": compile("../../src/i18n.ts"),
-    "./ui": { Button: "Button", Notice: "Notice", colors: {}, styles: {} },
+    "./ui": mockUI({ Button: "Button", Notice: "Notice" }),
   });
   return (patch = {}, options = {}) => ChargingProgressCard({ session: { ...session, ...patch }, language: "en", now, stale: false, onOpenProfile() {}, ...options });
 }

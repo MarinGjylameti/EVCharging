@@ -33,6 +33,7 @@ public sealed class OcppConnectionRegistry
         private int released;
         private readonly SemaphoreSlim writes = new(1, 1);
         private readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> calls = new();
+        private readonly Dictionary<int, long> pendingStops = new();
         private Guid connectionId;
         private volatile WebSocket? socket;
 
@@ -97,7 +98,53 @@ public sealed class OcppConnectionRegistry
             return true;
         }
 
-        internal async Task<bool> RemoteStartAsync(int connectorId, string idTag)
+        internal Task<bool> RemoteStartAsync(int connectorId, string idTag) =>
+            RequestStatusAsync(
+                "RemoteStartTransaction",
+                new { connectorId, idTag },
+                "start_unconfirmed"
+            );
+
+        internal async Task<bool> RemoteStopAsync(int transactionId)
+        {
+            lock (pendingStops)
+            {
+                var now = Environment.TickCount64;
+                foreach (var expired in pendingStops.Where(entry => entry.Value <= now).ToArray())
+                    pendingStops.Remove(expired.Key);
+                if (!pendingStops.TryAdd(transactionId, now + 30_000))
+                    throw new RequestFailure(
+                        409,
+                        "stop_pending",
+                        "A stop is already pending for this transaction."
+                    );
+            }
+
+            try
+            {
+                var accepted = await RequestStatusAsync(
+                    "RemoteStopTransaction",
+                    new { transactionId },
+                    "stop_unconfirmed"
+                );
+                if (!accepted)
+                    lock (pendingStops)
+                        pendingStops.Remove(transactionId);
+                return accepted;
+            }
+            catch (RequestFailure failure) when (failure.Code == "charger_offline")
+            {
+                lock (pendingStops)
+                    pendingStops.Remove(transactionId);
+                throw;
+            }
+        }
+
+        private async Task<bool> RequestStatusAsync(
+            string action,
+            object payload,
+            string unconfirmedCode
+        )
         {
             var callId = Guid.NewGuid().ToString();
             var response = new TaskCompletionSource<bool>(
@@ -110,13 +157,7 @@ public sealed class OcppConnectionRegistry
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 await SendAsync(
                     JsonSerializer.SerializeToUtf8Bytes(
-                        new object[]
-                        {
-                            2,
-                            callId,
-                            "RemoteStartTransaction",
-                            new { connectorId, idTag },
-                        }
+                        new object[] { 2, callId, action, payload }
                     ),
                     timeout.Token
                 );
@@ -131,7 +172,7 @@ public sealed class OcppConnectionRegistry
             {
                 throw new RequestFailure(
                     504,
-                    "start_unconfirmed",
+                    unconfirmedCode,
                     "Check the charger before retrying."
                 );
             }

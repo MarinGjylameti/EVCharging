@@ -42,6 +42,10 @@ export function syntaxErrors(sourceUrl) {
   return ts.transpileModule(readFileSync(source, "utf8"), { fileName: source, reportDiagnostics: true, compilerOptions: testCompilerOptions(ts) }).diagnostics?.filter(item => item.category === ts.DiagnosticCategory.Error) ?? [];
 }
 export const nodes = (tree, predicate) => !tree || typeof tree !== "object" ? [] : [...(predicate(tree) ? [tree] : []), ...[tree.props?.children].flat(10).flatMap(child => nodes(child, predicate))];
+export function mockUI(components = {}, overrides = {}) {
+  const theme = { colors: {}, styles: {}, preference: "auto", scheme: "light", setPreference: async () => {}, ...overrides };
+  return { ...components, useUI: () => theme, themedStyles: create => ({ [theme.scheme]: create(theme.colors) }) };
+}
 export function hooks() {
   const values = []; let index = 0;
   return { reset: () => { index = 0; }, react: {

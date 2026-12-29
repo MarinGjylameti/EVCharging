@@ -24,14 +24,17 @@ public sealed partial class OperationsManagementTests
         return (await response.Content.ReadFromJsonAsync<DriverDirectoryEntry>(timeout.Token))!;
     }
 
-    private async Task<JsonElement> RemoteCommandAsync(WebSocket socket)
+    private async Task<JsonElement> RemoteCommandAsync(
+        WebSocket socket,
+        string action = "RemoteStartTransaction"
+    )
     {
         var buffer = new byte[2048];
         var result = await socket.ReceiveAsync(buffer, timeout.Token);
         Assert.True(result.EndOfMessage);
         var command = JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, result.Count));
         Assert.Equal(2, command[0].GetInt32());
-        Assert.Equal("RemoteStartTransaction", command[2].GetString());
+        Assert.Equal(action, command[2].GetString());
         return command;
     }
 
@@ -85,8 +88,17 @@ public sealed partial class OperationsManagementTests
         var (two, second) = await UserAsync("two@test.com", UserRole.Driver);
         var station = await StationAsync(admin, "QR-POINT");
         var device = (await DeviceAsync(admin, station.Id)).Device;
-        var path = $"/api/v1/driver/charge-points/{device.Identity}/connectors/2/start";
+        var lookup = $"/api/v1/driver/charge-points/{device.Identity}/connectors/2";
+        var path = $"{lookup}/start";
         var deviceUrl = $"/api/v1/admin/stations/{station.Id}/device";
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(lookup)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await one.GetAsync($"{lookup}0")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await one.GetAsync(lookup.Replace(device.Identity, "UNKNOWN-CHARGER"))).StatusCode
+        );
+        var resolved = await one.GetFromJsonAsync<JsonElement>(lookup, timeout.Token);
+        Assert.Equal(station.Id, resolved.GetProperty("stationId").GetGuid());
         await LinkCardAsync(admin, id, "00123XYZ");
         Assert.Equal(
             HttpStatusCode.NotFound,
@@ -106,6 +118,17 @@ public sealed partial class OperationsManagementTests
             }
         );
         Assert.True((await admin.GetFromJsonAsync<DeviceDto>(deviceUrl))!.IsOnline);
+        (await one.GetAsync(lookup)).EnsureSuccessStatusCode();
+        Assert.False((await ViewAsync(one, station.Id, 2)).RemoteStartPending);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (
+                await one.PostAsync(
+                    $"/api/v1/driver/stations/{station.Id}/connectors/2/start?expectedDeviceIdentity=OTHER-CHARGER",
+                    null
+                )
+            ).StatusCode
+        );
         Assert.Equal(
             HttpStatusCode.NotFound,
             (await one.PostAsync(path.Replace("/2/", "/0/"), null)).StatusCode
@@ -203,9 +226,17 @@ public sealed partial class OperationsManagementTests
                 errorCode = "NoError",
             }
         );
-        var path = byQr
-            ? $"/api/v1/driver/charge-points/{device.Identity}/connectors/2/start"
-            : $"/api/v1/driver/stations/{station.Id}/connectors/2/start";
+        var path = $"/api/v1/driver/stations/{station.Id}/connectors/2/start";
+        if (byQr)
+        {
+            var target = await driver.GetFromJsonAsync<JsonElement>(
+                $"/api/v1/driver/charge-points/{device.Identity}/connectors/2",
+                timeout.Token
+            );
+            Assert.Equal(station.Id, target.GetProperty("stationId").GetGuid());
+            Assert.False((await ViewAsync(driver, station.Id, 2)).RemoteStartPending);
+            path += $"?expectedDeviceIdentity={device.Identity}";
+        }
 
         var request = driver.PostAsync(path, null, timeout.Token);
         var command = await RemoteCommandAsync(socket);
@@ -240,12 +271,52 @@ public sealed partial class OperationsManagementTests
         Assert.Equal(4, wrongConnector[0].GetInt32());
         Assert.Equal("SecurityError", wrongConnector[2].GetString());
 
-        await StartPhysicalAsync(socket, 2, tag, DateTimeOffset.UtcNow);
+        var startedAt = DateTimeOffset.UtcNow;
+        var transactionId = await StartPhysicalAsync(socket, 2, tag, startedAt);
         var active = await ViewAsync(driver, station.Id, 2);
         Assert.False(active.RemoteStartPending);
         Assert.Equal(2, active.Session!.ConnectorId);
         Assert.Null((await ViewAsync(other, station.Id, 2)).Session);
         Assert.Equal("Invalid", await AuthorizeAsync());
+        Assert.True(active.RemoteStopAvailable);
+        Assert.False((await ViewAsync(other, station.Id, 2)).RemoteStopAvailable);
+
+        var stopPath = $"/api/v1/driver/charging-sessions/{active.Session.Id}/stop";
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync(stopPath, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsync(stopPath, null)).StatusCode);
+
+        if (byQr)
+        {
+            var rejected = driver.PostAsync(stopPath, null, timeout.Token);
+            var rejectedCommand = await RemoteCommandAsync(socket, "RemoteStopTransaction");
+            await ReplyAsync(socket, rejectedCommand[1].GetString()!, "Rejected");
+            Assert.Equal(HttpStatusCode.Conflict, (await rejected).StatusCode);
+        }
+
+        var stop = driver.PostAsync(stopPath, null, timeout.Token);
+        var stopCommand = await RemoteCommandAsync(socket, "RemoteStopTransaction");
+        Assert.Equal(transactionId, stopCommand[3].GetProperty("transactionId").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await driver.PostAsync(stopPath, null)).StatusCode);
+        await ReplyAsync(socket, stopCommand[1].GetString()!, "Accepted");
+        Assert.Equal(HttpStatusCode.Accepted, (await stop).StatusCode);
+        Assert.Null((await ViewAsync(driver, station.Id, 2)).Session!.StoppedAt);
+        Assert.Equal(HttpStatusCode.Conflict, (await driver.PostAsync(stopPath, null)).StatusCode);
+
+        await CallAsync(
+            socket,
+            "StopTransaction",
+            new
+            {
+                transactionId,
+                meterStop = 1200,
+                timestamp = startedAt.AddSeconds(1),
+                reason = "Remote",
+            }
+        );
+        var ended = await ViewAsync(driver, station.Id, 2);
+        Assert.NotNull(ended.Session!.StoppedAt);
+        Assert.False(ended.RemoteStopAvailable);
+        Assert.Equal(HttpStatusCode.NotFound, (await driver.PostAsync(stopPath, null)).StatusCode);
     }
 
     [Fact]
