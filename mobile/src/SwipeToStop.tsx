@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Alert, Animated, PanResponder, StyleSheet, Text, View } from "react-native";
 import type { Language } from "../../contracts/account";
 
-const thumbSize = 48;
+const thumbSize = 52;
 const inset = 6;
 
 export function SwipeToStop({ language, disabled, onStop }: { language: Language; disabled: boolean; onStop: () => void }) {
@@ -45,16 +45,19 @@ export function SwipeToStop({ language, disabled, onStop }: { language: Language
     onAccessibilityAction={event => { if (event.nativeEvent.actionName === "activate") confirmAccessibleStop(); }}
     onLayout={event => { trackWidth.current = event.nativeEvent.layout.width; }}
     style={[layout.track, disabled && { opacity: .6 }]}>
-    <Text style={layout.label}>{label}</Text>
+    <View style={layout.labelRow}><Text style={layout.label}>{label}</Text><Text accessible={false} style={layout.hint}>›››</Text></View>
     <Animated.View accessible={false} {...gesture.panHandlers} style={[layout.thumb, { transform: [{ translateX: position }] }]}>
-      <Text accessible={false} style={layout.arrow}>→</Text>
+      <View style={layout.stopSquare}/>
     </Animated.View>
   </View>;
 }
 
 const layout = StyleSheet.create({
-  track: { minHeight: thumbSize + inset * 2, justifyContent: "center", borderWidth: 1, borderColor: "#714a43", borderRadius: 21, backgroundColor: "#362724", paddingVertical: 12, paddingLeft: 62, paddingRight: 10 },
-  label: { color: "#ffe5df", fontSize: 14, fontWeight: "700", textAlign: "center" },
-  thumb: { position: "absolute", left: inset, width: thumbSize, height: thumbSize, borderRadius: 15, justifyContent: "center", alignItems: "center", backgroundColor: "#ffc1ad" },
-  arrow: { color: "#512b23", fontSize: 25, fontWeight: "700" },
+  track: { minHeight: thumbSize + inset * 2, justifyContent: "center", borderWidth: 1, borderColor: "#ff6b5a3d", borderRadius: (thumbSize + inset * 2) / 2, backgroundColor: "#ff5a4a17", paddingVertical: 12, paddingLeft: thumbSize + inset * 2 + 4, paddingRight: 16 },
+  labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  label: { color: "#ffd9d2", fontSize: 15, fontWeight: "700", textAlign: "center", flexShrink: 1 },
+  hint: { color: "#ff8f80", fontSize: 18, fontWeight: "700", letterSpacing: -2 },
+  thumb: { position: "absolute", left: inset, width: thumbSize, height: thumbSize, borderRadius: thumbSize / 2, justifyContent: "center", alignItems: "center", backgroundColor: "#ff5f4d",
+    shadowColor: "#ff5f4d", shadowOpacity: .5, shadowRadius: 12, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
+  stopSquare: { width: 16, height: 16, borderRadius: 4, backgroundColor: "#ffffff" },
 });

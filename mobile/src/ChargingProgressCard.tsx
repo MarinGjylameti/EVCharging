@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import type { DriverChargingSession, Language } from "../../contracts/account";
 import { chargingEstimate, formatChargingEstimate, chargingEstimateNotes, chargingBatteryReading, chargingConnectionLostNote } from "../../shared/charging-estimate";
 import { chargingDuration, chargingValues } from "./station-data";
@@ -48,18 +48,23 @@ export function ChargingProgressCard({ session, language, now, stale, onOpenProf
   ];
 
   const primary = battery === null ? metrics.shift() : undefined;
+  const chip = stale ? { bg: colors.cockpitLine, ink: colors.cockpitMuted } : faulted ? { bg: "#ff8a7a24", ink: "#ffb4a3" } : paused ? { bg: "#ffc56b24", ink: "#ffd48a" }
+    : charging || ended ? { bg: colors.lime + "24", ink: colors.lime } : { bg: colors.cockpitLine, ink: colors.cockpitMuted };
   return <View style={layout.card}>
     <View style={layout.banner}>
+      <View accessible={false} pointerEvents="none" style={layout.glow}/>
+      <View accessible={false} pointerEvents="none" style={layout.glowCore}/>
       <View style={layout.heading}>
         <Text accessibilityRole="header" style={layout.headingTitle}>{onOpenProfile ? (sq ? "Seanca jote" : "Your session") : (sq ? "Monitorimi" : "Monitor")}</Text>
-        <View style={[layout.status, { backgroundColor: stale ? "#e8eeeb" : faulted ? "#ffe2db" : paused ? "#ffedc2" : charging || ended ? colors.lime : "#e8eeeb" }]}>
-          <Text style={[layout.statusText, { color: faulted && !stale ? "#8a3025" : paused && !stale ? "#654716" : colors.onLime }]}>{state}</Text>
+        <View style={[layout.status, { backgroundColor: chip.bg }]}>
+          {charging ? <LiveDot color={colors.lime}/> : <View style={[layout.statusDot, { backgroundColor: chip.ink }]}/>}
+          <Text style={[layout.statusText, { color: chip.ink }]}>{state}</Text>
         </View>
       </View>
       <View style={layout.batteryHeading}>
-        <View style={{ flexGrow: 1, minWidth: 116, gap: 2 }}>
+        <View style={{ flexGrow: 1, minWidth: 130, gap: 0 }}>
           <Text style={layout.bannerLabel}>{primary?.label ?? (sq ? "Niveli i baterisë" : "Battery level")}</Text>
-          <Text style={layout.percentage}>{primary?.value ?? number(battery, 1)}<Text style={layout.percentUnit}>{primary ? " kWh" : " %"}</Text></Text>
+          <Text style={layout.percentage}>{primary?.value ?? number(battery, 1)}<Text style={layout.percentUnit}>{primary ? " kWh" : "%"}</Text></Text>
         </View>
         {!ended && estimate.minutes !== null && <View style={layout.estimate}>
           <Text style={layout.bannerLabel}>{sq ? "Deri në 100%" : "Time until battery is full"}</Text>
@@ -72,15 +77,16 @@ export function ChargingProgressCard({ session, language, now, stale, onOpenProf
           <View style={[layout.fill, { width: `${battery}%`, backgroundColor: charging && !batteryReading.stale ? colors.lime : "#a8bcb1" }]}/>
         </View>
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={layout.meterMarks}>
-          {[20, 40, 60, 80].map(mark => <View key={mark} style={[layout.mark, { left: `${mark}%` }]}/>)}
+          {[10, 20, 30, 40, 50, 60, 70, 80, 90].map(mark => <View key={mark} style={[layout.mark, { left: `${mark}%` }]}/>)}
         </View>
+        <View accessible={false} style={layout.cap}/>
       </View>}
       <Text style={layout.bannerNote}>{batteryNote}</Text>
+      {controls}
       <View style={layout.metrics}>{metrics.map(metric => <View key={metric.label} style={layout.metric}>
         <Text style={layout.bannerLabel}>{metric.label}</Text>
         <Text style={layout.metricValue}>{metric.value}{metric.unit ? <Text style={layout.unit}> {metric.unit}</Text> : null}</Text>
       </View>)}</View>
-      {controls}
     </View>
     <View style={layout.details}>
       {!ended && session.status === "ConnectionLost" && <Text style={styles.body}>{chargingConnectionLostNote[sq ? 0 : 1]}</Text>}
@@ -96,28 +102,46 @@ export function ChargingProgressCard({ session, language, now, stale, onOpenProf
   </View>;
 }
 
+// A soft pulse marks live charging without moving any value on screen.
+function LiveDot({ color }: { color: string }) {
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return <View accessible={false} style={{ width: 10, height: 10, alignItems: "center", justifyContent: "center" }}>
+    <Animated.View style={{ position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: color, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [.55, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }] }}/>
+    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }}/>
+  </View>;
+}
+
 const progressStyles = themedStyles(colors => StyleSheet.create({
-  card: { borderRadius: 18, backgroundColor: colors.surface, overflow: "hidden" },
-  banner: { backgroundColor: colors.forest, padding: 16, gap: 12 },
+  card: { borderRadius: 28, backgroundColor: colors.surface, overflow: "hidden", borderWidth: 1, borderColor: colors.cockpitLine },
+  banner: { backgroundColor: colors.cockpit, padding: 20, gap: 16, overflow: "hidden" },
+  glow: { position: "absolute", top: -150, right: -110, width: 320, height: 320, borderRadius: 160, backgroundColor: colors.lime + "0c" },
+  glowCore: { position: "absolute", top: -80, right: -40, width: 180, height: 180, borderRadius: 90, backgroundColor: colors.lime + "0a" },
   heading: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  headingTitle: { color: colors.onStrong, fontSize: 18, fontWeight: "700" },
-  status: { alignSelf: "flex-start", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 7, maxWidth: "100%" },
-  statusText: { fontSize: 13, fontWeight: "600", flexShrink: 1 },
-  batteryHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 12 },
-  bannerLabel: { color: colors.onForest, fontSize: 13, flexShrink: 1 },
-  percentage: { color: colors.onStrong, fontSize: 42, fontWeight: "700", letterSpacing: -2, fontVariant: ["tabular-nums"] },
-  percentUnit: { fontSize: 24, fontWeight: "400", color: "#dce9e1", letterSpacing: 0 },
-  meter: { justifyContent: "center" },
-  track: { height: 16, borderRadius: 8, backgroundColor: "#365047", overflow: "hidden" },
+  headingTitle: { color: colors.cockpitMuted, fontSize: 13, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" },
+  status: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, maxWidth: "100%" },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { fontSize: 13, fontWeight: "700", flexShrink: 1 },
+  batteryHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
+  bannerLabel: { color: colors.cockpitMuted, fontSize: 13, flexShrink: 1 },
+  percentage: { color: colors.onCockpit, fontSize: 72, lineHeight: 80, fontWeight: "200", letterSpacing: -3, fontVariant: ["tabular-nums"] },
+  percentUnit: { fontSize: 30, fontWeight: "300", color: colors.cockpitMuted, letterSpacing: 0 },
+  meter: { justifyContent: "center", marginRight: 6 },
+  track: { height: 30, borderRadius: 10, backgroundColor: colors.cockpitLine, overflow: "hidden", borderWidth: 2, borderColor: "#ffffff14" },
   fill: { height: "100%", borderRadius: 8 },
-  meterMarks: { position: "absolute", left: 0, right: 0, height: 16 },
-  mark: { position: "absolute", width: 2, height: "100%", backgroundColor: "#102822" },
-  bannerNote: { color: "#c2d8cb", fontSize: 12, lineHeight: 18 },
+  meterMarks: { position: "absolute", left: 0, right: 0, height: 30 },
+  mark: { position: "absolute", width: 3, height: "100%", backgroundColor: colors.cockpit },
+  cap: { position: "absolute", right: -7, width: 5, height: 12, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: colors.cockpitLine },
+  bannerNote: { color: colors.cockpitMuted, fontSize: 12, lineHeight: 18, marginTop: -6 },
   details: { padding: 18, gap: 8 },
-  estimate: { flexShrink: 1, backgroundColor: "#203e35", borderRadius: 12, padding: 10, gap: 4 },
-  estimateValue: { fontSize: 21, fontWeight: "700", color: colors.lime, fontVariant: ["tabular-nums"] },
+  estimate: { flexShrink: 1, alignItems: "flex-end", gap: 2, paddingBottom: 10 },
+  estimateValue: { fontSize: 22, fontWeight: "700", color: colors.lime, fontVariant: ["tabular-nums"] },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  metric: { flexBasis: "43%", flexGrow: 1, minWidth: 102, gap: 4, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#ffffff33" },
-  metricValue: { fontSize: 21, color: colors.onStrong, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  unit: { fontSize: 13, fontWeight: "400", color: colors.onForest },
+  metric: { flexBasis: "45%", flexGrow: 1, minWidth: 120, gap: 6, padding: 14, borderRadius: 18, backgroundColor: "#ffffff0a", borderWidth: 1, borderColor: "#ffffff0d" },
+  metricValue: { fontSize: 22, color: colors.onCockpit, fontWeight: "600", letterSpacing: -.4, fontVariant: ["tabular-nums"] },
+  unit: { fontSize: 13, fontWeight: "400", color: colors.cockpitMuted },
 }));

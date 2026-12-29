@@ -142,8 +142,8 @@ privacy/deletion pages, Firebase for Android push and Apple signing/APNs for iOS
 
 ### Station map, navigation and notification dates
 
-The Stations screen opens on an edge-to-edge map with a compact Map/List
-switch and QR action on supported devices. Search matches station, address,
+The Stations screen shows the map above the station list. A map control expands
+it to fill the screen. The toolbar includes QR scanning on supported devices. Search matches station, address,
 city, code or connector type. City, availability and charger-rating filters
 stay applied across views. Tap a marker or list row for a native sheet with
 station details, tariff, navigation and individual connector choices. Opening
@@ -168,8 +168,8 @@ The iOS usage text and Android foreground permissions are configured explicitly;
 background location/service permissions remain disabled.
 
 Automatic focus happens once per signed-in app session. A delayed location fix
-cannot move the camera after any map interaction. Returning from charging, switching
-Map/List, station refreshes and filter changes preserve the chosen camera. The fit
+cannot move the camera after any map interaction. Returning from charging, expanding the map, station refreshes and filter changes
+preserve the chosen camera. The fit
 button explicitly frames all visible stations and the opening location again.
 Restarting the app or signing out clears this in-memory state.
 

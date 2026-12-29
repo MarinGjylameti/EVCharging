@@ -148,3 +148,20 @@ test("a failed overview refresh does not block the independent history screen or
   assert.equal(find(tree, "Notice").length, 0);
   app.cleanup();
 });
+
+test("opening and closing notifications returns to the same charging connector", async () => {
+  const app = await harness(async path => defaults(path));
+  const point = "14eedf70-4774-4b4d-808e-8f91dbbc13ce";
+  find(app.render(), "StationsScreen")[0].props.onSelect(point, 2, "CP-2");
+  const bell = tree => find(tree, "Pressable").find(item => /njoftimet/i.test(item.props.accessibilityLabel ?? ""));
+  bell(app.render()).props.onPress();
+  const inbox = app.render();
+  assert.equal(find(inbox, "NotificationsScreen").length, 1);
+  assert.equal(find(inbox, "StationChargingScreen").length, 0);
+  bell(inbox).props.onPress();
+  const active = find(app.render(), "StationChargingScreen")[0].props;
+  assert.equal(active.stationId, point);
+  assert.equal(active.initialConnector, 2);
+  assert.equal(active.expectedDeviceIdentity, "CP-2");
+  app.cleanup();
+});

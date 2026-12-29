@@ -5,7 +5,7 @@ import type { Station } from "../../contracts/account";
 import type { Administrator, Driver, Location } from "../../contracts/operations";
 import { request } from "./api";
 import { operationError, useResource, type OperatorProps } from "./operations";
-import { Button, Card, ChoiceField, Chip, Field, Notice, Screen, Skeleton, useUI } from "./ui";
+import { Button, Card, ChoiceField, Chip, Field, Icon, Notice, Screen, Skeleton, useUI, type IconName } from "./ui";
 import { stationState, stationStates } from "./station-data";
 import { messages } from "./i18n";
 import { DeviceEditor } from "./DeviceEditor";
@@ -21,8 +21,10 @@ export type EditorProps = OperatorProps & { busy:boolean; submit:(action:Action,
 
 export function Management({ section, ...props }:OperatorProps & {section:Kind}) {
   const { token, language, superadmin } = props;
-  const sq = language==="sq", t = messages[language], { styles }=useUI();
+  const sq = language==="sq", t = messages[language], { styles, colors, scheme }=useUI();
+  const icons: Record<Kind, IconName> = { stations:"bolt", locations:"pin", drivers:"user", administrators:"lock" };
   const [search,setSearch]=useState("");
+  const [details,setDetails]=useState("");
   const [edit,setEdit]=useState<Edit>();
   const [error,setError]=useState(""), [saved,setSaved]=useState(false);
   const [busy,setBusy]=useState(false), pending=useRef(false), dirty=useRef(false);
@@ -57,8 +59,21 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
     Alert.alert(confirmation,undefined,[{text:sq?"Anulo":"Cancel",style:"cancel"},
       {text:sq?"Konfirmo":"Confirm",style:"destructive",onPress:()=>void save()}]);
   }
-  const editor={ ...props, submit, busy:busy || !!list.error, change:()=>{dirty.current=true;} };
   const current=edit?.item;
+  // Polling keeps running while a form is open; a newer server version must be
+  // loaded explicitly so an edit never silently overwrites someone else's change.
+  const latest=current && edit?.kind!=="device" ? list.data?.find(row=>row.id===current.id) : undefined;
+  const outdated=!!current && !!list.data && edit?.kind!=="device" && (!latest || latest.version!==current.version);
+  const editor={ ...props, submit, busy:busy || !!list.error || outdated, change:()=>{dirty.current=true;} };
+  function reloadLatest() {
+    if (!edit || !latest || pending.current) return;
+    const next={...edit,item:latest} as Edit;
+    if (!dirty.current) return open(next);
+    Alert.alert(sq?"Të hidhen ndryshimet?":"Discard changes?",undefined,[
+      {text:sq?"Anulo":"Cancel",style:"cancel"},
+      {text:sq?"Ngarko versionin e ri":"Load latest",style:"destructive",onPress:()=>open(next)},
+    ]);
+  }
   const isStation=edit?.kind==="stations";
   const isArchived=current && ("isArchived" in current ? current.isArchived : "archivedAt" in current && current.archivedAt);
   const versionAction=(operation:string, title:string) => {
@@ -78,19 +93,35 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
       {rows?.map(row=>{
         const station="code" in row?row:null;
         const inactive="isArchived" in row?row.isArchived:"archivedAt" in row && row.archivedAt;
+        const tint=inactive?colors.muted:station?stationState(station.status,language).color:colors.green;
         return <Card key={row.id}>
-          <Text style={[styles.label,{fontSize:17}]}>{station && station.code+" · "}{"name" in row?row.name:row.firstName+" "+row.lastName}</Text>
-          <Text style={styles.body}>{"name" in row?row.address+" · "+row.city:[row.email,row.phone].filter(Boolean).join(" · ")}</Text>
-          {inactive ? <Text style={styles.tag}>{archived}</Text> : station ?
-            <Text style={styles.tag}>{stationState(station.status,language).text} · {station.connectorCount} × {station.connectorType} · {station.powerKW} kW</Text>
-            : "isActive" in row && <Text style={styles.tag}>{row.isActive?(sq?"Aktive":"Active"):(sq?"Joaktive":"Inactive")}</Text>}
-          {"cardId" in row && <Text style={styles.label}>{sq?"Karta":"Card"} · {row.cardId??"—"}</Text>}
+          <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
+            <View style={{width:44,height:44,borderRadius:22,backgroundColor:tint+"1f",alignItems:"center",justifyContent:"center"}}><Icon name={icons[section]} size={19} color={scheme==="dark"?colors.text:tint}/></View>
+            <View style={{flex:1,gap:2}}>
+              <Text style={{fontSize:16,fontWeight:"700",color:colors.text}} numberOfLines={2}>{"name" in row?row.name:row.firstName+" "+row.lastName}</Text>
+              <Text style={{fontSize:13,lineHeight:18,color:colors.muted}} numberOfLines={2}>{station && station.code+" · "}{"name" in row?row.address+" · "+row.city:[row.email,row.phone].filter(Boolean).join(" · ")}</Text>
+            </View>
+          </View>
           <View style={styles.wrap}>
-            {canEdit && (!inactive || station) && <Button secondary disabled={busy} title={inactive?(sq?"Veprime":"Actions"):(sq?"Redakto":"Edit")}
+            {inactive ? <Text style={styles.tag}>{archived}</Text> : station ? <>
+              <Text style={[styles.tag,{backgroundColor:tint+"1f",color:scheme==="dark"?colors.text:tint}]}>{stationState(station.status,language).text}</Text>
+              <Text style={styles.tag}>{station.connectorCount} × {station.connectorType} · {station.powerKW} kW</Text>
+            </> : "isActive" in row && <Text style={styles.tag}>{row.isActive?(sq?"Aktive":"Active"):(sq?"Joaktive":"Inactive")}</Text>}
+            {"cardId" in row && <Text style={styles.tag}>{sq?"Karta":"Card"} · {row.cardId??"—"}</Text>}
+          </View>
+          <View style={styles.wrap}>
+            {canEdit && (!inactive || station) && <Button secondary compact disabled={busy} title={inactive?(sq?"Veprime":"Actions"):(sq?"Redakto":"Edit")}
               onPress={()=>open("code" in row?{kind:"stations",item:row}:"city" in row?{kind:"locations",item:row}:
                 "cardId" in row?{kind:"drivers",item:row}:{kind:"administrators",item:row})}/>}
-            {station && !inactive && !station.isDemo && <Button secondary disabled={busy} title={sq?"Pajisja":"Device"} onPress={()=>open({kind:"device",item:station})}/>}
+            {station && !inactive && !station.isDemo && <Button secondary compact disabled={busy} title={sq?"Pajisja":"Device"} onPress={()=>open({kind:"device",item:station})}/>}
+            {!canEdit && "latitude" in row && <Button secondary compact title={details===row.id?(sq?"Mbyll":"Close"):(sq?"Detajet":"Details")}
+              onPress={()=>setDetails(details===row.id?"":row.id)}/>}
           </View>
+          {details===row.id && "latitude" in row && <View accessible accessibilityLabel={(sq?"Koordinatat ":"Coordinates ")+row.latitude+", "+row.longitude} style={{gap:2}}>
+            <Text style={{fontSize:13,color:colors.muted}}>{sq?"Koordinatat":"Coordinates"}</Text>
+            <Text selectable style={{fontSize:15,color:colors.text,fontVariant:["tabular-nums"]}}>{row.latitude}, {row.longitude}</Text>
+            <Text style={{fontSize:13,color:colors.muted}}>{sq?"Vetëm Superadmin mund të ndryshojë vendndodhjet.":"Only Superadmin can change locations."}</Text>
+          </View>}
         </Card>;
       })}
     </Screen>
@@ -98,9 +129,13 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
       <SafeAreaProvider><SafeAreaView style={styles.screen}>
         <Screen language={language}>
           <View style={styles.row}>
-            <Text style={[styles.label,{fontSize:18,flex:1}]}>{current ? ("name" in current?current.name:current.email) : create}</Text>
-            <Button secondary disabled={busy} title={sq?"Anulo":"Cancel"} onPress={close}/>
+            <Text accessibilityRole="header" style={[styles.title,{fontSize:24,flex:1}]} numberOfLines={2}>{current ? ("name" in current?current.name:current.email) : create}</Text>
+            <Button secondary compact disabled={busy} title={sq?"Anulo":"Cancel"} onPress={close}/>
           </View>
+          {outdated && <>
+            <Notice text={latest?(sq?"Ky regjistrim ka ndryshuar në server. Ngarko versionin e ri përpara ruajtjes.":"This record changed on the server. Load the latest version before saving."):(sq?"Ky regjistrim nuk është më i disponueshëm.":"This record is no longer available.")}/>
+            {latest && <Button secondary title={sq?"Ngarko versionin e ri":"Load latest version"} disabled={busy} onPress={reloadLatest}/>}
+          </>}
           {edit.kind==="device" ? <DeviceEditor {...editor} station={edit.item}/> :
             isArchived ? <>
               <Button disabled={editor.busy} title={sq?"Riaktivizo":"Restore"} onPress={()=>versionAction("restore",sq?"Riaktivizo":"Restore")}/>
@@ -184,7 +219,7 @@ function PlaceEditor({place,language,busy,submit,change}:EditorProps & {place?:L
     <Button secondary title={sq?"Zgjidh në hartë":"Choose on map"} onPress={()=>setPick(true)}/>
     {pick && <Modal onRequestClose={()=>setPick(false)}><SafeAreaProvider><SafeAreaView style={{flex:1}}>
       <View style={{flex:1}}><StationMap stations={[]} language={language} stale={false} mapSession={map.current} onSelect={()=>{}}/>
-      <View pointerEvents="none" style={{position:"absolute",top:"50%",left:"50%",width:16,height:16,margin:-8,borderWidth:3,borderRadius:8,borderColor:"#102e26",backgroundColor:"#d8f39d"}}/>
+      <View pointerEvents="none" style={{position:"absolute",top:"50%",left:"50%",width:16,height:16,margin:-8,borderWidth:3,borderRadius:8,borderColor:"#0c2a21",backgroundColor:"#c6f16a"}}/>
       </View><Button title={sq?"Përdor qendrën e hartës":"Use map center"} onPress={()=>{
         const center=map.current.view.center; change();setDraft({...draft,latitude:String(center.latitude),longitude:String(center.longitude)});setPick(false);
       }}/>

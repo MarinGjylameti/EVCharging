@@ -157,6 +157,11 @@ test("connector 2 shows a busy status before confirmation and then only its own 
   assert.equal(card().props.session, snapshot.session);
   chips[1].props.onPress();
   assert.equal(card().props.session.energyKWh, 21.09);
+  snapshot.station.connectors[1].status = "Available";
+  await app.refresh();
+  assert.equal(nodes(app.render(), n => n.type === "Chip")[1].props.title, "Connector 2");
+  assert.equal(card().props.session.status, "Charging");
+  snapshot.station.connectors[1].status = "Charging";
   offline = true;
   await assert.rejects(app.refresh(), /service_unavailable/);
   assert.doesNotMatch(JSON.stringify(app.render()), /Connector 1 · Available|Connector 2 · Charging/);

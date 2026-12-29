@@ -20,7 +20,7 @@ import { HistoryScreen } from "./src/HistoryScreen";
 import { NotificationsScreen } from "./src/NotificationsScreen";
 import { registerPush, pushAvailable } from "./src/push";
 import { waitForMobileApi } from "./src/wait-for-api";
-import { Brand, Button, Notice, Screen, Skeleton, useUI } from "./src/ui";
+import { Brand, BrandMark, Button, Icon, Notice, Screen, Skeleton, useUI } from "./src/ui";
 import { ThemeProvider } from "./src/theme";
 type Tab = "stations" | "history" | "profile" | "notifications";
 type ChargingTarget = { stationId: string; connector: number; expectedDeviceIdentity?: string };
@@ -163,21 +163,27 @@ function AppContent() {
   function openStation(id: string, connector: number, expectedDeviceIdentity?: string) {
     if (tokenRef.current === token) setChargingTarget({ stationId: id, connector, expectedDeviceIdentity });
   }
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane" }).format(new Date()));
+  const greeting = language === "sq" ? (hour < 12 ? "Mirëmëngjes" : hour < 18 ? "Mirëdita" : "Mirëmbrëma") : (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
   return <View style={{ flex: 1 }}>
-    <View style={{ backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-      <View style={[styles.row, { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: 16, paddingVertical: 0, flexWrap: "wrap", columnGap: 12, rowGap: 0 }]}>
-        <Brand/>
+    <View style={{ backgroundColor: colors.background }}>
+      <View style={[styles.row, { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, gap: 12 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+          <BrandMark size={42}/>
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted }}>{greeting}{operator ? ` · ${user.role === "SUPERADMIN" ? "Superadmin" : "Admin"}` : ""}</Text>
+            <Text numberOfLines={1} accessibilityRole="header" style={{ fontSize: 19, fontWeight: "700", letterSpacing: -.4, color: colors.text }}>{user.firstName || user.email}</Text>
+          </View>
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel={tab === "notifications" ? (language==="sq"?"Mbyll njoftimet":"Close notifications") : t.notifications + (newCount ? " · " + newCount : "")}
           onPress={() => {
             if (tab === "notifications") { navigate(previous.current); return; }
             navigate("notifications");
-          }} style={({ pressed }) => ({ width: 44, height: 44, justifyContent: "center", alignItems: "center", opacity: pressed ? .55 : 1 })}>
-          {tab === "notifications" ? <Text style={[styles.label, { fontSize: 24 }]}>×</Text> : <>
-            <View style={{ width: 17, height: 17, borderWidth: 2, borderColor: colors.text, borderTopLeftRadius: 10, borderTopRightRadius: 10, borderBottomWidth: 0 }}/>
-            <View style={{ width: 22, height: 2, borderRadius: 1, backgroundColor: colors.text }}/>
-            <View style={{ width: 5, height: 3, borderRadius: 3, marginTop: 1, backgroundColor: colors.text }}/>
-            {newCount > 0 && <Text style={[styles.tag, { position: "absolute", top: 1, right: 0, paddingVertical: 2, paddingHorizontal: 5, backgroundColor: colors.lime, color: colors.onLime }]}>{newCount}</Text>}
-          </>}
+          }} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, justifyContent: "center", alignItems: "center", backgroundColor: tab === "notifications" ? colors.primary : colors.surface, borderWidth: 1, borderColor: colors.border, opacity: pressed ? .6 : 1 })}>
+          <Icon name={tab === "notifications" ? "close" : "bell"} size={21} color={tab === "notifications" ? colors.onPrimary : colors.text}/>
+          {tab !== "notifications" && newCount > 0 && <View style={{ position: "absolute", top: -1, right: -1, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.lime, borderWidth: 2, borderColor: colors.background }}>
+            <Text allowFontScaling={false} style={{ fontSize: 10, fontWeight: "800", color: colors.onLime }}>{newCount}</Text>
+          </View>}
         </Pressable>
       </View>
     </View>

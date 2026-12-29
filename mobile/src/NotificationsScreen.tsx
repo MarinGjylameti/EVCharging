@@ -4,7 +4,7 @@ import type { Language, Notification } from "../../contracts/account";
 import { historyDateLabel } from "../../shared/history";
 import { notificationDay, notificationPage, notificationTime } from "./notification-data";
 import { messages } from "./i18n";
-import { Button, Card, ChoiceField, Screen, useUI } from "./ui";
+import { Button, Card, ChoiceField, Icon, Screen, useUI } from "./ui";
 
 export function NotificationsScreen({ notifications, language, refresh }: { notifications: Notification[]; language: Language; refresh: () => Promise<void> }) {
   const { styles, colors } = useUI();
@@ -20,14 +20,18 @@ export function NotificationsScreen({ notifications, language, refresh }: { noti
     ]}/>
     <Text style={styles.body}>{result.total} {t.notifications.toLowerCase()} · {sq ? "Ora e Shqipërisë (24 orë)" : "Albania time (24-hour)"}</Text>
     {result.items.length ? result.items.map((item, index) => <View key={item.id} style={{ gap: 10 }}>
-      {(index === 0 || notificationDay(item.createdAt) !== notificationDay(result.items[index - 1].createdAt)) && <Text style={styles.label}>{label(notificationDay(item.createdAt))}</Text>}
+      {(index === 0 || notificationDay(item.createdAt) !== notificationDay(result.items[index - 1].createdAt)) && <Text style={[styles.label, { color: colors.muted, textTransform: "uppercase", letterSpacing: .8, fontSize: 12, marginTop: 4 }]}>{label(notificationDay(item.createdAt))}</Text>}
       <Card>
-        <View style={styles.row}>
-          <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.green }}/>
-          <Text style={[styles.label, { flex: 1, fontSize: 16 }]}>{item.text.title}</Text>
-          <Text style={[styles.body, { fontVariant: ["tabular-nums"], fontSize: 13 }]}>{notificationTime(item.createdAt)}</Text>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 14 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }}><Icon name="bell" size={18} color={colors.accentText}/></View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.row}>
+              <Text style={{ flex: 1, fontSize: 16, fontWeight: "700", color: colors.text }}>{item.text.title}</Text>
+              <Text style={{ fontVariant: ["tabular-nums"], fontSize: 12, fontWeight: "600", color: colors.muted }}>{notificationTime(item.createdAt)}</Text>
+            </View>
+            <Text style={styles.body}>{item.text.body}</Text>
+          </View>
         </View>
-        <Text style={styles.body}>{item.text.body}</Text>
       </Card>
     </View>) : <Card><Text style={styles.body}>{day ? (sq ? "Nuk ka njoftime për këtë ditë." : "No notifications for this day.") : t.emptyNotifications}</Text>{day && <Button title={sq ? "Shfaq të gjitha ditët" : "Show all days"} secondary onPress={() => { setDay(""); setPage(1); }}/>}</Card>}
     {result.pages > 1 && <View style={{ gap: 10 }}>

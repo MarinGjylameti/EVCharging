@@ -57,7 +57,7 @@ export function ScanToCharge({ token, stations, language, onOpenStation }: {
   const sq = language === "sq";
   return <View style={{ gap: 6 }}>
     <Button title={busy ? "…" : "QR"} accessibilityLabel={sq ? "Skano QR të karikuesit" : "Scan charger QR"}
-      tone="accent" disabled={busy} onPress={scan}/>
+      tone="accent" compact disabled={busy} onPress={scan}/>
     {error && <Notice text={error}/>}
   </View>;
 }

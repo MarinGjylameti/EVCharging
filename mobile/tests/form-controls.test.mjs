@@ -15,7 +15,7 @@ function controls(platform) {
       Keyboard:{ isVisible:()=>false, metrics:()=>({screenY:420}), addListener:(event,fn)=>{listeners.set(event,fn); return {remove(){}};} },
     },
     "./theme":{ useTheme:()=>({scheme:"light",colors:{}}), themedStyles:create=>({light:create({})}) },
-    "./i18n":{},
+    "./i18n":{}, "./icons":{ Icon:"Icon" },
   });
   return { listeners, focus:input=>context.focus(input), screen(language, sheet) {
     const tree = render(()=>Screen({language,sheet}));

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Language, Station } from "../../contracts/account";
 import { messages, errorText } from "./i18n";
 import { navigationUrls, selectStations } from "./station-data";
@@ -9,7 +9,7 @@ import { StationMap } from "./StationMap";
 import { readInitialLocation } from "./map-location";
 import type { MapSession } from "./map-camera";
 import { StationSummaryCard } from "./StationSummaryCard";
-import { Button, Card, ChoiceField, Chip, Field, Notice, Screen, Sheet, useUI, themedStyles } from "./ui";
+import { Button, Card, ChoiceField, Chip, Field, Icon, Notice, Screen, Sheet, useUI, themedStyles } from "./ui";
 
 export function StationsScreen({ stations, language, refresh, onSelect, stale = false, mapSession, scanAction, readOnly }: { stations: Station[]; language: Language; refresh: () => Promise<void>; onSelect: (stationId: string, connector: number) => void; stale?: boolean; mapSession?: MapSession; scanAction?: ReactNode; readOnly?: boolean }) {
   const { styles, colors, scheme } = useUI();
@@ -28,8 +28,11 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
   const [availableOnly, setAvailableOnly] = useState(saved?.availableOnly ?? false);
   const [power, setPower] = useState<"all" | "ac" | "fast">(saved?.power ?? "all");
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"map" | "list">(saved?.mode ?? "map");
-  useEffect(() => { session.discovery = { mode, city, power, availableOnly, search }; }, [session, mode, city, power, availableOnly, search]);
+  const [expanded, setExpanded] = useState(saved?.expanded ?? false);
+  useEffect(() => { session.discovery = { expanded, city, power, availableOnly, search }; }, [session, expanded, city, power, availableOnly, search]);
+  const { height: windowHeight } = useWindowDimensions();
+  // The map previews nearby stations while the list stays reachable below it.
+  const mapHeight = Math.round(Math.min(430, Math.max(240, windowHeight * .44)));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const navigating = useRef(false);
@@ -40,6 +43,11 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
     return selectStations(stations, city, availableOnly, power)
       .filter(item => !term || fold([item.name, item.code, item.address, item.city, item.connectorType].join(" ")).includes(term));
   }, [stations, city, availableOnly, power, search]);
+  const listed = useMemo(() => {
+    if (!location) return shown;
+    const km = (item: Station) => validCoordinates(item) ? distanceKm(location, item) : Infinity;
+    return [...shown].sort((a, b) => km(a) - km(b));
+  }, [shown, location]);
   const selected = shown.find(item => item.id === selectedId);
   const filterCount = Number(!!city) + Number(availableOnly) + Number(power !== "all") + Number(!!search.trim());
   const countLabel = sq ? shown.length === 1 ? "1 pikë" : shown.length + " pika" : shown.length === 1 ? "1 station" : shown.length + " stations";
@@ -61,20 +69,22 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
     } catch (failure) { setError(errorText(failure, language)); }
     finally { navigating.current = false; }
   }
+  const toolbar = <View style={layout.toolbar}>
+    <Pressable accessibilityRole="search" accessibilityLabel={sq ? "Kërko pikë" : "Search stations"} onPress={() => setFiltersOpen(true)}
+      style={({ pressed }) => [layout.search, pressed && { opacity: .8 }]}>
+      <Icon name="search" size={19} color={colors.muted}/>
+      <Text numberOfLines={1} style={[layout.searchText, !!search.trim() && { color: colors.text, fontWeight: "600" }]}>{search.trim() || (sq ? "Kërko pikë ose qytet" : "Search station or city")}</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }} accessibilityLabel={sq ? "Filtrat" : "Filters"}
+      onPress={() => setFiltersOpen(true)} style={({ pressed }) => [layout.filterButton, filterCount > 0 && { backgroundColor: colors.primary }, pressed && { opacity: .75 }]}>
+      <Icon name="sliders" size={20} color={filterCount > 0 ? colors.onPrimary : colors.text}/>
+      {filterCount > 0 && <View style={layout.filterBadge}><Text allowFontScaling={false} style={layout.filterCount}>{filterCount}</Text></View>}
+    </Pressable>
+    {!selected && scanAction}
+  </View>;
+  const map = (full: boolean) => <StationMap stations={shown} language={language} stale={stale} selectedId={selected?.id} onSelect={station => setSelectedId(station.id)}
+    mapSession={session} location={location} expanded={full} onToggleExpand={() => setExpanded(!full)} topInset={76}/>;
   return <View style={{ flex: 1 }}>
-    <View style={layout.toolbar}>
-      <View style={layout.segments} accessibilityRole="tablist">{(["map", "list"] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
-        accessibilityLabel={value === "map" ? (sq ? "Harta" : "Map") : (sq ? "Lista" : "List")} onPress={() => { clearSelection(); setMode(value); }}
-        style={[layout.segment, mode === value && layout.segmentActive]}>
-        <Text style={[layout.segmentText, mode === value && { color: colors.onStrong }]}>{value === "map" ? (sq ? "Harta" : "Map") : (sq ? "Lista" : "List")}</Text>
-      </Pressable>)}</View>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }} accessibilityLabel={sq ? "Filtrat" : "Filters"}
-        onPress={() => setFiltersOpen(true)} style={[layout.filterButton, filterCount > 0 && { backgroundColor: colors.soft }]}>
-        <View accessible={false} style={layout.filterIcon}>{[18, 12, 6].map(width => <View key={width} style={{ width, height: 2, backgroundColor: colors.text, borderRadius: 1 }}/>)}</View>
-        <Text style={layout.segmentText}>{filterCount || (sq ? "Filtrat" : "Filters")}</Text>
-      </Pressable>
-      {!selected && scanAction}
-    </View>
     {filtersOpen && <Sheet language={language} onClose={() => setFiltersOpen(false)}>
       <Text accessibilityRole="header" style={styles.title}>{sq ? "Kërko dhe filtro" : "Search and filter"}</Text>
       <Field label={sq ? "Kërko pikë" : "Search stations"} placeholder={sq ? "Emri, adresa, kodi ose lidhësi" : "Name, address, code or connector"}
@@ -85,21 +95,34 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
       <Button title={(sq ? "Shfaq " : "Show ") + countLabel} onPress={() => setFiltersOpen(false)}/>
       {filterCount > 0 && <Button title={sq ? "Pastro filtrat" : "Reset filters"} secondary onPress={resetFilters}/>}
     </Sheet>}
-    {stale && <Notice text={sq ? "Pa lidhje · Gjendjet janë nga përditësimi i fundit." : "Offline · Showing last known statuses."}/>}
-    {!shown.length ? <Screen language={language} refresh={refresh}>
-      <Card><Text style={styles.body}>{stations.some(item => !item.isArchived) ? t.noStations : (sq ? "Ende nuk ka pika të publikuara." : "No stations have been published yet.")}</Text>
-        {filterCount > 0 && <Button title={sq ? "Pastro filtrat" : "Reset filters"} secondary onPress={resetFilters}/>}
-      </Card>
-    </Screen> : mode === "map" ?
-      <StationMap stations={shown} language={language} stale={stale} selectedId={selected?.id} onSelect={station => setSelectedId(station.id)}
-        mapSession={session} location={location}/> :
+    {!shown.length ? <>
+      <View style={layout.plainToolbar}>{toolbar}</View>
+      {stale && <View style={layout.notice}><Notice text={sq ? "Pa lidhje · Gjendjet janë nga përditësimi i fundit." : "Offline · Showing last known statuses."}/></View>}
       <Screen language={language} refresh={refresh}>
-        <Text style={styles.label}>{countLabel}</Text>
-        {shown.map(station => <Pressable key={station.id} accessibilityRole="button" onPress={() => setSelectedId(station.id)}
-          style={({ pressed }) => pressed && { opacity: .68 }}>
+        <Card><Text style={styles.body}>{stations.some(item => !item.isArchived) ? t.noStations : (sq ? "Ende nuk ka pika të publikuara." : "No stations have been published yet.")}</Text>
+          {filterCount > 0 && <Button title={sq ? "Pastro filtrat" : "Reset filters"} secondary onPress={resetFilters}/>}
+        </Card>
+      </Screen>
+    </> : expanded ? <View style={{ flex: 1 }}>
+      {map(true)}
+      <View style={layout.overlay}>{toolbar}{stale && <Notice text={sq ? "Pa lidhje · Gjendjet janë nga përditësimi i fundit." : "Offline · Showing last known statuses."}/>}</View>
+    </View> : <View style={{ flex: 1 }}>
+      <View style={[layout.mapCard, { height: mapHeight }]}>
+        {map(false)}
+        <View style={layout.overlay}>{toolbar}</View>
+      </View>
+      {stale && <View style={layout.notice}><Notice text={sq ? "Pa lidhje · Gjendjet janë nga përditësimi i fundit." : "Offline · Showing last known statuses."}/></View>}
+      <Screen language={language} refresh={refresh}>
+        <View style={layout.listHeader}>
+          <Text accessibilityRole="header" style={styles.section}>{location ? (sq ? "Pranë teje" : "Near you") : (sq ? "Pikat e karikimit" : "Charging stations")}</Text>
+          <Text style={layout.listHint}>{countLabel}</Text>
+        </View>
+        {listed.map(station => <Pressable key={station.id} accessibilityRole="button" accessibilityState={{ selected: station.id === selectedId }}
+          onPress={() => setSelectedId(station.id)} style={({ pressed }) => pressed && { opacity: .75, transform: [{ scale: .99 }] }}>
           <StationSummaryCard station={station} distance={distance(station)} language={language} stale={stale}/>
         </Pressable>)}
-      </Screen>}
+      </Screen>
+    </View>}
     {selected && <Sheet language={language} onClose={clearSelection}>
       <StationSummaryCard station={selected} distance={distance(selected)} language={language} stale={stale}
         onOpen={connector => { clearSelection(); onSelect(selected.id, connector); }} onNavigate={() => void openMap(selected)} onClose={clearSelection} readOnly={readOnly}/>
@@ -110,11 +133,19 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
 }
 
 const stationStyles = themedStyles(colors => StyleSheet.create({
-  toolbar: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 12, paddingVertical: 6, gap: 8, alignItems: "center", backgroundColor: colors.surface },
-  segments: { flexDirection: "row", flexGrow: 1, flexBasis: 132, borderRadius: 14, backgroundColor: colors.soft, padding: 2 },
-  segment: { flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 12, justifyContent: "center", alignItems: "center" },
-  segmentActive: { backgroundColor: colors.strong },
-  segmentText: { fontSize: 14, fontWeight: "600", color: colors.text },
-  filterButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 12, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border },
-  filterIcon: { width: 18, gap: 3, alignItems: "center" },
+  toolbar: { flexDirection: "row", gap: 8, alignItems: "center" },
+  overlay: { position: "absolute", top: 12, left: 12, right: 12, zIndex: 5, gap: 8 },
+  plainToolbar: { paddingHorizontal: 16, paddingBottom: 8 },
+  search: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderRadius: 26, backgroundColor: colors.glass,
+    shadowColor: colors.shadow, shadowOpacity: .14, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 5 },
+  searchText: { flex: 1, fontSize: 15, color: colors.muted },
+  filterButton: { width: 52, height: 52, alignItems: "center", justifyContent: "center", borderRadius: 26, backgroundColor: colors.glass,
+    shadowColor: colors.shadow, shadowOpacity: .14, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 5 },
+  filterBadge: { position: "absolute", top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.surface },
+  filterCount: { fontSize: 11, fontWeight: "800", color: colors.onLime },
+  mapCard: { marginHorizontal: 16, borderRadius: 28, overflow: "hidden", backgroundColor: colors.mapBackground,
+    shadowColor: colors.shadow, shadowOpacity: .1, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  notice: { paddingHorizontal: 16, paddingTop: 10 },
+  listHeader: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap", paddingTop: 2 },
+  listHint: { fontSize: 13, fontWeight: "600", color: colors.muted },
 }));

@@ -80,7 +80,8 @@ function ManageDevice({device,path,language,token,superadmin,busy,submit,change}
       <Text selectable style={styles.body}>{url}</Text>
       <Text style={styles.body}>{sq?"Kontakti i fundit":"Last seen"} · {device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString():"—"}</Text>
       <Text style={styles.body}>{sq?"Kartat e lejuara":"Authorized cards"} · {device.authorizedTagCount}</Text>
-      {!!device.unmappedConnectors?.length && <Notice text={(sq?"Lidhës të pacaktuar":"Unmapped connectors")+" · "+device.unmappedConnectors.join(", ")}/>}
+      {!!device.unmappedConnectors?.length && <Notice text={(sq?"Lidhës të pacaktuar":"Unmapped connectors")+" · "+device.unmappedConnectors.join(", ")+". "+
+        (sq?"Kontrollo numrat në pajisje. Kur të kenë përfunduar karikimet, rrit numrin e lidhësve te pika dhe ruaje.":"Check the numbers on the charger. Once sessions have ended, increase the station's connector count and save it.")}/>}
       <View style={styles.wrap}>{device.connectors.map(number=><Button key={number} secondary disabled={busy || conflict} title={"QR · "+number} onPress={()=>void exportLabel(number)}/>)}</View>
       {shareError && <Notice text={messages[language].genericError}/>}
     </Card>

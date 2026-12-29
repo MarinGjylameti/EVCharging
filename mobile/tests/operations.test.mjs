@@ -97,6 +97,42 @@ test("archiving asks for confirmation and submits the opened version only once",
   assert.equal(button(render(),"Archive"),undefined);
 });
 
+test("a newer polled version blocks saving until the latest record is loaded", () => {
+  const state = hooks(), writes = [];
+  const resource = { data:[{id:"one",code:"S",name:"Test",version:7}], reload:async()=>{} };
+  const { Management } = compile("../../src/Management.tsx", {
+    react:state.react, "react/jsx-runtime":jsx, "react-native-safe-area-context":{},
+    "react-native":{ ...native, Alert:{ alert(){} } },
+    "./i18n":i18n, "./ui":ui, "./station-data":{stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
+    "./operations":{useResource:()=>resource},
+    "./api":{request:(...args)=>{ writes.push(args); return Promise.resolve(); }},
+  });
+  function render() { state.reset(); return Management({ section:"stations", language:"en", token:"operator", superadmin:false }); }
+  button(render(),"Edit").onPress();
+  assert.equal(button(render(),"Load latest version"), undefined);
+  assert.equal(button(render(),"Archive").disabled, false);
+  resource.data = [{id:"one",code:"S",name:"Test",version:8}];
+  assert.equal(button(render(),"Archive").disabled, true);
+  button(render(),"Load latest version").onPress();
+  assert.equal(button(render(),"Load latest version"), undefined);
+  assert.equal(button(render(),"Archive").disabled, false);
+  assert.equal(writes.length, 0);
+});
+
+test("admin sees read-only location coordinates without edit actions", () => {
+  const state = hooks();
+  const { Management } = compile("../../src/Management.tsx", {
+    react:state.react, "react/jsx-runtime":jsx, "react-native":native, "react-native-safe-area-context":{},
+    "./api":{}, "./i18n":i18n, "./ui":ui, "./station-data":{}, "./StationMap":{}, "./DeviceEditor":{},
+    "./operations":{useResource:()=>({data:[{id:"one",name:"Test",city:"Tirana",address:"Rruga 1",latitude:41.3,longitude:19.8,version:1}]})},
+  });
+  const render = () => { state.reset(); return Management({ section:"locations", language:"en", token:"operator", superadmin:false }); };
+  button(render(),"Details").onPress();
+  const tree = render();
+  assert.equal(button(tree,"Edit"), undefined);
+  assert.ok(nodes(tree, n => n.props?.accessibilityLabel === "Coordinates 41.3, 19.8").length);
+});
+
 test("device QR export encodes only the public identity and connector, and stale data blocks edits", async () => {
   globalThis.__DEV__ = false;
   const state = hooks(), files = [];

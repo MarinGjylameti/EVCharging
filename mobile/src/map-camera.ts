@@ -3,7 +3,7 @@ import { distanceKm, fitMapView, toWorldPixels, validCoordinates, type Coordinat
 // Kept in App memory only: returning from charging/list must not reset the map.
 export type MapSession = {
   view?: MapView;
-  discovery?: { mode: "map" | "list"; city: string; power: "all" | "ac" | "fast"; availableOnly: boolean; search: string };
+  discovery?: { expanded: boolean; city: string; power: "all" | "ac" | "fast"; availableOnly: boolean; search: string };
   interacted?: boolean;
   focused?: boolean;
   location?: Coordinates | null;

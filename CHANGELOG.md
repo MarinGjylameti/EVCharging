@@ -7,37 +7,43 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- GreenCharge mobile përdor një hyrje për Driver, Admin dhe Superadmin.
-  Administrimi, seancat, analitika, tarifat, auditimi dhe monitorimi hapen në
-  ekrane native. Listat e drejtuesve, lejet e administratorëve, caktimi i
-  pajisjeve dhe regjistrat mbeten të kufizuara sipas autorizimit të serverit.
-- Harta zë hapësirën kryesore. U shtuan kërkimi, filtrat kompaktë, shenjat
-  sipas gjendjes, detajet e lidhësit, kthimi te seanca aktive dhe skanimi QR
-  për iOS të mbështetur. Karikimi ruan tarifën e seancës dhe shfaq vetëm
-  matjet e disponueshme. Raportet diagnostike dhe etiketat QR ndahen nga telefoni.
-- Hyrja, regjistrimi, historiku dhe llogaria përdorin të njëjtat komponente
-  për format, tastierën, fjalëkalimet dhe mesazhet. Regjistrimi mobile kërkon
-  pranimin e politikës së privatësisë. API-ja ruan versionin e pranuar në
-  auditimin ekzistues kur klienti e dërgon. Klientët e vjetër mbeten të pajtueshëm.
-- U ridizenjuan hyrja, regjistrimi, llogaria dhe historiku mobile në stil
-  kompakt për temat e çelët dhe të errët. Regjistrimi kërkon një checkbox të
-  pazgjedhur fillimisht dhe një lidhje të veçantë te politika; dërgon
-  `privacyPolicyVersion: "47ab986"` vetëm pas pranimit dhe bllokohet me mesazh
-  të qartë kur politika mungon. Hyrja nuk ka checkbox, vetëm një lidhje të
-  thjeshtë te politika. Hyrja te paneli i plotë u hoq.
-- Skeda Llogaria shfaq inicialet, rolin, rreshta të grupuar dhe daljen nga
-  llogaria. Profili dhe automjeti hapen veçmas, me Ndrysho/Ruaj/Anulo, dhe
-  ruajnë versionin origjinal gjatë redaktimit. Mbyllja pa ruajtur kërkon
-  konfirmim. Pas një konflikti versioni nuk ka riprovim automatik. Ndryshimi
-  i fjalëkalimit dhe fshirja në dy hapa (vetëm për drejtuesit) hapen në modale
-  native që pastrojnë fjalëkalimet kur mbyllen. Butoni Rifresko u zëvendësua
-  me tërheqjen për rifreskim.
-- Historiku ka zgjedhës kompakt periudhe, përmbledhje të grupuar për energjinë,
-  seancat dhe koston sipas monedhës, grafik të aksesueshëm dhe seanca që
-  zgjerohen. Kohëzgjatja shfaqet vetëm kur fillimi dhe mbarimi janë të vlefshëm.
-  U shtuan teste për pranimin e politikës, payload-in, redaktimet e mbrojtura,
-  dukshmërinë sipas rolit, anulimin, fshirjen dhe filtrat e historikut. Kaluan
-  175 teste mobile dhe kontrolli TypeScript; pamja në pajisje nuk u verifikua.
+- U krye auditimi i paritetit funksional web–mobile për Driver, Admin dhe
+  Superadmin (kod statik, pa pajisje). Mobile mbulon pothuajse gjithçka të web-it;
+  web përdor edhe SSE, ndërsa mobile rifreskon periodikisht në plan të parë.
+  Paneli mobile i administrimit tani bllokon ruajtjen kur serveri ka një version
+  më të ri dhe ofron ngarkimin e tij, Admin sheh koordinatat e vendndodhjeve vetëm
+  për lexim, analitika shfaq periudhën e krahasimit dhe shënimin e atribuimit,
+  dhe pajisja jep udhëzim për lidhësit e paregjistruar. U shtuan 2 teste; kaluan
+  178 teste mobile, TypeScript, 222 teste web dhe 360 teste backend (18 teste
+  PostgreSQL u anashkaluan pa bazë të dhënash).
+- Mobile u ridizenjua sipas drejtimit vizual Voltway (harta, kërkimi,
+  navigimi, hyrja, llogaria, tema e çelët) dhe Electra (karikimi aktiv,
+  bateria, metrikat live, statistikat, tema e errët). U shtua një sistem i
+  përbashkët dizajni: paleta të reja light/dark, ikona të vizatuara me View
+  pa varësi të reja native, primitivë të rinj (`IconButton`, `Avatar`,
+  `Group`, `Row`, `Segmented`, `SectionHeader`) dhe forma/butona të rinj.
+- Koka e aplikacionit ka përshëndetje sipas orës dhe zile të rrumbullakët;
+  navigimi poshtë është kapsulë lundruese me skedën aktive në lime.
+- Harta e drejtuesit nuk zë më gjithë ekranin: shfaqet si kartë e
+  rrumbullakët me kërkim/filtra lundrues, shenja në formë pike, kontrolle të
+  rrumbullakëta dhe listë kartash poshtë. Detajet e pikës hapen në fletë me
+  pllaka specifikimesh dhe rreshta lidhësish.
+- Karikimi ka kokpit të errët me përqindje të madhe, bateri me qeliza,
+  pikë live që pulson, metrika në pllaka dhe rrëshqitës të ri për ndalim.
+  Historiku ka kartë statistikash të errët me grafik lime.
+- Hyrja/regjistrimi, llogaria, njoftimet, shkurtorja e seancës aktive,
+  paneli i administratorit, raportet, menaxhimi i pikave dhe auditimi u
+  përshtatën me të njëjtin sistem. Funksionaliteti, API-të dhe lejet sipas
+  rolit mbetën të pandryshuara.
+- Validimi: kaluan 175 teste mobile dhe kontrolli TypeScript; ekranet u
+  renderuan dhe u kontrolluan vizualisht lokalisht (light/dark, 320/390 px).
+  Pamjet përdorën komponentët me të dhëna prove. Pajisjet reale, gjestet,
+  animacionet dhe tastiera nuk u verifikuan.
+
+- Komanda e ndalimit shfaqet përpara metrikave dytësore. Lidhësi me seancë
+  të hapur nuk shfaqet si i lirë kur statusi publik vonohet. Kthimi nga
+  njoftimet ruan lidhësin e hapur. Etiketat e panelit mund të kalojnë në
+  rreshtin tjetër në ekran të ngushtë ose me tekst të zmadhuar.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -119,6 +125,54 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-29
+
+### `3b3bf87` — Update CHANGELOG to document mobile UI redesign, registration enhancements, and new account features
+
+- U shtuan në changelog shënimet për ridizenjimin mobile të hyrjes,
+  regjistrimit, llogarisë dhe historikut.
+
+### `b1be46f` — Update CHANGELOG and README to reflect new role-based navigation and mobile features
+
+- README përshkruan hartën me fletë detajesh, kërkimin, filtrat, simbolet e
+  gjendjes dhe navigimin sipas rolit; changelog-u u përditësua përkatësisht.
+
+### `9297f72` — Update dependencies, enhance privacy policy handling, and improve UI components
+
+- GreenCharge mobile përdor një hyrje për Driver, Admin dhe Superadmin.
+  Administrimi, seancat, analitika, tarifat, auditimi dhe monitorimi hapen në
+  ekrane native. Listat e drejtuesve, lejet e administratorëve, caktimi i
+  pajisjeve dhe regjistrat mbeten të kufizuara sipas autorizimit të serverit.
+- Harta zë hapësirën kryesore. U shtuan kërkimi, filtrat kompaktë, shenjat
+  sipas gjendjes, detajet e lidhësit, kthimi te seanca aktive dhe skanimi QR
+  për iOS të mbështetur. Karikimi ruan tarifën e seancës dhe shfaq vetëm
+  matjet e disponueshme. Raportet diagnostike dhe etiketat QR ndahen nga telefoni.
+- Hyrja, regjistrimi, historiku dhe llogaria përdorin të njëjtat komponente
+  për format, tastierën, fjalëkalimet dhe mesazhet. Regjistrimi mobile kërkon
+  pranimin e politikës së privatësisë. API-ja ruan versionin e pranuar në
+  auditimin ekzistues kur klienti e dërgon. Klientët e vjetër mbeten të pajtueshëm.
+- U ridizenjuan hyrja, regjistrimi, llogaria dhe historiku mobile në stil
+  kompakt për temat e çelët dhe të errët. Regjistrimi kërkon një checkbox të
+  pazgjedhur fillimisht dhe një lidhje të veçantë te politika; dërgon
+  `privacyPolicyVersion: "47ab986"` vetëm pas pranimit dhe bllokohet me mesazh
+  të qartë kur politika mungon. Hyrja nuk ka checkbox, vetëm një lidhje të
+  thjeshtë te politika. Hyrja te paneli i plotë u hoq.
+- Skeda Llogaria shfaq inicialet, rolin, rreshta të grupuar dhe daljen nga
+  llogaria. Profili dhe automjeti hapen veçmas, me Ndrysho/Ruaj/Anulo, dhe
+  ruajnë versionin origjinal gjatë redaktimit. Mbyllja pa ruajtur kërkon
+  konfirmim. Pas një konflikti versioni nuk ka riprovim automatik. Ndryshimi
+  i fjalëkalimit dhe fshirja në dy hapa (vetëm për drejtuesit) hapen në modale
+  native që pastrojnë fjalëkalimet kur mbyllen. Butoni Rifresko u zëvendësua
+  me tërheqjen për rifreskim.
+- Historiku ka zgjedhës kompakt periudhe, përmbledhje të grupuar për energjinë,
+  seancat dhe koston sipas monedhës, grafik të aksesueshëm dhe seanca që
+  zgjerohen. Kohëzgjatja shfaqet vetëm kur fillimi dhe mbarimi janë të vlefshëm.
+  U shtuan teste për pranimin e politikës, payload-in, redaktimet e mbrojtura,
+  dukshmërinë sipas rolit, anulimin, fshirjen dhe filtrat e historikut. Kaluan
+  175 teste mobile dhe kontrolli TypeScript; pamja në pajisje nuk u verifikua.
+- U shtuan ekranet native të administrimit (`OperationsScreen`,
+  `OperationsReports`, `Management`, `DeviceEditor`, `Simulator`) dhe
+  u hoq `FullWorkspace`. Simulatori automatik dhe raporti i testit të
+  karikimit u zhvendosën te `shared/`. Skaneri iOS mori modulin native.
 
 ### `ffd070e` — Expo Go configuration
 

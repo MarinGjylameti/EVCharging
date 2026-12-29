@@ -7,22 +7,27 @@ type ThemeScheme = Exclude<ThemePreference, "auto">;
 
 const preferenceKey = "evcharging.theme.v1";
 const storageOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+// Light follows a calm map-first look; dark is a deep automotive cockpit with a lime signal accent.
 const light = {
-  background: "#f3f6f4", surface: "#ffffff", text: "#102e26", muted: "#4f665b", border: "#d7e2d5",
-  soft: "#edf3e6", green: "#12644a", primary: "#12644a", onPrimary: "#ffffff", strong: "#142d26",
-  forest: "#164538", onStrong: "#ffffff", onForest: "#d1e3d8", lime: "#d8f39d", onLime: "#142d26",
-  danger: "#963525", dangerSurface: "#fff0ed", dangerBorder: "#e5c3b9", info: "#1758ad",
-  infoSurface: "#edf5ff", infoBorder: "#cbdff8", infoMuted: "#48627e", chartBar: "#719b85",
-  mapBackground: "#e5ebdf", loadingOverlay: "#f7f8f2e8",
+  background: "#eef3f0", surface: "#ffffff", text: "#0c2a21", muted: "#5a6e65", border: "#dfe7e2",
+  soft: "#e7efea", green: "#0f6e4f", primary: "#0d3b2e", onPrimary: "#ffffff", strong: "#0d3b2e",
+  forest: "#0b3328", onStrong: "#ffffff", onForest: "#b9d3c6", lime: "#c6f16a", onLime: "#0c2a21",
+  danger: "#b3362a", dangerSurface: "#fdeeeb", dangerBorder: "#f0c9c1", info: "#1d5fc0",
+  infoSurface: "#edf4ff", infoBorder: "#cfe0f8", infoMuted: "#48627e", chartBar: "#a9c8b8",
+  mapBackground: "#e4ece5", loadingOverlay: "#eef3f0e8",
+  elevated: "#ffffff", selection: "#ffffff", glass: "#ffffffeb", track: "#e2eae5", shadow: "#0b3328", accentText: "#0f6e4f",
+  cockpit: "#0a1512", onCockpit: "#eaf4ee", cockpitMuted: "#8aa197", cockpitLine: "#1f2e29",
 };
 export type ThemeColors = typeof light;
 const dark: ThemeColors = {
-  background: "#101a16", surface: "#17261f", text: "#edf5ed", muted: "#acc4b7", border: "#2e473c",
-  soft: "#20362a", green: "#91d9af", primary: "#91d9af", onPrimary: "#102a20", strong: "#254a3b",
-  forest: "#12392d", onStrong: "#f5fbf4", onForest: "#c6dfd0", lime: "#d8f39d", onLime: "#142d26",
-  danger: "#ffb8a7", dangerSurface: "#3c2622", dangerBorder: "#70473f", info: "#a7d3ff",
-  infoSurface: "#1a3142", infoBorder: "#34556d", infoMuted: "#bbd5e8", chartBar: "#527966",
-  mapBackground: "#21362b", loadingOverlay: "#101a16eb",
+  background: "#070c0a", surface: "#111a17", text: "#ecf5f0", muted: "#8fa39a", border: "#22302b",
+  soft: "#17231f", green: "#74dda3", primary: "#c6f16a", onPrimary: "#0b1a14", strong: "#1a2924",
+  forest: "#0e1a16", onStrong: "#f2f8f4", onForest: "#9fb7ab", lime: "#c6f16a", onLime: "#0b1a14",
+  danger: "#ff9d8c", dangerSurface: "#2c1714", dangerBorder: "#5c2d26", info: "#9ccaff",
+  infoSurface: "#142636", infoBorder: "#2b4a63", infoMuted: "#b2cce2", chartBar: "#2d4239",
+  mapBackground: "#16211d", loadingOverlay: "#070c0aeb",
+  elevated: "#18231f", selection: "#2a3a34", glass: "#111a17eb", track: "#1e2b26", shadow: "#000000", accentText: "#c6f16a",
+  cockpit: "#0a1210", onCockpit: "#eef6f1", cockpitMuted: "#7f978c", cockpitLine: "#1e2b26",
 };
 const palettes = { light, dark };
 

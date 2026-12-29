@@ -5,7 +5,7 @@ import type { User, Language } from "../../contracts/account";
 import { request } from "./api";
 import { profileDraft, profilePayload } from "./account-inputs";
 import { messages, errorText } from "./i18n";
-import { Field, Button, Notice, Card, Screen, useUI, themedStyles } from "./ui";
+import { Field, Button, Icon, Notice, Card, Screen, useUI, themedStyles } from "./ui";
 
 type Draft = ReturnType<typeof profileDraft>;
 type Key = keyof Draft;
@@ -16,7 +16,7 @@ export type ProfileSection = "profile" | "vehicle";
 export function AccountModal({ title, language, onClose, closeDisabled = false, children }: PropsWithChildren<{
   title: string; language: Language; onClose: () => void; closeDisabled?: boolean;
 }>) {
-  const { scheme } = useUI();
+  const { scheme, colors } = useUI();
   const layout = profileStyles[scheme];
   const close = language === "sq" ? "Mbyll" : "Close";
   return <Modal visible animationType="slide" onRequestClose={onClose}>
@@ -26,7 +26,7 @@ export function AccountModal({ title, language, onClose, closeDisabled = false, 
           <Text accessibilityRole="header" numberOfLines={2} style={layout.toolbarTitle}>{title}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={close} accessibilityState={{ disabled: closeDisabled }} disabled={closeDisabled}
             onPress={onClose} hitSlop={4} style={({ pressed }) => [layout.close, (pressed || closeDisabled) && { opacity: .5 }]}>
-            <Text style={layout.closeText}>{close}</Text>
+            <Icon name="close" size={18} color={colors.text}/>
           </Pressable>
         </View>
         <Screen language={language}>{children}</Screen>
@@ -169,10 +169,9 @@ export function ProfileScreen({ user, token, language, section, onUpdate, onClos
 
 const profileStyles = themedStyles(colors => StyleSheet.create({
   modal: { flex: 1, backgroundColor: colors.background },
-  toolbar: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingLeft: 16, paddingRight: 8, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface },
-  toolbarTitle: { flex: 1, fontSize: 17, fontWeight: "600", color: colors.text },
-  close: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
-  closeText: { fontSize: 15, fontWeight: "600", color: colors.green },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingLeft: 16, paddingRight: 12, paddingTop: 8, backgroundColor: colors.background },
+  toolbarTitle: { flex: 1, fontSize: 24, fontWeight: "700", letterSpacing: -.6, color: colors.text },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   group: { borderRadius: 18, backgroundColor: colors.surface, paddingHorizontal: 16 },
   item: { minHeight: 56, paddingVertical: 12, gap: 2, justifyContent: "center" },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },

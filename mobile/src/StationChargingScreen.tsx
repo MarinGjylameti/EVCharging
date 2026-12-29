@@ -6,7 +6,7 @@ import { isStationId } from "./config";
 import { messages, errorText } from "./i18n";
 import { connectorState, ownChargingSession, stationState } from "./station-data";
 import { useForegroundPoll } from "./use-foreground-poll";
-import { Button, Card, Chip, Notice, Screen, useUI, themedStyles } from "./ui";
+import { Button, Card, Chip, Icon, Notice, Screen, useUI, themedStyles } from "./ui";
 import { ChargingDiagnostics } from "./ChargingDiagnostics";
 import { ChargingProgressCard } from "./ChargingProgressCard";
 import { Simulator } from "./Simulator";
@@ -144,35 +144,42 @@ export function StationChargingScreen({ canTestSimulator, capacity, stationId, t
       }
     } finally { busyRef.current = false; if (mounted.current) setBusy(false); }
   }
+  const sessionOpen = !!shownSession && !shownSession.stoppedAt;
+  const rate = `${session?.unitPricePerKWh ?? snapshot?.station.pricePerKWh}`;
   return <Screen language={language} refresh={() => refresh()}>
-    <Pressable accessibilityRole="button" accessibilityLabel={sq ? "Kthehu te pikat" : "Back to stations"} onPress={onBack}
-      style={({ pressed }) => [layout.back, pressed && { opacity: .7 }]}>
-      <Text accessible={false} style={{ color: colors.green, fontSize: 23 }}>←</Text>
-      <Text style={{ color: colors.green, fontSize: 15, fontWeight: "600" }}>{sq ? "Pikat" : "Stations"}</Text>
-    </Pressable>
+    <View style={layout.top}>
+      <Pressable accessibilityRole="button" accessibilityLabel={sq ? "Kthehu te pikat" : "Back to stations"} onPress={onBack}
+        style={({ pressed }) => [layout.back, pressed && { opacity: .6, transform: [{ scale: .96 }] }]}>
+        <Icon name="chevronLeft" size={22} color={colors.text}/>
+      </Pressable>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text accessibilityRole="header" numberOfLines={2} style={layout.title}>{snapshot?.station.name ?? (sq ? "Pikat" : "Stations")}</Text>
+        {snapshot && <Text numberOfLines={1} style={layout.subtitle}>{snapshot.station.address} · {snapshot.station.city}</Text>}
+      </View>
+    </View>
     <Notice text={error ? errorText(new Error(error), language) : ""}/>
     {!snapshot ? <Card>{!error && <ActivityIndicator color={colors.green}/>}<Text style={styles.body}>{error ? (sq ? "Pika nuk u ngarkua. Provo përsëri ose kthehu te lista." : "The station could not be loaded. Try again or return to the list.") : t.loading}</Text><Button title={t.retry} secondary onPress={() => void refresh().catch(() => {})}/></Card> : <>
-      <View style={shownSession ? layout.activeStation : styles.card}>
-        <Text accessibilityRole="header" style={shownSession ? layout.activeStationTitle : layout.title}>{snapshot.station.name}</Text>
-        {!shownSession && <Text style={styles.body}>{snapshot.station.address} · {snapshot.station.city}</Text>}
-        {!stale && <Text style={styles.tag}>{snapshot.station.isDemo
+      <View style={layout.specs}>
+        {!stale && !sessionOpen && (snapshot.station.isDemo || snapshot.station.connectorCount <= 1) && <View style={[layout.specPill, layout.statusPill]}><View style={[layout.dot, { backgroundColor: snapshot.station.isDemo ? stationState(snapshot.station.status, language).color : connectorState(snapshot.station, connector, language).color }]}/><Text style={layout.specStrong}>{snapshot.station.isDemo
           ? stationState(snapshot.station.status, language).text
-          : `${sq ? "Lidhësi" : "Connector"} ${connector} · ${connectorState(snapshot.station, connector, language).text}`}</Text>}
-        <View style={shownSession ? styles.wrap : layout.specs}>
-          <Text style={layout.spec}>{snapshot.station.connectorType} · {snapshot.station.powerKW} kW</Text>
-          <Text style={layout.spec}>{session?.unitPricePerKWh ?? snapshot.station.pricePerKWh} {session?.currency ?? snapshot.station.currency} / kWh</Text>
-        </View>
-        {snapshot.station.isDemo && <Text style={styles.body}>{t.demoHistory}</Text>}
+          : `${sq ? "Lidhësi" : "Connector"} ${connector} · ${connectorState(snapshot.station, connector, language).text}`}</Text></View>}
+        <View style={layout.specPill}><Icon name="plug" size={15} color={colors.accentText}/><Text style={layout.spec}>{snapshot.station.connectorType} · {snapshot.station.powerKW} kW</Text></View>
+        <View style={layout.specPill}><Icon name="tag" size={15} color={colors.accentText}/><Text style={layout.spec}>{rate} {session?.currency ?? snapshot.station.currency} / kWh</Text></View>
       </View>
+      {snapshot.station.isDemo && <Text style={styles.body}>{t.demoHistory}</Text>}
       {blocker && blockerGuidance && <Card>
-        <Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{blockerGuidance.title}</Text>
+        <Text accessibilityRole="header" style={styles.section}>{blockerGuidance.title}</Text>
         <Text style={styles.label}>{blocker.stationName} · {sq ? "Lidhësi" : "Connector"} {blocker.connectorId}</Text>
         <Text style={styles.body}>{blockerGuidance.body}</Text>
         {onOpenConnection && <Button title={blockerGuidance.action} onPress={() => onOpenConnection(blocker.stationId, blocker.connectorId)}/>}
       </Card>}
       {snapshot.station.connectorCount > 1 && <View style={styles.wrap}>{Array.from({ length: snapshot.station.connectorCount }, (_, index) => {
         const number = index + 1;
-        const status = !stale && snapshot.station.connectors?.length ? ` · ${connectorState(snapshot.station, number, language).text}` : "";
+        // If the public projection lags, the open session is the current status for this connector.
+        const publicStatus = snapshot.station.connectors?.find(item => item.number === number)?.status;
+        const projectionLag = number === connector && sessionOpen && publicStatus === "Available";
+        const status = !stale && snapshot.station.connectors?.length && !projectionLag
+          ? ` · ${connectorState(snapshot.station, number, language).text}` : "";
         return <Chip key={number} disabled={busy} title={`${sq ? "Lidhësi" : "Connector"} ${number}${status}`}
           selected={connector === number} onPress={() => selectConnector(number)}/>;
       })}</View>}
@@ -188,28 +195,46 @@ export function StationChargingScreen({ canTestSimulator, capacity, stationId, t
           {!snapshot.deviceConnected && !waitingForStop && <Text style={layout.stopNote}>{sq ? "Për të ndalur, përdor komandat te karikuesi." : "Use the charger's controls to stop."}</Text>}
         </View>}/>}
       {canStart ? <View style={layout.startPanel}>
-        <Text style={styles.body}>{sq ? "Lidh makinën te ky lidhës përpara se të nisësh karikimin." : "Plug your vehicle into this connector before starting."}</Text>
+        <View style={layout.startVisual}>
+          <View style={layout.startRing}><View style={layout.startCore}><Icon name="plug" size={30} color={colors.lime}/></View></View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={layout.startTitle}>{sq ? "Gati për karikim" : "Ready to charge"}</Text>
+            <Text style={layout.startBody}>{sq ? "Lidh makinën te ky lidhës përpara se të nisësh karikimin." : "Plug your vehicle into this connector before starting."}</Text>
+          </View>
+        </View>
         <Button title={busy ? (sq ? "Duke kërkuar nisjen…" : "Requesting start…") : (sq ? "Nis karikimin" : "Start charging")} tone="accent" disabled={busy} onPress={() => void start()}/>
-      </View> : !shownSession && guidance && <Card><Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{snapshot.canConnect && waiting ? (waitingExpired ? (sq ? "Koha e pritjes përfundoi" : "Waiting time expired") : (sq ? "Në pritje të nisjes nga karikuesi" : "Waiting for the charger to start")) : guidance.title}</Text><Text style={styles.body}>{snapshot.canConnect ? (sq ? "Seanca shfaqet kur pajisja konfirmon nisjen e karikimit." : "Your session appears when the charger confirms the start.") : guidance.body}</Text>{!snapshot.canConnect && guidance.steps.map((step, index) => <View key={step} style={[styles.row, { justifyContent: "flex-start", alignItems: "flex-start" }]}><Text style={styles.tag}>{index + 1}</Text><Text style={[styles.body, { flex: 1 }]}>{step}</Text></View>)}</Card>}
+      </View> : !shownSession && guidance && <Card><Text accessibilityRole="header" style={styles.section}>{snapshot.canConnect && waiting ? (waitingExpired ? (sq ? "Koha e pritjes përfundoi" : "Waiting time expired") : (sq ? "Në pritje të nisjes nga karikuesi" : "Waiting for the charger to start")) : guidance.title}</Text><Text style={styles.body}>{snapshot.canConnect ? (sq ? "Seanca shfaqet kur pajisja konfirmon nisjen e karikimit." : "Your session appears when the charger confirms the start.") : guidance.body}</Text>{!snapshot.canConnect && guidance.steps.map((step, index) => <View key={step} style={layout.step}><Text style={layout.stepNumber}>{index + 1}</Text><Text style={[styles.body, { flex: 1 }]}>{step}</Text></View>)}</Card>}
       {snapshot.canConnect && !blocker && connector === 1 && !snapshot.inUse && (!session || session.stoppedAt) && <Button title={busy ? t.working : waiting && !waitingExpired ? (sq ? "Anulo pritjen" : "Cancel waiting") : (sq ? "Përgatit lidhjen me pikën" : "Prepare charger connection")} disabled={busy || stale} onPress={() => void connect(!!waiting && !waitingExpired)}/>}
       {!stale && <ChargingDiagnostics view={snapshot} language={language}/>}
       {canTestSimulator && snapshot.canConnect && snapshot.station.isDemo && /^SIM-\d{3}$/.test(snapshot.station.code) &&
         <Simulator token={token} language={language} station={snapshot.station} capacity={capacity} view={snapshot}/>}
-      <Text style={layout.update}>{stale ? (sq ? "Në pritje të përditësimit" : "Waiting for an update") : (sq ? `Përditësohet çdo ${pollSeconds} sekonda` : `Updates every ${pollSeconds} seconds`)}</Text>
+      <View style={layout.updateRow}><View style={[layout.dot, { backgroundColor: stale ? colors.muted : colors.green }]}/><Text style={layout.update}>{stale ? (sq ? "Në pritje të përditësimit" : "Waiting for an update") : (sq ? `Përditësohet çdo ${pollSeconds} sekonda` : `Updates every ${pollSeconds} seconds`)}</Text></View>
     </>}
   </Screen>;
 }
 
 const chargingStyles = themedStyles(colors => StyleSheet.create({
-  back: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 8, paddingRight: 14 },
-  title: { fontSize: 22, fontWeight: "700", color: colors.text },
-  activeStation: { gap: 6 },
-  activeStationTitle: { fontSize: 20, fontWeight: "700", color: colors.text },
-  specs: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
-  spec: { fontSize: 14, fontWeight: "600", color: colors.text, flexShrink: 1 },
-  startPanel: { backgroundColor: colors.soft, borderRadius: 18, padding: 16, gap: 4 },
+  top: { flexDirection: "row", alignItems: "center", gap: 12 },
+  back: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 24, fontWeight: "700", letterSpacing: -.6, color: colors.text },
+  subtitle: { fontSize: 14, color: colors.muted },
+  specs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  specPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, maxWidth: "100%" },
+  statusPill: { backgroundColor: colors.soft, borderColor: colors.soft },
+  spec: { fontSize: 13, fontWeight: "600", color: colors.text, flexShrink: 1, fontVariant: ["tabular-nums"] },
+  specStrong: { fontSize: 13, fontWeight: "700", color: colors.text, flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  startPanel: { backgroundColor: colors.cockpit, borderRadius: 28, padding: 18, gap: 16, borderWidth: 1, borderColor: colors.cockpitLine },
+  startVisual: { flexDirection: "row", alignItems: "center", gap: 16 },
+  startRing: { width: 76, height: 76, borderRadius: 38, borderWidth: 2, borderColor: colors.lime + "40", alignItems: "center", justifyContent: "center" },
+  startCore: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.lime + "1f", alignItems: "center", justifyContent: "center" },
+  startTitle: { fontSize: 19, fontWeight: "700", color: colors.onCockpit, letterSpacing: -.3 },
+  startBody: { fontSize: 14, lineHeight: 20, color: colors.cockpitMuted },
+  step: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  stepNumber: { width: 26, height: 26, borderRadius: 13, overflow: "hidden", textAlign: "center", lineHeight: 26, fontSize: 13, fontWeight: "700", backgroundColor: colors.soft, color: colors.accentText },
   stopControls: { gap: 10 },
-  stopNote: { fontSize: 13, lineHeight: 20, color: colors.onForest },
-  stopError: { fontSize: 13, lineHeight: 20, color: "#ffc1ad" },
+  stopNote: { fontSize: 13, lineHeight: 20, color: colors.cockpitMuted },
+  stopError: { fontSize: 13, lineHeight: 20, color: "#ffb4a3" },
+  updateRow: { flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center", paddingVertical: 4 },
   update: { fontSize: 12, color: colors.muted },
 }));
