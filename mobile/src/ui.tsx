@@ -1,4 +1,4 @@
-import { useRef, useState, type PropsWithChildren, type Ref } from "react";
+import { useRef, useState, type ComponentRef, type PropsWithChildren, type Ref } from "react";
 import { Image, KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, Pressable, View, type TextInputProps } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { Language } from "../../contracts/account";
@@ -36,7 +36,7 @@ export function Notice({ text, success = false }: { text: string; success?: bool
   const { styles, colors } = useUI();
   return text ? <Text accessibilityRole="alert" style={[styles.notice, success && { color: colors.green, backgroundColor: colors.soft }]}>{text}</Text> : null;
 }
-export function Screen({ children, language = "sq", refresh, scrollEnabled = true, scrollRef }: PropsWithChildren<{ language?: Language; refresh?: () => Promise<void>; scrollEnabled?: boolean; scrollRef?: Ref<ScrollView> }>) {
+export function Screen({ children, language = "sq", refresh, scrollEnabled = true, scrollRef }: PropsWithChildren<{ language?: Language; refresh?: () => Promise<void>; scrollEnabled?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>> }>) {
   const { styles, colors } = useUI();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

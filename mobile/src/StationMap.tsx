@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Animated, Linking, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import type { Language, Station } from "../../contracts/account";
 import { fromWorldPixels, pinchMapView, toWorldPixels, validCoordinates, type Coordinates, type MapView, type WorldPoint } from "../../shared/map-geometry";
@@ -18,7 +18,7 @@ export function StationMap({ stations, language, stale, selectedId, onSelect, on
   mapSession?: MapSession; location?: Coordinates | null;
 }) {
   const { colors, scheme } = useUI();
-  const sq = language === "sq", mapRef = useRef<View>(null), origin = useRef({ x: 0, y: 0 });
+  const sq = language === "sq", mapRef = useRef<ComponentRef<typeof View>>(null), origin = useRef({ x: 0, y: 0 });
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;
   const [width, setWidth] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const tileFailed = useCallback(() => setFailed(true), []);

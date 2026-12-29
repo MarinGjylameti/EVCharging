@@ -7,20 +7,14 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U plotësua drafti i përgjigjes për App Review me funksionet, shërbimet,
-  rajonet, rrjedhën e fshirjes së llogarisë dhe mungesën e IAP-ve të verifikuara
-  në aplikacion. Kredencialet demo dhe dokumentet e operatorit nuk u vendosën
-  në repo; duhen shtuar privatisht në App Store Connect kur zbatohen.
+- U përditësua aplikacioni në Expo SDK 58.1.5 dhe React Native 0.88 pas
+  mospërputhjes së raportuar nga Expo Go në iPhone. U përshtatën tipet e
+  referencave `ScrollView`, `View` dhe `WebView`, si dhe kërkesa për Node.js.
+  Skripti i APK-së pranon SDK 57 dhe 58. Testet e tij përdorin një dosje të
+  përkohshme të simuluar edhe kur migrimi vendos `TEMP` brenda projektit.
+  Kaluan kontrolli offline i varësive, TypeScript-i, 149 teste dhe eksportet
+  Hermes për iOS dhe Android. Prova me tunelin në iPhone mbetet e hapur.
 
-- U shtua dërgimi direkt i AAB-së në **Google Play → Closed testing → Alpha**
-  si draft, me EAS CLI ose me workflow-in manual të Expo. Kaluan kontrollet
-  lokale të konfigurimit për të dyja platformat, si dhe leximi i profilit EAS
-  dhe i workflow-it. Dërgimi kërkon lidhjen e çelësit Google me Expo.
-
-- U shtuan rregulla në `.gitignore` dhe `.easignore` për një skedar lokal.
-  Rregulli i EAS e përjashton nga arkivi edhe kur Git e ka në indeks.
-  Kontrolli i konfigurimit iOS dhe TypeScript kaluan. EAS CLI nuk arriti të
-  lidhej me Expo nga ky mjedis, ndaj nuk u nis build i ri.
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
 - Gjeneratori i pamjeve për App Store nxjerr edhe katër ilustrime për iPad 13″.
@@ -101,6 +95,20 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-29
+
+### `370dc8a` — Update CHANGELOG and README for App Review process and demo credentials
+
+- U plotësua drafti i përgjigjes për App Review me funksionet, shërbimet,
+  rajonet, rrjedhën e fshirjes së llogarisë dhe mungesën e IAP-ve të verifikuara
+  në aplikacion. Kredencialet demo dhe dokumentet e operatorit duhen shtuar
+  privatisht në App Store Connect kur zbatohen.
+
+### `460fdec` — Add rules to .gitignore and .easignore for local file exclusion
+
+- U përjashtua një skedar lokal nga Git dhe arkivi i EAS. U shtua dërgimi i AAB-së
+  si draft në **Google Play → Closed testing → Alpha**, me profilin e dërgimit
+  production dhe workflow-in manual të Expo. Kaluan kontrollet lokale të
+  konfigurimit për të dyja platformat dhe TypeScript.
 
 ### `850e8d9` — Add remote stop functionality and enhance theme management
 

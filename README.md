@@ -42,32 +42,23 @@ Keep the override until Next's dependency no longer needs it, and rerun
 
 ### Preview on a physical phone
 
-The project now uses Expo SDK 57, matching the reported iPhone's Expo Go version.
-The user confirmed that it opens on that iPhone. Full TypeScript, 115 local tests
-and Hermes exports for iOS/Android pass on SDK 57. Exports are JavaScript/native
-bytecode bundles, not signed APK/IPA files or complete physical-device tests.
+On 2026-12-29, the iPhone reported that Expo Go requires SDK 58. The mobile app
+uses Expo SDK 58 and React Native 0.88. Use Node.js 22.13 or later on the 22.x
+line, or a version listed in `mobile/package.json`. Expo's default WebSocket
+tunnel requires an Expo account signed in to the CLI.
+[Expo SDK 58 release notes](https://expo.dev/changelog/sdk-58)
 
-From `mobile/`, run `npm run upgrade:expo-go` in a terminal with npm access. This
-targets SDK 57 explicitly, upgrades through 55 and 56, checks dependency versions,
-runs TypeScript and mobile tests after each step, then exports iOS and Android.
-It backs up the dependency files under the ignored `.local/` directory, first
-finishes alignment/checks for an interrupted SDK, and stops at the first failure.
-The date picker plugin is explicitly registered in the dynamic Expo config.
-The TypeScript config includes Node types for the build configuration; native
-sources use the current React Native style API. Compiler temporary files stay
-under `.local/mobile-build-tmp` to avoid Windows temporary-directory write errors.
-`npm run upgrade:expo-go -- --plan` only prints the steps.
-A failed migration may leave dependency changes that need inspection. The
-current checkout has already completed the migration; it need not be repeated.
+From `mobile/`, run `npm run upgrade:expo-go -- --start` in a terminal with npm
+access. The command backs up the dependency files under the ignored `.local/`
+directory, aligns dependencies at each SDK through 58, runs TypeScript and mobile
+tests, and exports both native platforms. It opens the tunnel after these checks
+pass. Compiler temporary files stay under `.local/mobile-build-tmp`.
+`npm run upgrade:expo-go -- --plan` prints the steps without running them. If the
+upgrade stops, inspect the reported failure before resuming from the installed SDK.
 
-Set `EXPO_PUBLIC_API_BASE_URL` to an API the phone can reach before running
-`npm run upgrade:expo-go -- --start` to open the tunnel only after the whole
-upgrade and its checks succeed. Alternatively, after a successful upgrade run
-`npm run start:tunnel`. This explicitly selects Expo Go
-and clears Metro's cache. The required ngrok package is a local development
-dependency. Keep the terminal running while using the QR shown by Expo. The
-tunnel serves Metro; it does not expose the API automatically. Expo Go is a UI
-preview, not verification of push delivery or a signed app build.
+Set `EXPO_PUBLIC_API_BASE_URL` to an API the phone can reach. On subsequent runs,
+use `npm run start:tunnel`, keep the terminal open, and scan the QR with the iPhone
+camera. The tunnel serves Metro. Use a signed build to verify push delivery.
 
 ### Android APK for a colleague
 

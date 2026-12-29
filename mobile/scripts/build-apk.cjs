@@ -18,7 +18,7 @@ if (args.length) {
     console.error("Usage: npm run build:apk [-- --plan]");
     process.exit(1);
   }
-  console.log("Check SDK 57, TypeScript and mobile tests → install EAS CLI locally if needed → create/link the EVCharging Expo project → validate the UI-preview configuration → export Android → run the signed internal APK build. EAS stages its archive in the system temporary directory, outside the repository (override with EVCHARGING_EAS_TEMP_DIR). No store submission, commit or push. EAS supplies the real download link after success.");
+  console.log("Check Expo SDK, TypeScript and mobile tests → install EAS CLI locally if needed → create/link the EVCharging Expo project → validate the UI-preview configuration → export Android → run the signed internal APK build. EAS stages its archive in the system temporary directory, outside the repository (override with EVCHARGING_EAS_TEMP_DIR). No store submission, commit or push. EAS supplies the real download link after success.");
   process.exit(0);
 }
 
@@ -46,7 +46,8 @@ try {
     throw new Error("EAS temporary directory must be outside the repository. Set EVCHARGING_EAS_TEMP_DIR to an existing external directory.");
   easTemp = actual;
   const expo = JSON.parse(readFileSync(join(root, "node_modules/expo/package.json"), "utf8"));
-  if (!expo.version.startsWith("57.")) throw new Error("Finish npm run upgrade:expo-go before building this APK.");
+  const sdk = expo.version.split(".")[0];
+  if (!["57", "58"].includes(sdk)) throw new Error("Finish npm run upgrade:expo-go before building this APK.");
   mkdirSync(temp, { recursive: true });
   run("Check TypeScript", join(root, "node_modules/typescript/bin/tsc"), ["--noEmit"]);
   run("Run mobile tests", "--test", readdirSync(join(root, "tests")).filter(name => name.endsWith(".test.mjs")).sort().map(name => join(root, "tests", name)));
@@ -62,7 +63,7 @@ try {
     const init = join(local, "evcharging-eas-init");
     const appFile = join(init, "app.json");
     mkdirSync(init, { recursive: true });
-    if (!existsSync(appFile)) writeFileSync(appFile, JSON.stringify({ expo: { name: "greencharge", slug: "evcharging", version: require("../package.json").version, sdkVersion: "57.0.0" } }, null, 2) + "\n");
+    if (!existsSync(appFile)) writeFileSync(appFile, JSON.stringify({ expo: { name: "greencharge", slug: "evcharging", version: require("../package.json").version, sdkVersion: `${sdk}.0.0` } }, null, 2) + "\n");
     const app = JSON.parse(readFileSync(appFile, "utf8"));
     if (app.expo?.slug !== "evcharging") throw new Error("The initialization folder belongs to a different Expo project.");
     if (!existsSync(join(init, "package.json"))) writeFileSync(join(init, "package.json"), JSON.stringify({ name: "evcharging-project-init", private: true }, null, 2) + "\n");

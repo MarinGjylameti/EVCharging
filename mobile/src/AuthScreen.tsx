@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ScrollView } from "react-native";
 import type { Language, AuthResult } from "../../contracts/account";
 import { request } from "./api";
@@ -17,7 +17,7 @@ export function AuthScreen({ language, setLanguage, onAuthenticated, onOpenWorks
   const [firstName, setFirstName] = useState(""), [lastName, setLastName] = useState(""), [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false), [warming, setWarming] = useState(false), [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (Platform.OS !== "android") return;

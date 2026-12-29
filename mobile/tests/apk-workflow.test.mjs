@@ -9,17 +9,20 @@ const required = createRequire(import.meta.url);
 const source = readFileSync(new URL("../scripts/build-apk.cjs", import.meta.url), "utf8");
 const id = "11111111-2222-3333-4444-555555555555";
 const settings = JSON.parse(readFileSync(new URL("../eas.json", import.meta.url), "utf8"));
+const systemTemp = fileURLToPath(new URL("../../../mock-system-temp/", import.meta.url));
 
-function workflow({ linked = "", fail = "", returnedId = id, returnedSlug = "evcharging", plan = false, tempPath, realTempPath } = {}) {
+function workflow({ linked = "", fail = "", returnedId = id, returnedSlug = "evcharging", plan = false, tempPath, realTempPath, expoVersion = "57.0.30" } = {}) {
   const commands = [], writes = [], errors = [], files = new Map();
   const process = { argv: ["node", "build-apk.cjs", ...(plan ? ["--plan"] : [])], execPath: "node", env: { npm_execpath: "npm-cli.js", ...(tempPath ? { EVCHARGING_EAS_TEMP_DIR: tempPath } : {}) }, exitCode: undefined, exit: code => { throw { exit: code }; } };
   const dependencies = {
     "../config/project-link.cjs": { linkedProjectId: () => linked },
     "../config/build-environment.cjs": required("../config/build-environment.cjs"),
+    // The migration runs these tests with the host's TEMP inside the repository.
+    "node:os": { tmpdir: () => systemTemp },
     "node:fs": {
       realpathSync: path => path === tempPath && realTempPath ? realTempPath : path,
       existsSync: path => files.has(path),
-      readFileSync: path => path.replaceAll("\\", "/").endsWith("expo/package.json") ? JSON.stringify({ version: "57.0.30" }) : path.endsWith("eas.json") ? JSON.stringify(settings) : files.get(path),
+      readFileSync: path => path.replaceAll("\\", "/").endsWith("expo/package.json") ? JSON.stringify({ version: expoVersion }) : path.endsWith("eas.json") ? JSON.stringify(settings) : files.get(path),
       mkdirSync: path => writes.push({ path, directory: true }),
       writeFileSync: (path, text, options) => { files.set(path, text); writes.push({ path, text, options }); },
       readdirSync: () => ["api.test.mjs", "helpers"],
@@ -47,8 +50,10 @@ function workflow({ linked = "", fail = "", returnedId = id, returnedSlug = "evc
 }
 
 test("APK creation saves only EAS's returned project ID and builds the internal profile after checks", () => {
-  const result = workflow();
+  const result = workflow({ expoVersion: "58.0.0" });
   assert.equal(result.exitCode, undefined, result.errors.join("\n"));
+  const app = result.writes.find(item => item.path.endsWith("app.json"));
+  assert.equal(JSON.parse(app.text).expo.sdkVersion, "58.0.0");
   const saved = result.writes.find(item => item.path.endsWith("eas-project.json"));
   assert.equal(JSON.parse(saved.text).projectId, id); assert.equal(saved.options.flag, "wx");
   assert.ok(result.commands[0].args[0].includes("typescript"));

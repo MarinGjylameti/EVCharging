@@ -42,7 +42,7 @@ test("resuming an interrupted SDK first aligns and verifies it before advancing 
   assert.equal(result.exitCode, undefined);
   assert.deepEqual(Array.from(result.commands[0]), ["node_modules/expo/bin/cli", "install", "--fix"]);
   const upgrades = result.commands.flat().filter(arg => arg.startsWith("expo@"));
-  assert.deepEqual(upgrades, ["expo@^56.0.0", "expo@^57.0.0"]);
+  assert.deepEqual(upgrades, ["expo@^56.0.0", "expo@^57.0.0", "expo@^58.0.0"]);
   assert.ok(result.commands[2][0].includes("typescript"));
   assert.ok(result.commands.at(-2).includes("export"));
   assert.ok(result.commands.at(-1).includes("--tunnel"));

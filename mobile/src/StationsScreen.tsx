@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View, type ScrollView } from "react-native";
 import type { Language, Station } from "../../contracts/account";
 import { messages, errorText } from "./i18n";
@@ -29,7 +29,7 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null), detailY = useRef<number | null>(null), pendingReveal = useRef(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null), detailY = useRef<number | null>(null), pendingReveal = useRef(false);
   const navigating = useRef(false);
   const cities = useMemo(() => [...new Set(stations.filter(item => !item.isArchived).map(item => item.city))].sort(), [stations]);
   const shown = useMemo(() => selectStations(stations, city, availableOnly, power), [stations, city, availableOnly, power]);

@@ -6,7 +6,7 @@ const { spawnSync } = require("node:child_process");
 const root = resolve(__dirname, "..");
 const local = resolve(root, "../.local");
 const temp = join(local, "mobile-build-tmp");
-const target = 57;
+const target = 58;
 const args = process.argv.slice(2);
 const plan = args.includes("--plan");
 const start = args.includes("--start");
@@ -59,7 +59,7 @@ try {
   console.log(`Expo Go compatibility: SDK ${current} → ${target}${plan ? " (plan only; no changes)" : ""}`);
   if (!plan) {
     mkdirSync(temp, { recursive: true });
-    const backup = join(local, `mobile-before-sdk57-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+    const backup = join(local, `mobile-before-sdk${target}-${new Date().toISOString().replace(/[:.]/g, "-")}`);
     mkdirSync(backup, { recursive: true });
     for (const name of ["package.json", "package-lock.json"]) {
       if (existsSync(join(root, name))) copyFileSync(join(root, name), join(backup, name));
@@ -75,8 +75,8 @@ try {
     if (!plan && installedSdk() !== sdk) throw new Error(`Expected installed Expo SDK ${sdk}; stopping.`);
     verify();
   }
-  run("Export both native platforms", "node_modules/expo/bin/cli", "export", "--platform", "all", "--output-dir", join(local, "mobile-sdk57-export"));
-  if (!plan) console.log("\nSDK 57 checks passed. Export is not an APK or a physical-device test.");
+  run("Export both native platforms", "node_modules/expo/bin/cli", "export", "--platform", "all", "--output-dir", join(local, `mobile-sdk${target}-export`));
+  if (!plan) console.log(`\nSDK ${target} checks passed. Test the app on your device after the tunnel starts.`);
   if (start) run("Start Expo Go tunnel after all checks pass", "node_modules/expo/bin/cli", "start", "--go", "--tunnel", "--clear");
   else if (!plan) console.log("Set EXPO_PUBLIC_API_BASE_URL to the reachable API, then run npm run start:tunnel.");
 } catch (error) {

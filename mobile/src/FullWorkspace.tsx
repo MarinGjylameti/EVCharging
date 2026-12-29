@@ -14,7 +14,8 @@ export function FullWorkspace({ origin, language, onClose }: { origin: string; l
   const panel = panelStyles[scheme];
   const sq = language === "sq";
   const startPage = `${origin}/dashboard`;
-  const view = useRef<WebView>(null);
+  // WebView 14 defaults its additional props to undefined, which collapses the prop intersection to never.
+  const view = useRef<WebView<unknown>>(null);
   const cursor = useRef({ url: startPage, canGoBack: false });
   const sharing = useRef(false);
   const locating = useRef<ReturnType<typeof readForegroundLocation> | null>(null);
@@ -78,7 +79,7 @@ export function FullWorkspace({ origin, language, onClose }: { origin: string; l
         </Pressable>
       </View>
       <View style={styles.screen}>
-        <WebView key={instance} ref={view} source={{ uri: startPage }} style={styles.screen}
+        <WebView<unknown> key={instance} ref={view} source={{ uri: startPage }} style={styles.screen}
           originWhitelist={["*"]} incognito mixedContentMode="never" allowFileAccess={false} thirdPartyCookiesEnabled={false}
           injectedJavaScriptBeforeContentLoaded={browserScript} injectedJavaScript={browserScript}
           onShouldStartLoadWithRequest={({ url }) => {
