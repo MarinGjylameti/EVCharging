@@ -7,43 +7,8 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U krye auditimi i paritetit funksional web–mobile për Driver, Admin dhe
-  Superadmin (kod statik, pa pajisje). Mobile mbulon pothuajse gjithçka të web-it;
-  web përdor edhe SSE, ndërsa mobile rifreskon periodikisht në plan të parë.
-  Paneli mobile i administrimit tani bllokon ruajtjen kur serveri ka një version
-  më të ri dhe ofron ngarkimin e tij, Admin sheh koordinatat e vendndodhjeve vetëm
-  për lexim, analitika shfaq periudhën e krahasimit dhe shënimin e atribuimit,
-  dhe pajisja jep udhëzim për lidhësit e paregjistruar. U shtuan 2 teste; kaluan
-  178 teste mobile, TypeScript, 222 teste web dhe 360 teste backend (18 teste
-  PostgreSQL u anashkaluan pa bazë të dhënash).
-- Mobile u ridizenjua sipas drejtimit vizual Voltway (harta, kërkimi,
-  navigimi, hyrja, llogaria, tema e çelët) dhe Electra (karikimi aktiv,
-  bateria, metrikat live, statistikat, tema e errët). U shtua një sistem i
-  përbashkët dizajni: paleta të reja light/dark, ikona të vizatuara me View
-  pa varësi të reja native, primitivë të rinj (`IconButton`, `Avatar`,
-  `Group`, `Row`, `Segmented`, `SectionHeader`) dhe forma/butona të rinj.
-- Koka e aplikacionit ka përshëndetje sipas orës dhe zile të rrumbullakët;
-  navigimi poshtë është kapsulë lundruese me skedën aktive në lime.
-- Harta e drejtuesit nuk zë më gjithë ekranin: shfaqet si kartë e
-  rrumbullakët me kërkim/filtra lundrues, shenja në formë pike, kontrolle të
-  rrumbullakëta dhe listë kartash poshtë. Detajet e pikës hapen në fletë me
-  pllaka specifikimesh dhe rreshta lidhësish.
-- Karikimi ka kokpit të errët me përqindje të madhe, bateri me qeliza,
-  pikë live që pulson, metrika në pllaka dhe rrëshqitës të ri për ndalim.
-  Historiku ka kartë statistikash të errët me grafik lime.
-- Hyrja/regjistrimi, llogaria, njoftimet, shkurtorja e seancës aktive,
-  paneli i administratorit, raportet, menaxhimi i pikave dhe auditimi u
-  përshtatën me të njëjtin sistem. Funksionaliteti, API-të dhe lejet sipas
-  rolit mbetën të pandryshuara.
-- Validimi: kaluan 175 teste mobile dhe kontrolli TypeScript; ekranet u
-  renderuan dhe u kontrolluan vizualisht lokalisht (light/dark, 320/390 px).
-  Pamjet përdorën komponentët me të dhëna prove. Pajisjet reale, gjestet,
-  animacionet dhe tastiera nuk u verifikuan.
-
-- Komanda e ndalimit shfaqet përpara metrikave dytësore. Lidhësi me seancë
-  të hapur nuk shfaqet si i lirë kur statusi publik vonohet. Kthimi nga
-  njoftimet ruan lidhësin e hapur. Etiketat e panelit mund të kalojnë në
-  rreshtin tjetër në ekran të ngushtë ose me tekst të zmadhuar.
+- U rrit versioni i GreenCharge mobile në `0.1.4` për Android dhe iOS.
+  U verifikuan versioni në konfigurimin Expo dhe kontrollet lokale për të dyja platformat.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -125,6 +90,46 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-29
+
+### `1047e15` — Update UI components for improved accessibility and visual consistency in navigation and charging screens
+
+- U krye auditimi i paritetit funksional web–mobile për Driver, Admin dhe
+  Superadmin (kod statik, pa pajisje). Mobile mbulon pothuajse gjithçka të web-it;
+  web përdor edhe SSE, ndërsa mobile rifreskon periodikisht në plan të parë.
+  Paneli mobile i administrimit tani bllokon ruajtjen kur serveri ka një version
+  më të ri dhe ofron ngarkimin e tij, Admin sheh koordinatat e vendndodhjeve vetëm
+  për lexim, analitika shfaq periudhën e krahasimit dhe shënimin e atribuimit,
+  dhe pajisja jep udhëzim për lidhësit e paregjistruar. U shtuan 2 teste; kaluan
+  178 teste mobile, TypeScript, 222 teste web dhe 360 teste backend (18 teste
+  PostgreSQL u anashkaluan pa bazë të dhënash).
+- Mobile u ridizenjua sipas drejtimit vizual Voltway (harta, kërkimi,
+  navigimi, hyrja, llogaria, tema e çelët) dhe Electra (karikimi aktiv,
+  bateria, metrikat live, statistikat, tema e errët). U shtua një sistem i
+  përbashkët dizajni: paleta të reja light/dark, ikona të vizatuara me View
+  pa varësi të reja native, primitivë të rinj (`IconButton`, `Avatar`,
+  `Group`, `Row`, `Segmented`, `SectionHeader`) dhe forma/butona të rinj.
+- Koka e aplikacionit ka përshëndetje sipas orës dhe zile të rrumbullakët;
+  navigimi poshtë është kapsulë lundruese me skedën aktive në lime.
+- Harta e drejtuesit nuk zë më gjithë ekranin: shfaqet si kartë e
+  rrumbullakët me kërkim/filtra lundrues, shenja në formë pike, kontrolle të
+  rrumbullakëta dhe listë kartash poshtë. Detajet e pikës hapen në fletë me
+  pllaka specifikimesh dhe rreshta lidhësish.
+- Karikimi ka kokpit të errët me përqindje të madhe, bateri me qeliza,
+  pikë live që pulson, metrika në pllaka dhe rrëshqitës të ri për ndalim.
+  Historiku ka kartë statistikash të errët me grafik lime.
+- Hyrja/regjistrimi, llogaria, njoftimet, shkurtorja e seancës aktive,
+  paneli i administratorit, raportet, menaxhimi i pikave dhe auditimi u
+  përshtatën me të njëjtin sistem. Funksionaliteti, API-të dhe lejet sipas
+  rolit mbetën të pandryshuara.
+- Validimi: kaluan 175 teste mobile dhe kontrolli TypeScript; ekranet u
+  renderuan dhe u kontrolluan vizualisht lokalisht (light/dark, 320/390 px).
+  Pamjet përdorën komponentët me të dhëna prove. Pajisjet reale, gjestet,
+  animacionet dhe tastiera nuk u verifikuan.
+
+- Komanda e ndalimit shfaqet përpara metrikave dytësore. Lidhësi me seancë
+  të hapur nuk shfaqet si i lirë kur statusi publik vonohet. Kthimi nga
+  njoftimet ruan lidhësin e hapur. Etiketat e panelit mund të kalojnë në
+  rreshtin tjetër në ekran të ngushtë ose me tekst të zmadhuar.
 
 ### `3b3bf87` — Update CHANGELOG to document mobile UI redesign, registration enhancements, and new account features
 
