@@ -142,20 +142,13 @@ privacy/deletion pages, Firebase for Android push and Apple signing/APNs for iOS
 
 ### Station map, navigation and notification dates
 
-The mobile Stations screen opens on the embedded map, with a compact Map/List
-switch and a Filters button. City, availability and charger-rating filters start
-collapsed and retain applied choices when hidden. Both views use the same filters.
-In List, all station details remain visible. With multiple results, action buttons
-start hidden; tapping a card reveals only its Open charging / Open in Maps buttons,
-and selecting another card collapses the previous one. Tapping the same card
-collapses it again. With one result (including after filtering), its actions are
-visible immediately. A chevron and expanded accessibility state identify the
-collapsible cards; action buttons remain separate from the card's toggle target.
-Tapping a marker highlights it and reveals its details below the map: status,
-address, connectors, power, tariff, Open charging and Open in Maps. A single
-station shows its details automatically; the user can close the card. Opening
-charging enters the existing connection/session screen; it does not start energy
-transfer. The map reuses the web's OpenStreetMap tiles and shared projection
+The Stations screen opens on an edge-to-edge map with a compact Map/List
+switch and QR action on supported devices. Search matches station, address,
+city, code or connector type. City, availability and charger-rating filters
+stay applied across views. Tap a marker or list row for a native sheet with
+station details, tariff, navigation and individual connector choices. Opening
+charging enters the existing session screen.
+The map reuses the web's OpenStreetMap tiles and shared projection
 math, with dragging, pinch/zoom controls, visible attribution and a list fallback
 when tiles fail. Only visible tiles are requested, with an application User-Agent
 and the native image cache; no map API key is required.
@@ -190,17 +183,17 @@ Release/cancel retains the final view and restores page scrolling. Web retains i
 existing default zoom limits. These changes do not establish a measured device FPS.
 
 Mobile markers use stronger green/blue/orange/red/purple status colors, a separate
-gray unknown status, and a compact legend. Stale status remains visibly historical.
+gray unknown status and distinct symbols. Stale status remains visibly historical.
 Both web and mobile keep remaining-time labels off the map to avoid overlapping
 pins. Selecting a charging station shows its public remaining-time estimate in the
-details card; expanded mobile list cards show it too. Web/native share forecast
+details sheet. Web/native share forecast
 expiry rules. Stale, missing or expired estimates show a waiting message, never an
 invented countdown or another driver's private charging data. The connector number
 and estimate source are shown; completing a charge does not guarantee a free connector.
 
-The bottom navigation retains the same three destinations with drawn icons, a rounded
-white bar and a dark green selected tab. It stays inside the safe area and the normal
-layout, including when the active-charging shortcut is visible.
+The role-based navigation stays inside the safe area and the normal layout,
+including when an active-session shortcut is visible. The bell counts new arrivals
+since the current login. The API has no persistent unread state.
 
 Validation: mobile/web TypeScript, 97 mobile tests, 37 focused web tests, native
 permission introspection and Hermes exports for both platforms passed. Native APIs
@@ -220,10 +213,9 @@ including daylight-saving changes. Charging start timestamps also use 24 hours.
 
 ### Mobile charging progress
 
-iOS and Android share the charging card: a green battery banner, large reported
-percentage, accessible progress bar, estimated time to full, and energy/power/
-cost/duration metrics. The layout wraps on narrow screens and larger text. The
-current charge appears before the station specifications. Back navigation uses
+iOS and Android share a charging card with an accessible battery meter when a
+valid level is available. Otherwise, energy delivered is the main metric. The
+card also shows power, cost, duration and ETA when the API provides the data. The layout wraps on narrow screens and larger text. A short station header identifies the current charger, connector and tariff. Back navigation uses
 a compact arrow/text control with a 44-point minimum touch height. The visual hierarchy
 draws on the existing web screen and [ChargePoint's app examples](https://www.chargepoint.com/drivers/mobile).
 
@@ -244,14 +236,11 @@ unavailable while disconnected. Session time includes pauses and disconnected
 waiting until the device confirms the stop; a ticking duration does not imply
 that energy is still transferring.
 
-Return to charging appears above the mobile tabs only for the signed-in driver's
-open sessions currently reported as Charging, and opens their exact connector.
-It is hidden on that connector's detail screen, during pauses, disconnections,
-faults or failed refreshes, and after completion. It reappears when fresh data
-confirms charging again. The authenticated session list refreshes every 15 seconds
-in the foreground and immediately on foreground return. When the charging screen
-confirms completion on its own poll, it removes the shortcut immediately; a slower
-list response cannot restore it. Account changes clear all session data.
+Open sessions appear above the mobile tabs with their exact connectors. A paused,
+disconnected or stale session stays reachable with a status-appropriate label.
+The shortcut hides on the same connector and disappears when the charging screen
+confirms completion. Foreground polling also refreshes immediately on resume.
+Changing the signed-in account clears the previous account's session data.
 
 Validation: mobile/web TypeScript, 82 mobile tests, 32 focused web charging tests,
 and both Hermes exports passed. Native UI tests use simulated platform modules;
@@ -284,26 +273,35 @@ See [CHANGELOG.md](CHANGELOG.md) for the change history.
 ## Mobile appearance and language
 
 GreenCharge opens in Albanian on a fresh install and uses the account language
-after sign-in. **Llogaria → Cilësimet → Pamja** offers a light theme, a dark
+after sign-in. **Llogaria → Preferencat → Pamja** offers a light theme, a dark
 theme and **Auto**. The phone stores this choice locally. Auto releases the
 native appearance override and applies device changes without restarting the
 app. iOS uses automatic appearance in the Expo configuration. The Android
 config plugin sets the AppCompat DayNight theme and the activity handles
 `uiMode` changes.
 
-## Mobile scope and store readiness — 18 October 2026
+## Native mobile workflow and web parity
 
-Phase 1 remains monitoring, station administration, personal history, profile and
-notifications. The Driver uses the Expo app or Driver web portal; Admin and
-Superadmin use the responsive web workspace. Electronic payments, wallet,
-subscriptions and remote start/stop are not added by this mobile refinement.
+| Role | Native screens and permissions |
+| --- | --- |
+| Driver | Station map and list, search and filters, connector details, QR labels, charging and live readings, personal history and charts, notifications, profile, vehicle, preferences, password and account deletion. The automatic simulator is visible only on authorized demo stations. |
+| Admin | Dashboard and analytics, scoped station and device management, location directory, session and map monitoring, tariffs and audit history, notifications and account settings. Charging monitor controls remain read-only. |
+| Superadmin | Admin screens plus location editing, driver card management, device assignment, administrator accounts and permissions, and live and stored application logs. |
 
-The phone station editor now opens separately from the station list, with a back
-action and a warning before discarding edits. Session rows become labelled cards
-on phones; filters are expandable. Web and native Driver views share guidance for
-offline, unavailable, occupied and card-linked chargers. A station view does not
-claim a charging session. The native charge uses its saved session tariff, and
-declining push permission does not interrupt normal monitoring.
+One sign-in uses the role from the API. The backend enforces both role and
+station scope. Driver and operator mobile screens refresh in the foreground.
+The web also uses server-sent events for its charging and operations views.
+The current backend has one role per account and no password-recovery endpoint.
+Public legal pages and turn-by-turn directions still open externally.
+
+iOS QR uses VisionKit on compatible devices. Android keeps Google Code Scanner.
+Both require the corresponding GreenCharge native module, so Expo Go does not
+exercise the scanner. Use a signed-in test account and a non-production charger
+or simulator to verify QR, connection and start/stop. The simulator uses the API
+origin for its WebSocket. The web deployment can configure a separate simulator
+origin.
+
+## Store readiness
 
 The web app provides `/privacy` and `/account-deletion`. To publish the privacy
 policy, configure the following web runtime variables with client-approved values:
@@ -315,13 +313,13 @@ EVCHARGING_PRIVACY_RETENTION=
 ```
 
 Use the client's legal name, monitored privacy email, and approved retention and
-deletion disclosure. Drivers can delete their account from mobile Settings or
+deletion disclosure. Drivers can delete their account from mobile Account or
 by signing in at `/account-deletion` in the browser. The current password and
 confirmation are required. An active charge must finish first. The operation
 removes credentials, sessions, devices and notifications. Charging history
 retains the station, times, energy, tariff and cost with no driver reference.
-Admin accounts are managed by the operator. Apply the database migration and
-deploy the API before publishing the updated web and Android clients.
+Admin accounts are managed by the operator. Publish the registration audit update
+before distributing a mobile build that sends the accepted policy version.
 
 After verifying both deployed pages, configure their public HTTPS URLs in the
 mobile build environment:
@@ -332,8 +330,10 @@ EXPO_PUBLIC_ACCOUNT_DELETION_URL=
 ```
 
 Use public HTTPS pages without user identifiers, tokens or credentials. Privacy
-is accessible before login and in Settings. The in-app deletion flow is under
-**Account → Settings → Privacy and account → Delete account** and asks for the
+is accessible before login and in Account. Registration requires acceptance, with
+an independent link to the policy. Update the API and mobile revision together
+when the published policy changes. The current revision is `47ab986`.
+The in-app deletion flow is under **Account → Privacy and security → Delete account** and asks for the
 current password and confirmation. Keep `/account-deletion` as the public web
 deletion URL and verify both flows with separate test accounts. Production configuration
 rejects missing/invalid pages; internal preview builds remain available for hardware
@@ -396,9 +396,8 @@ the app version before attaching the build.
   Use a disposable account for deletion. Capture App Store screenshots from
   the running app, prioritizing map, connector, charging and history screens.
 - Use a separate, working Driver demo account with sample charging history on
-  the API used by the submitted build. If the Full workspace is present,
-  describe the roles reviewers can access and provide test credentials for each
-  relevant role in App Review Information. Keep credentials out of the repo.
+  the API used by the submitted build. Describe the native roles reviewers can
+  access and provide test credentials for each relevant role in App Review Information. Keep credentials out of the repo.
 - Document the physical equipment needed to start and stop a live charge. If
   the reviewer needs the charger to exercise the flow, add companion footage
   showing the iPhone interacting with the real equipment. [Review information](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/)

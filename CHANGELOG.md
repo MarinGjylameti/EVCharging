@@ -7,13 +7,18 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U përditësua aplikacioni në Expo SDK 58.1.5 dhe React Native 0.88 pas
-  mospërputhjes së raportuar nga Expo Go në iPhone. U përshtatën tipet e
-  referencave `ScrollView`, `View` dhe `WebView`, si dhe kërkesa për Node.js.
-  Skripti i APK-së pranon SDK 57 dhe 58. Testet e tij përdorin një dosje të
-  përkohshme të simuluar edhe kur migrimi vendos `TEMP` brenda projektit.
-  Kaluan kontrolli offline i varësive, TypeScript-i, 149 teste dhe eksportet
-  Hermes për iOS dhe Android. Prova me tunelin në iPhone mbetet e hapur.
+- GreenCharge mobile përdor një hyrje për Driver, Admin dhe Superadmin.
+  Administrimi, seancat, analitika, tarifat, auditimi dhe monitorimi hapen në
+  ekrane native. Listat e drejtuesve, lejet e administratorëve, caktimi i
+  pajisjeve dhe regjistrat mbeten të kufizuara sipas autorizimit të serverit.
+- Harta zë hapësirën kryesore. U shtuan kërkimi, filtrat kompaktë, shenjat
+  sipas gjendjes, detajet e lidhësit, kthimi te seanca aktive dhe skanimi QR
+  për iOS të mbështetur. Karikimi ruan tarifën e seancës dhe shfaq vetëm
+  matjet e disponueshme. Raportet diagnostike dhe etiketat QR ndahen nga telefoni.
+- Hyrja, regjistrimi, historiku dhe llogaria përdorin të njëjtat komponente
+  për format, tastierën, fjalëkalimet dhe mesazhet. Regjistrimi mobile kërkon
+  pranimin e politikës së privatësisë. API-ja ruan versionin e pranuar në
+  auditimin ekzistues kur klienti e dërgon. Klientët e vjetër mbeten të pajtueshëm.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -95,6 +100,16 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-29
+
+### `ffd070e` — Expo Go configuration
+
+- U përditësua aplikacioni në Expo SDK 58.1.5 dhe React Native 0.88 pas
+  mospërputhjes së raportuar nga Expo Go në iPhone. U përshtatën tipet e
+  referencave `ScrollView`, `View` dhe `WebView`, si dhe kërkesa për Node.js.
+  Skripti i APK-së pranon SDK 57 dhe 58. Testet e tij përdorin një dosje të
+  përkohshme të simuluar edhe kur migrimi vendos `TEMP` brenda projektit.
+  Kaluan kontrolli offline i varësive, TypeScript-i, 149 teste dhe eksportet
+  Hermes për iOS dhe Android. Prova me tunelin në iPhone mbetet e hapur.
 
 ### `370dc8a` — Update CHANGELOG and README for App Review process and demo credentials
 
