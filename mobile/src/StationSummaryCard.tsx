@@ -5,46 +5,60 @@ import { messages } from "./i18n";
 import { StationAvailability } from "./StationAvailability";
 import { Button, useUI, themedStyles } from "./ui";
 
-export function StationSummaryCard({ station, language, stale, onOpen, onNavigate, onClose, actionsVisible = true, onToggleActions }: {
-  station: Station; language: Language; stale: boolean; onOpen: (connector: number) => void; onNavigate: () => void; onClose?: () => void;
-  actionsVisible?: boolean; onToggleActions?: () => void;
-}) {
+type SummaryProps = { station: Station; distance?: string; language: Language; stale: boolean };
+type Actions = { onOpen: (connector: number) => void; onNavigate: () => void; onClose: () => void; readOnly?: boolean };
+
+export function StationSummaryCard(props: SummaryProps | (SummaryProps & Actions)) {
+  const { station, distance, language, stale } = props;
+  const actions = "onOpen" in props ? props : null;
   const { styles, colors, scheme } = useUI();
   const layout = summaryStyles[scheme];
   const sq = language === "sq", t = messages[language], status = stationSummaryState(station, language);
   const multiple = !station.isDemo && station.connectorCount > 1;
+  if (!actions) return <View style={styles.card}>
+    <View style={styles.row}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[styles.label, { fontSize: 17 }]}>{station.name}</Text>
+        <Text style={styles.body}>{station.address} · {station.city}</Text>
+      </View>
+      <Text style={styles.label}>{distance} ›</Text>
+    </View>
+    <View style={styles.wrap}>
+      <Text style={styles.tag}>{stale ? (sq ? "E fundit · " : "Last · ") : ""}{status.text}</Text>
+      <Text style={styles.body}>{station.connectorCount} × {station.connectorType} · {station.powerKW} kW</Text>
+      <Text style={styles.body}>{station.pricePerKWh} {station.currency}/kWh</Text>
+    </View>
+    {station.isDemo && <Text style={layout.demo}>{t.demoStations}</Text>}
+  </View>;
+  const { onOpen, onNavigate, onClose, readOnly } = actions;
   const summary = <View style={layout.summary}>
     <View style={layout.heading}>
       <View accessible={false} style={layout.icon}><Text style={layout.bolt}>ϟ</Text></View>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={layout.eyebrow}>{sq ? "PIKA E KARIKIMIT" : "CHARGE POINT"}</Text>
         <Text accessibilityRole="header" style={layout.name}>{station.name}</Text>
       </View>
-      {onToggleActions && <Text accessible={false} style={layout.chevron}>{actionsVisible ? "⌃" : "⌄"}</Text>}
       {onClose && <Pressable accessibilityRole="button" accessibilityLabel={sq ? "Mbyll detajet e pikës" : "Close station details"} onPress={onClose} style={layout.close}><Text style={{ fontSize: 24, color: colors.muted }}>×</Text></Pressable>}
     </View>
     <View style={layout.status}>
       <View style={[layout.dot, { backgroundColor: stale ? colors.muted : status.color }]}/>
       <Text style={{ color: stale ? colors.muted : scheme === "dark" ? colors.text : status.color, fontWeight: "600", fontSize: 13, flexShrink: 1 }}>{stale ? `${sq ? "Gjendja e fundit" : "Last status"}: ` : ""}{status.text}</Text>
     </View>
-    <Text style={styles.body}>{station.address} · {station.city}</Text>
+    <Text style={styles.body}>{station.address} · {station.city}{distance && " · " + distance}</Text>
     <View style={layout.specs}>
       <View style={layout.spec}><Text style={layout.caption}>{sq ? "Fuqia" : "Power"}</Text><Text style={layout.value}>{station.powerKW} <Text style={layout.unit}>kW</Text></Text></View>
       <View style={layout.spec}><Text style={layout.caption}>{sq ? "Lidhësit" : "Connectors"}</Text><Text style={layout.value}>{station.connectorCount} × {station.connectorType}</Text></View>
       <View style={layout.spec}><Text style={layout.caption}>{sq ? "Tarifa" : "Rate"}</Text><Text style={layout.value}>{new Intl.NumberFormat(sq ? "sq-AL" : "en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(station.pricePerKWh)} <Text style={layout.unit}>{station.currency} / kWh</Text></Text></View>
     </View>
   </View>;
-  return <View style={[layout.card, onToggleActions && actionsVisible && { borderColor: colors.green }]}>
-    {onToggleActions ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: actionsVisible }}
-      accessibilityHint={actionsVisible ? (sq ? "Prek për të fshehur butonat" : "Tap to hide actions") : (sq ? "Prek për të shfaqur butonat" : "Tap to show actions")}
-      onPress={onToggleActions} style={({ pressed }) => ({ opacity: pressed ? .7 : 1 })}>{summary}</Pressable> : summary}
-    {actionsVisible && multiple && <View style={{ gap: 8 }}>
+  return <View style={{ gap: 12 }}>
+    {summary}
+    {multiple && <View style={{ gap: 8 }}>
       <Text style={styles.label}>{sq ? "Zgjidh lidhësin" : "Choose a connector"}</Text>
       {Array.from({ length: station.connectorCount }, (_, index) => {
         const number = index + 1, state = connectorState(station, number, language);
         const color = stale ? colors.muted : state.color;
         return <Pressable key={number} accessibilityRole="button" onPress={() => onOpen(number)}
-          accessibilityHint={sq ? "Hap detajet e karikimit" : "Open charging details"}
+          accessibilityHint={readOnly ? (sq ? "Hap monitorimin" : "Open monitor") : (sq ? "Hap detajet e karikimit" : "Open charging details")}
           style={({ pressed }) => [layout.connector, pressed && { borderColor: colors.green }]}>
           <View style={[layout.dot, { backgroundColor: color }]}/>
           <Text style={layout.connectorName}>{sq ? "Lidhësi" : "Connector"} {number}</Text>
@@ -53,31 +67,29 @@ export function StationSummaryCard({ station, language, stale, onOpen, onNavigat
         </Pressable>;
       })}
     </View>}
-    {actionsVisible && <StationAvailability station={station} language={language} stale={stale}/>}
-    {actionsVisible && <View style={layout.actions}>
-      {!multiple && <View style={layout.action}><Button title={sq ? "Hap karikimin" : "Open charging"} onPress={() => onOpen(1)}/></View>}
+    <StationAvailability station={station} language={language} stale={stale}/>
+    <View style={layout.actions}>
+      {!multiple && <View style={layout.action}><Button title={readOnly ? (sq ? "Hap monitorimin" : "Open monitor") : (sq ? "Hap karikimin" : "Open charging")} onPress={() => onOpen(1)}/></View>}
       <View style={layout.action}><Button title={t.openInMaps} secondary onPress={onNavigate}/></View>
-    </View>}
+    </View>
     {station.isDemo && <Text style={layout.demo}>{t.demoStations} {t.verifyDemoLocation}</Text>}
   </View>;
 }
 
 const summaryStyles = themedStyles(colors => StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 22, padding: 18, gap: 14 },
   summary: { gap: 14 },
   chevron: { color: colors.green, fontSize: 24, width: 24, textAlign: "center" },
   heading: { flexDirection: "row", alignItems: "center", gap: 12 },
   icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.strong, alignItems: "center", justifyContent: "center" },
   bolt: { fontSize: 29, fontWeight: "700", color: colors.lime },
-  eyebrow: { fontSize: 10, letterSpacing: 1, fontWeight: "700", color: colors.muted },
   name: { fontSize: 20, fontWeight: "700", color: colors.text },
   close: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
   status: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 7, backgroundColor: colors.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, maxWidth: "100%" },
   dot: { width: 7, height: 7, borderRadius: 4 },
   connector: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 12 },
   connectorName: { flexGrow: 1, fontWeight: "700", color: colors.text },
-  specs: { flexDirection: "row", flexWrap: "wrap", gap: 14, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 },
-  spec: { minWidth: 95, flexGrow: 1, gap: 4 },
+  specs: { flexDirection: "row", flexWrap: "wrap", gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 },
+  spec: { minWidth: 78, flexGrow: 1, gap: 4 },
   caption: { fontSize: 12, color: colors.muted },
   value: { fontSize: 17, fontWeight: "600", color: colors.text },
   unit: { fontSize: 12, fontWeight: "400" },

@@ -12,7 +12,9 @@ function compile(path, dependencies = {}) {
 
 const fault = compile("../src/features/driver/charging-fault.tsx");
 const diagnostics = compile("../src/features/driver/simulator-diagnostics.tsx");
-const report = compile("../src/features/driver/charging-test-report.ts");
+const report = compile("../src/features/driver/charging-test-report.ts", {
+  "../../../../shared/charging-test-report": compile("../../shared/charging-test-report.ts"),
+});
 const availability = compile("../src/features/driver/station-availability.tsx");
 const estimate = compile("../../shared/charging-estimate.ts");
 const progress = compile("../src/features/driver/charging-progress.tsx", { "./charging-fault": fault, "./charging-estimate": estimate });

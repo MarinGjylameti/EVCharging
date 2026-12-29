@@ -9,6 +9,8 @@ function screen(read, options = {}) {
     "./api": { request: read }, "./config": compile("../../src/config.ts"), "./i18n": compile("../../src/i18n.ts"),
     "./station-data": compileStationData(), "../../shared/charging-guidance": compile("../../../shared/charging-guidance.ts"),
     "./ChargingProgressCard": { ChargingProgressCard: "ChargingProgressCard" },
+    "./ChargingDiagnostics": { ChargingDiagnostics: "ChargingDiagnostics" },
+    "./Simulator": { Simulator: "Simulator" },
     "./SwipeToStop": { SwipeToStop: "SwipeToStop" },
     "./use-foreground-poll": { useForegroundPoll: (run, interval, enabled) => { if (interval === 1000) clock = enabled ? run : undefined; else { refresh = run; pollInterval = interval; } } },
     "./ui": mockUI({ Button: "Button", Card: "Card", Chip: "Chip", Notice: "Notice", Screen: "Screen" }),
@@ -267,4 +269,27 @@ test("an idle offline charger is polled every 30 seconds and returns to 5 second
   assert.equal(app.interval(), 5000);
   value = { ...available, deviceConnected: false, session: { id: "s", connectorId: 1, stoppedAt: null, status: "Charging" } }; await app.refresh(); app.render();
   assert.equal(app.interval(), 5000);
+});
+
+test("simulator requires the account capability, demo station and connect permission", async () => {
+  for (const [canTestSimulator,isDemo,code,canConnect,expected] of [
+    [false,true,"SIM-001",true,0],[true,false,"SIM-001",true,0],[true,true,"PHYSICAL",true,0],
+    [true,true,"SIM-001",false,0],[true,true,"SIM-001",true,1]
+  ]) {
+    const app=screen(async()=>({station:{...station,isDemo,code},canConnect,deviceConnected:false,session:null}),{canTestSimulator});
+    app.render(); await app.refresh();
+    assert.equal(nodes(app.render(),n=>n.type==="Simulator").length,expected);
+  }
+});
+test("a timed out start is blocked until another snapshot arrives",async()=>{
+  let writes=0;
+  const app=screen(async (_path,_token,method)=>{
+    if(method==="POST"){writes++;throw Error("service_unavailable");}
+    return {station,deviceConnected:true,session:null,connector:{status:"Available"}};
+  });
+  app.render(); await app.refresh();
+  const start=()=>nodes(app.render(),n=>n.type==="Button"&&n.props.title==="Start charging")[0];
+  start().props.onPress(); await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(writes,1); assert.equal(start(),undefined);
+  await app.refresh(); assert.ok(start());
 });

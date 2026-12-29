@@ -160,6 +160,39 @@ public sealed class AccountApiTests : IDisposable
         );
     }
 
+    [Theory]
+    [InlineData("47ab986", true)]
+    [InlineData("", false)]
+    [InlineData("other", false)]
+    public async Task RegistrationAuditsOnlyRecognizedPrivacyAcceptance(
+        string version,
+        bool accepted
+    )
+    {
+        var payload = JsonSerializer
+            .SerializeToElement(Registration())
+            .Deserialize<Dictionary<string, string>>()!;
+        payload["privacyPolicyVersion"] = version;
+        var response = await Client().PostAsJsonAsync("/api/v1/auth/register", payload);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+        if (!accepted)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.False(await db.Accounts.AnyAsync());
+            Assert.False(await db.Audit.AnyAsync());
+            return;
+        }
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var audit = await db.Audit.SingleAsync();
+        Assert.Equal((await db.Accounts.SingleAsync()).Id, audit.ActorId);
+        using var changes = JsonDocument.Parse(audit.ChangesJson!);
+        Assert.Equal(
+            version,
+            changes.RootElement.GetProperty("acceptedPrivacyPolicyVersion").GetString()
+        );
+    }
+
     [Fact]
     public async Task RegistrationStoresHashedCredentialsAndAlwaysCreatesDriver()
     {
@@ -171,7 +204,9 @@ public sealed class AccountApiTests : IDisposable
         var user = await db.Accounts.SingleAsync();
         Assert.NotEqual("a-long-driver-passphrase", user.PasswordHash);
         Assert.NotEqual(auth.AccessToken, (await db.Sessions.SingleAsync()).TokenHash);
-        Assert.Equal("DriverRegistered", (await db.Audit.SingleAsync()).Action);
+        var registration = await db.Audit.SingleAsync();
+        Assert.Equal("DriverRegistered", registration.Action);
+        Assert.Null(registration.ChangesJson);
         Assert.Equal(
             HttpStatusCode.Forbidden,
             (await client.GetAsync("/api/v1/admin/access")).StatusCode

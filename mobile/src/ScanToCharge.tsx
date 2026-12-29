@@ -18,7 +18,7 @@ export function ScanToCharge({ token, stations, language, onOpenStation }: {
   const [error, setError] = useState("");
   const pendingScan = useRef<AbortController | null>(null);
   useEffect(() => () => pendingScan.current?.abort(), []);
-  if (Platform.OS !== "android" || !scanner) return null;
+  if (!scanner) return null;
 
   async function scan() {
     if (!scanner || pendingScan.current) return;
@@ -27,7 +27,7 @@ export function ScanToCharge({ token, stations, language, onOpenStation }: {
     setBusy(true);
     setError("");
     try {
-      const value = await scanner.scan().catch(() => { throw new Error("scanner_unavailable"); });
+      const value = await scanner.scan().catch(() => { throw new Error(Platform.OS === "ios" ? "ios_scanner_unavailable" : "scanner_unavailable"); });
       if (controller.signal.aborted || value === null) return;
       const label = readChargingLabel(value);
       if (!label) throw new Error("invalid_connector");
@@ -56,7 +56,7 @@ export function ScanToCharge({ token, stations, language, onOpenStation }: {
 
   const sq = language === "sq";
   return <View style={{ gap: 6 }}>
-    <Button title={busy ? (sq ? "Duke hapur pikën…" : "Opening station…") : (sq ? "Skano QR të karikuesit" : "Scan charger QR")}
+    <Button title={busy ? "…" : "QR"} accessibilityLabel={sq ? "Skano QR të karikuesit" : "Scan charger QR"}
       tone="accent" disabled={busy} onPress={scan}/>
     {error && <Notice text={error}/>}
   </View>;

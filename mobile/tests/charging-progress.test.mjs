@@ -52,9 +52,9 @@ test("unknown and invalid battery values never appear as 0% or as numeric progre
   const render = card();
   for (const stateOfCharge of [null, NaN, -1, 101, Infinity]) {
     const tree = render({ stateOfCharge });
-    assert.equal(progress(tree).props.accessibilityValue.now, undefined);
+    assert.equal(progress(tree), undefined);
     assert.doesNotMatch(visibleText(tree), /≈ /);
-    assert.equal(progress(tree).props.children.props.style.at(-1).width, "0%");
+    assert.match(visibleText(tree), /kWh/);
   }
   assert.equal(progress(render({ stateOfCharge: 0 })).props.accessibilityValue.now, 0);
 });

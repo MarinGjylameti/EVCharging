@@ -109,8 +109,11 @@ test("a late charging-session response from a previous account cannot replace th
 test("administrative accounts never load private driver data", async () => {
   const calls = [];
   const { createDriverLoader } = compile("../../src/driver-data.ts", { "./api": { request: async path => { calls.push(path); return { role: "SUPERADMIN" }; } } });
-  const loader = createDriverLoader(() => assert.fail("Must not deliver admin data")); loader.setSession(token);
-  await assert.rejects(loader.refresh(), /administratorAccount/); assert.deepEqual(calls, ["/me"]);
+  const snapshots = [];
+  const loader = createDriverLoader(snapshot => snapshots.push(snapshot)); loader.setSession(token);
+  await loader.refresh(); assert.deepEqual(calls, ["/me","/me/notifications"]);
+  assert.deepEqual(snapshots.at(-1).stations, []);
+  assert.deepEqual(snapshots.at(-1).sessions, []);
 });
 
 test("a slower list response cannot restore a shortcut after the charging screen confirms completion", async () => {
@@ -147,4 +150,14 @@ test("logging out aborts an unfinished driver snapshot and never delivers it", a
   const loader = createDriverLoader(value => delivered.push(value)); loader.setSession(token);
   const pending = loader.refresh(); loader.setSession(null); await pending;
   assert.equal(signal.aborted, true); assert.equal(delivered.length, 0); await loader.refresh(); assert.equal(delivered.length, 0);
+});
+
+test("only the device lookup accepts an empty successful response for an unprovisioned station", async t => {
+  const client = api();
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 200 }));
+  assert.equal(await client.request("/admin/stations/ab-cd/device", token), null);
+  await assert.rejects(client.request("/admin/stations", token), /service_unavailable/);
+  await assert.rejects(client.request("/admin/%2e%2e/me", token), /configuration/);
+  globalThis.fetch = async () => new Response("<html>loading</html>");
+  await assert.rejects(client.request("/admin/stations/ab-cd/device", token), /service_unavailable/);
 });

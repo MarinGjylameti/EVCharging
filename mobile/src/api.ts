@@ -29,7 +29,7 @@ export class ApiError extends Error {
 
 export async function request<T>(path: string, token: string | null, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   const origin = apiBase(process.env.EXPO_PUBLIC_API_BASE_URL, typeof __DEV__ !== "undefined" && __DEV__);
-  if (!/^\/(auth|me|driver)(\/|$|\?)/.test(path) || path.includes("\\") || path.includes("#") || /(?:^|\/)\.\.(?:\/|$|\?)/.test(path)) throw new Error("configuration");
+  if (path.split("?")[0].includes("%") || !/^\/(auth|me|driver|admin|features)(\/|$|\?)/.test(path) || path.includes("\\") || path.includes("#") || /(?:^|\/)\.\.(?:\/|$|\?)/.test(path)) throw new Error("configuration");
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
@@ -46,6 +46,10 @@ export async function request<T>(path: string, token: string | null, method = "G
       throw new ApiError(response.status === 429 ? "rateLimit" : typeof payload?.code === "string" ? payload.code : "service_unavailable", response.status,
         typeof payload?.traceId === "string" ? payload.traceId : undefined);
     }
+    // ASP.NET returns an empty Ok response when a station has no provisioned device.
+    if (method === "GET" && /^\/admin\/stations\/[a-f0-9-]+\/device$/i.test(path)
+      && (response.status === 204 || response.headers.get("content-length") === "0"
+        || (!response.headers.has("content-type") && !(await response.text())))) return null as T;
     if (response.status === 204) return undefined as T;
     if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("service_unavailable");
     return await response.json() as T;

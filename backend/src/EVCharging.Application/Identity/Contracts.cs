@@ -10,7 +10,8 @@ public sealed record RegisterRequest(
     string FirstName,
     string LastName,
     string Language,
-    string? Phone = null
+    string? Phone = null,
+    string? PrivacyPolicyVersion = null
 );
 
 public sealed record LoginRequest(string Email, string Password);

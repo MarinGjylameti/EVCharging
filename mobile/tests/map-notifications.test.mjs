@@ -9,10 +9,10 @@ const geometry = compile("../../../shared/map-geometry.ts");
 const scene = compile("../../src/map-scene.ts", { "../../shared/map-geometry": geometry });
 const camera = compile("../../src/map-camera.ts", { "../../shared/map-geometry": geometry });
 const mapModules = { "./map-camera": camera, "./MapTile": { MapTile: "MapTile" } };
-const locationModule = { "./map-location": { readInitialLocation: async () => null } };
+const locationModule = { "../../shared/map-geometry": geometry, "./map-location": { readInitialLocation: async () => null } };
 const stationsData = compileStationData();
 const notificationsData = compile("../../src/notification-data.ts", { "../../shared/history": history });
-const ui = mockUI(Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Notice", "Screen"].map(name => [name, name])));
+const ui = mockUI(Object.fromEntries(["Field", "Sheet", "Button", "Card", "ChoiceField", "Chip", "Notice", "Screen"].map(name => [name, name])));
 class ValueXY {
   constructor(value, config) { assert.equal(config.useNativeDriver, true); this.x = {}; this.y = {}; this.setValue(value); }
   setValue(value) { this.x.value = value.x; this.y.value = value.y; }
@@ -82,7 +82,7 @@ test("native map renders only valid stations, fits their coordinates and exposes
   const markers = nodes(tree, n => n.type === "Pressable" && n.props.accessibilityLabel?.includes("Central"));
   assert.equal(markers.length, 1); markers[0].props.onPress(); assert.deepEqual(selected, ["station"]);
   assert.match(markers[0].props.accessibilityLabel, /1\/2 available/);
-  assert.equal(nodes(markers[0], n => n.type === "Text")[0].props.children, "1/2");
+  assert.deepEqual(nodes(markers[0], n => n.type === "Text").map(n => n.props.children), ["ϟ", "1/2"]);
   assert.equal(markers[0].props.accessibilityState.selected, true);
   const tiles = nodes(tree, n => n.type === "MapTile"); assert.ok(tiles.length > 0 && tiles.length < 16);
   assert.match(tiles[0].props.url, /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
@@ -158,26 +158,27 @@ test("all station filters start hidden, preserve applied choices when collapsed,
 });
 
 test("station selection reveals current details and only the explicit charging action opens the station", () => {
-  const { render, opened } = stationsScreen(), scrolls = [];
+  const { render, opened } = stationsScreen();
   const stations = [station, { ...station, id: "second", name: "Second" }];
   let tree = render(stations);
-  tree.props.scrollRef.current = { scrollTo: value => scrolls.push(value) };
   assert.equal(nodes(tree, n => n.type === "StationSummaryCard").length, 0);
   nodes(tree, n => n.type === "StationMap")[0].props.onSelect(stations[1]);
   tree = render(stations);
   const detail = nodes(tree, n => n.type === "StationSummaryCard")[0];
   assert.equal(detail.props.station.id, "second"); assert.deepEqual(opened, []);
-  nodes(tree, n => n.type === "View" && n.props.onLayout)[0].props.onLayout({ nativeEvent: { layout: { y: 500 } } });
-  assert.equal(scrolls.length, 1); assert.ok(scrolls[0].y < 500);
+  assert.equal(nodes(tree, n => n.type === "Sheet").length, 1);
   tree = render([station, { ...stations[1], status: "Occupied" }]);
   assert.equal(nodes(tree, n => n.type === "StationSummaryCard")[0].props.station.status, "Occupied");
-  assert.equal(scrolls.length, 1);
+  assert.equal(nodes(tree, n => n.type === "Sheet").length, 1);
   detail.props.onOpen(2); assert.deepEqual(opened, [["second", 2]]);
   detail.props.onClose(); assert.equal(nodes(render(stations), n => n.type === "StationSummaryCard").length, 0);
 });
 
-test("a single station shows its details by default and respects closing the card", () => {
+test("a single station leaves the map visible until tapped and respects closing the sheet", () => {
   const { render } = stationsScreen();
+  const map = render([station]);
+  assert.equal(nodes(map, n => n.type === "Sheet").length, 0);
+  nodes(map, n => n.type === "StationMap")[0].props.onSelect(station);
   const tree = render([station]);
   const detail = nodes(tree, n => n.type === "StationSummaryCard")[0];
   assert.equal(detail.props.station.id, station.id);
@@ -331,4 +332,16 @@ test("a location fix arriving after a touch never steals the map; expired estima
   assert.equal(JSON.stringify(harness.mapSession.view), before);
   assert.equal(nodes(next, n => n.type === "Text" && /min/.test(String(n.props.children))).length, 0);
   assert.equal(nodes(next, n => n.props.accessibilityLabel === "Your location at opening").length, 1);
+});
+
+test("search matches Albanian names without diacritics and keeps the same results in List", () => {
+  const { render } = stationsScreen();
+  const stations = [station,{ ...station,id:"other",name:"Shëtitorja",city:"Durrës" }];
+  nodes(render(stations),n=>n.props.accessibilityLabel==="Filters")[0].props.onPress();
+  nodes(render(stations),n=>n.type==="Field")[0].props.onChangeText("SHETITORJA");
+  const tree = render(stations);
+  assert.deepEqual(nodes(tree,n=>n.type==="StationMap")[0].props.stations.map(s=>s.id),["other"]);
+  nodes(tree,n=>n.type==="Sheet")[0].props.onClose();
+  nodes(render(stations),n=>n.props.accessibilityLabel==="List")[0].props.onPress();
+  assert.deepEqual(nodes(render(stations),n=>n.type==="StationSummaryCard").map(n=>n.props.station.id),["other"]);
 });

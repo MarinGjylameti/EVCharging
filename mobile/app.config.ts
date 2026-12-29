@@ -16,6 +16,7 @@ const config: ExpoConfig = {
     supportsTablet: true, bundleIdentifier: "al.evcharging.mobile", userInterfaceStyle: "automatic",
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      NSCameraUsageDescription: "Skano kodin QR të lidhësit të karikimit. / Scan the QR code on your charging connector.",
       ...(localHttp ? {
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true },
         NSLocalNetworkUsageDescription: "Lidhja me serverin lokal për provën e greencharge / Connect to the local greencharge test server.",

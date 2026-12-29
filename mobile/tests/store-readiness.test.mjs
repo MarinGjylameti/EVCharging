@@ -39,12 +39,19 @@ test("the privacy policy is available before login and points to the configured 
   Object.assign(process.env, pages);
   t.after(() => { for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value; });
   const state = hooks(), opened = [];
-  const { PrivacyLinks } = compile("../../src/PrivacyLinks.tsx", {
+  const privacy = compile("../../src/PrivacyLinks.tsx", {
     react: state.react, "react/jsx-runtime": jsx,
-    "react-native": { View: "View", Text: "Text", Linking: { openURL: async value => opened.push(value) } },
-    "./ui": { Button: "Button", Notice: "Notice", styles: {} },
+    "react-native": { View: "View", Text: "Text", Pressable: "Pressable", Linking: { openURL: async value => opened.push(value) } },
+    "./ui": { Button: "Button", Notice: "Notice", useUI: () => ({ styles: {}, colors: {} }) },
   });
-  const buttons = nodes(PrivacyLinks({ language: "en" }), n => n.type === "Button");
+  const buttons = nodes(privacy.PrivacyLinks({ language: "en" }), n => n.type === "Button");
   assert.equal(buttons.length, 1); buttons[0].props.onPress(); await Promise.resolve();
-  assert.deepEqual(opened, [pages.EXPO_PUBLIC_PRIVACY_URL]);
+  state.reset();
+  const link = nodes(privacy.PrivacyLinks({ language: "en", subtle: true }), n => n.props?.accessibilityRole === "link");
+  assert.equal(link.length, 1); link[0].props.onPress(); await Promise.resolve();
+  assert.deepEqual(opened, [pages.EXPO_PUBLIC_PRIVACY_URL, pages.EXPO_PUBLIC_PRIVACY_URL]);
+  for (const url of ["", "http://client-evcharging.al/privacy"]) {
+    process.env.EXPO_PUBLIC_PRIVACY_URL = url; state.reset();
+    assert.equal(privacy.privacyPolicyUrl(), ""); assert.equal(privacy.PrivacyLinks({ language: "en" }), null);
+  }
 });

@@ -32,6 +32,13 @@ public sealed partial class AccountService(
 
     public async Task<AuthResult> RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
+        // Legacy clients omit consent. Never infer acceptance for those registrations.
+        if (request.PrivacyPolicyVersion is not null and not "47ab986")
+            throw new RequestFailure(
+                400,
+                "invalid_privacy_policy",
+                "Unknown privacy policy version."
+            );
         var email = AccountRules.NormalizeEmail(request.Email);
         AccountRules.ValidatePassword(request.Password);
         var user = new Account
@@ -49,7 +56,15 @@ public sealed partial class AccountService(
             throw new RequestFailure(409, "email_unavailable", "This email cannot be registered.");
         user.PasswordHash = hasher.HashPassword(user, request.Password);
         db.Accounts.Add(user);
-        AddAudit(user, "DriverRegistered");
+        AddAudit(
+            user,
+            "DriverRegistered",
+            request.PrivacyPolicyVersion is null
+                ? null
+                : JsonSerializer.Serialize(
+                    new { acceptedPrivacyPolicyVersion = request.PrivacyPolicyVersion }
+                )
+        );
         var result = IssueSession(user);
         await db.SaveChangesAsync(ct);
         return result;

@@ -75,7 +75,7 @@ test("the simulator page connects SIM-007 directly with OCPP 1.6 and sends BootN
   assert.equal(page.props.selected, "SIM-007");
   assert.deepEqual(calls, ["/driver/charging-sessions", "/driver/stations"]);
 
-  const { AutomaticSimulator } = loadTypescript(new URL("../src/features/driver/automatic-simulator.ts", import.meta.url));
+  const { AutomaticSimulator } = loadTypescript(new URL("../../shared/automatic-simulator.ts", import.meta.url));
   const messages = [], logs = [];
   const simulator = new AutomaticSimulator({ url: page.props.socketBase + page.props.selected, stationCode: page.props.selected,
     capacityKWh: 60, initialSoc: 20, targetSoc: 80, powerKW: 22, meterStartWh: 0, intervalSeconds: 5, speed: 1 },

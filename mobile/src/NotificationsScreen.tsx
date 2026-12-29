@@ -7,13 +7,13 @@ import { messages } from "./i18n";
 import { Button, Card, ChoiceField, Screen, useUI } from "./ui";
 
 export function NotificationsScreen({ notifications, language, refresh }: { notifications: Notification[]; language: Language; refresh: () => Promise<void> }) {
-  const { styles } = useUI();
+  const { styles, colors } = useUI();
   const sq = language === "sq", t = messages[language];
   const [day, setDay] = useState(""), [page, setPage] = useState(1);
   const result = notificationPage(notifications, day, page);
   const label = (value: string) => value === "unknown" ? (sq ? "Pa datë" : "Date unavailable") : historyDateLabel(value, language);
   return <Screen key={`${day}:${result.page}`} language={language} refresh={refresh}>
-    <Text style={styles.title}>{t.notifications}</Text>
+    <Text accessibilityRole="header" style={styles.title}>{t.notifications}</Text>
     <ChoiceField label={sq ? "Dita" : "Day"} value={day} language={language} onChange={value => { setDay(value); setPage(1); }} options={[
       { value: "", label: sq ? "Të gjitha ditët" : "All days" },
       ...[...new Set([...result.days, ...(day ? [day] : [])])].map(value => ({ value, label: label(value) })),
@@ -21,7 +21,14 @@ export function NotificationsScreen({ notifications, language, refresh }: { noti
     <Text style={styles.body}>{result.total} {t.notifications.toLowerCase()} · {sq ? "Ora e Shqipërisë (24 orë)" : "Albania time (24-hour)"}</Text>
     {result.items.length ? result.items.map((item, index) => <View key={item.id} style={{ gap: 10 }}>
       {(index === 0 || notificationDay(item.createdAt) !== notificationDay(result.items[index - 1].createdAt)) && <Text style={styles.label}>{label(notificationDay(item.createdAt))}</Text>}
-      <Card><Text style={styles.label}>{item.text.title}</Text><Text style={styles.body}>{item.text.body}</Text><Text style={styles.body}>{notificationTime(item.createdAt)}</Text></Card>
+      <Card>
+        <View style={styles.row}>
+          <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.green }}/>
+          <Text style={[styles.label, { flex: 1, fontSize: 16 }]}>{item.text.title}</Text>
+          <Text style={[styles.body, { fontVariant: ["tabular-nums"], fontSize: 13 }]}>{notificationTime(item.createdAt)}</Text>
+        </View>
+        <Text style={styles.body}>{item.text.body}</Text>
+      </Card>
     </View>) : <Card><Text style={styles.body}>{day ? (sq ? "Nuk ka njoftime për këtë ditë." : "No notifications for this day.") : t.emptyNotifications}</Text>{day && <Button title={sq ? "Shfaq të gjitha ditët" : "Show all days"} secondary onPress={() => { setDay(""); setPage(1); }}/>}</Card>}
     {result.pages > 1 && <View style={{ gap: 10 }}>
       <Text style={styles.body}>{sq ? "Faqja" : "Page"} {result.page} / {result.pages}</Text>

@@ -3,9 +3,9 @@ import { request } from "./api";
 
 export type DriverSection = "notifications" | "stations" | "sessions";
 export type SectionState = { loaded: boolean; pending: boolean; error: string };
-export type DriverData = { user: User; notifications: Notification[]; stations: Station[]; sessions: DriverChargingSession[]; sections: Record<DriverSection, SectionState> };
+export type DriverData = { canTestSimulator: boolean; user: User; notifications: Notification[]; stations: Station[]; sessions: DriverChargingSession[]; sections: Record<DriverSection, SectionState> };
 export function emptyDriverData(): Omit<DriverData, "user"> {
-  return { notifications: [], stations: [], sessions: [], sections: {
+  return { canTestSimulator: false, notifications: [], stations: [], sessions: [], sections: {
     notifications: { loaded: false, pending: false, error: "" },
     stations: { loaded: false, pending: false, error: "" },
     sessions: { loaded: false, pending: false, error: "" },
@@ -35,17 +35,26 @@ export function createDriverLoader(deliver: (data: DriverData) => void) {
       const run = async () => {
         const user = await request<User>("/me", current, "GET", undefined, attempt.signal);
         if (epoch !== revision || attempt.signal.aborted) return;
-        if (user.role !== "DRIVER") throw new Error("administratorAccount");
+        if (!["DRIVER", "ADMIN", "SUPERADMIN"].includes(user.role)) throw new Error("session_expired");
+        if (user.role !== "DRIVER") {
+          const empty = emptyDriverData();
+          data = { ...empty, notifications: data.notifications, sections: { ...empty.sections, notifications: data.sections.notifications } };
+        }
         const active = () => epoch === revision && !attempt.signal.aborted;
         const publish = () => {
           if (active()) deliver({ ...data, user, sessions: data.sessions.filter(session => !endedSessions.has(session.id)) });
         };
+        let simulatorEnabled = false;
         const reads = {
           notifications: () => request<Notification[]>("/me/notifications", current, "GET", undefined, attempt.signal),
           stations: () => request<Station[]>("/driver/stations", current, "GET", undefined, attempt.signal),
-          sessions: async () => (await request<DriverChargingState>("/driver/charging-sessions", current, "GET", undefined, attempt.signal)).sessions,
+          sessions: async () => {
+            const state = await request<DriverChargingState>("/driver/charging-sessions", current, "GET", undefined, attempt.signal);
+            simulatorEnabled = state.canTestSimulator === true;
+            return state.sessions;
+          },
         };
-        const sections = Object.keys(reads) as DriverSection[];
+        const sections: DriverSection[] = user.role === "DRIVER" ? ["notifications", "stations", "sessions"] : ["notifications"];
         data = { ...data, sections: { ...data.sections } };
         for (const section of sections) data.sections[section] = { ...data.sections[section], pending: true };
         publish();
@@ -55,7 +64,7 @@ export function createDriverLoader(deliver: (data: DriverData) => void) {
           try {
             const value = await reads[section]();
             if (!active()) return;
-            data = { ...data, [section]: value, sections: { ...data.sections, [section]: { loaded: true, pending: false, error: "" } } };
+            data = { ...data, canTestSimulator: section === "sessions" ? simulatorEnabled : data.canTestSimulator, [section]: value, sections: { ...data.sections, [section]: { loaded: true, pending: false, error: "" } } };
             publish();
           } catch (failure) {
             if (!active()) return;

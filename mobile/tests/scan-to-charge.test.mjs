@@ -7,12 +7,12 @@ const station = { id: "14eedf70-4774-4b4d-808e-8f91dbbc13ce", connectorCount: 2 
 const valid = `greencharge:${station.id}:2`;
 const deviceIdentity = "NKR2023072805";
 
-function harness(scan, request = async () => ({ stationId: station.id }), point = station) {
+function harness(scan, request = async () => ({ stationId: station.id }), point = station, platform = "android") {
   const state = hooks(), calls = [], opened = [];
   let cleanup;
   const { ScanToCharge } = compile("../../src/ScanToCharge.tsx", {
     react: { ...state.react, useEffect(fn) { cleanup = fn(); } }, "react/jsx-runtime": jsx,
-    "react-native": { Platform: { OS: "android" }, View: "View" },
+    "react-native": { Platform: { OS: platform }, View: "View" },
     expo: { requireOptionalNativeModule: () => ({ scan }) },
     "../../shared/charging-qr": qr, "./ui": { Button: "Button", Notice: "Notice" },
     "./config": compile("../../src/config.ts"),
@@ -94,4 +94,17 @@ test("a lookup failure reports a connection error and leaves the scanner availab
   assert.equal(app.calls.length, 1);
   assert.deepEqual(app.opened, []);
   assert.match(app.error(), /Could not connect/);
+});
+
+test("iOS QR cancellation and camera denial never open a station", async () => {
+  const cancel = harness(async () => null, undefined, station, "ios");
+  await cancel.start();
+  assert.deepEqual(cancel.opened, []);
+  const denied = harness(async () => { throw Error("unavailable"); }, undefined, station, "ios");
+  await denied.start();
+  assert.match(denied.error(), /camera access/);
+  assert.deepEqual(denied.calls, []);
+  const success = harness(async () => valid, undefined, station, "ios");
+  await success.start();
+  assert.deepEqual(success.opened, [[station.id,2]]);
 });

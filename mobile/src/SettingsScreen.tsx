@@ -1,24 +1,50 @@
-import { useRef, useState } from "react";
-import { Alert, Linking, View, Text, Switch } from "react-native";
+import { useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View, type TextInput } from "react-native";
 import type { Language, User } from "../../contracts/account";
 import { request } from "./api";
 import { registerPush, pushAvailable } from "./push";
 import { messages, errorText } from "./i18n";
-import { Field, Button, Notice, Card, Chip, Screen, useUI } from "./ui";
-import { PrivacyLinks } from "./PrivacyLinks";
+import { Field, Button, Notice, Card, Chip, Screen, useUI, themedStyles } from "./ui";
+import { usePrivacyPolicy } from "./PrivacyLinks";
 import { NavigationSettings } from "./NavigationSettings";
+import { AccountModal, ProfileScreen, type ProfileSection } from "./ProfileScreen";
 
-export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onDeleted, refresh, onBack, onOpenWorkspace }: { user: User; token: string; onUpdate: (value: User) => void; onLogout: () => Promise<void>; onExpired: () => Promise<void>; onDeleted: () => Promise<void>; refresh: () => Promise<void>; onBack: () => void; onOpenWorkspace?: () => void }) {
-  const { colors, styles, preference, setPreference } = useUI();
+type Input = ComponentRef<typeof TextInput>;
+type Flow = ProfileSection | "password" | "delete" | null;
+
+export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onDeleted, refresh, openVehicle }: { user: User; token: string; onUpdate: (value: User) => void; onLogout: () => Promise<void>; onExpired: () => Promise<void>; onDeleted: () => Promise<void>; refresh: () => Promise<void>; openVehicle?: boolean }) {
+  const { colors, styles, scheme, preference, setPreference } = useUI();
+  const layout = accountStyles[scheme];
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [flow, setFlow] = useState<Flow>(() => openVehicle && user.role === "DRIVER" ? "vehicle" : null);
+  const [flowError, setFlowError] = useState("");
   const [currentPassword, setCurrentPassword] = useState(""), [newPassword, setNewPassword] = useState(""), [confirmation, setConfirmation] = useState("");
   const [deletionPassword, setDeletionPassword] = useState("");
-  const [deleting, setDeleting] = useState(false);
-  const [deletionError, setDeletionError] = useState("");
+  const [deleteStep, setDeleteStep] = useState<"review" | "confirm">("review");
   const [themeError, setThemeError] = useState("");
+  const passwordInputs = useRef<(Input | null)[]>([]);
+  const policy = usePrivacyPolicy(user.language);
   const sq = user.language === "sq";
   const t = messages[user.language];
+  const driver = user.role === "DRIVER";
+  const copy = {
+    details: sq ? "Të dhënat" : "Details", personal: sq ? "Të dhënat personale" : "Personal details", vehicle: sq ? "Automjeti" : "Vehicle",
+    nameAndPhone: sq ? "Emri dhe telefoni" : "Name and phone", notSet: sq ? "Pa vendosur" : "Not set",
+    preferences: sq ? "Preferencat" : "Preferences", appearance: sq ? "Pamja" : "Appearance",
+    security: sq ? "Privatësia dhe siguria" : "Privacy and security", privacy: sq ? "Politika e privatësisë" : "Privacy policy",
+    deleteAccount: sq ? "Fshi llogarinë" : "Delete account", cancel: sq ? "Anulo" : "Cancel", continue: sq ? "Vazhdo" : "Continue",
+    deleteTitle: sq ? "Të fshihet llogaria përgjithmonë?" : "Delete your account permanently?",
+    deleteNow: sq ? "Fshi llogarinë përgjithmonë" : "Delete account permanently", deleting: sq ? "Duke fshirë…" : "Deleting…",
+    deletePassword: sq ? "Shkruaj fjalëkalimin aktual për të vazhduar." : "Enter your current password to continue.",
+    consequences: sq
+      ? ["Profili, automjeti dhe hyrja në llogari fshihen përgjithmonë.", "Matjet e karikimit dhe tarifat ruhen pa lidhje me profilin tënd.", "Përfundo më parë çdo karikim aktiv.", "Ky veprim nuk mund të kthehet."]
+      : ["Your profile, vehicle and sign-in are removed permanently.", "Charging measurements and tariffs are kept without a link to your profile.", "Finish any active charge first.", "This cannot be undone."],
+    deleted: sq ? "Llogaria u fshi" : "Account deleted",
+    roles: { DRIVER: t.driver, ADMIN: "Administrator", SUPERADMIN: sq ? "Superadministrator" : "Super administrator" },
+  };
+  const initials = `${user.firstName?.trim()?.[0] ?? ""}${user.lastName?.trim()?.[0] ?? ""}`.toUpperCase() || user.email?.[0]?.toUpperCase() || "?";
+  const vehicle = [[user.vehicleMake, user.vehicleModel].filter(Boolean).join(" "), user.batteryCapacityKWh ? `${user.batteryCapacityKWh} kWh` : ""].filter(Boolean).join(" · ");
   async function perform(action: () => Promise<void>, reportError = setError) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); reportError("");
@@ -26,70 +52,165 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
     finally { busyRef.current = false; setBusy(false); }
   }
   async function update(language: Language, pushEnabled: boolean) {
+    if (language === user.language && pushEnabled === user.pushEnabled) return;
     await perform(async () => {
       if (pushEnabled && !user.pushEnabled) await registerPush(token, true);
       const updated = await request<User>("/me/settings", token, "PATCH", { language, pushEnabled, version: user.version });
       onUpdate(updated);
-      if (!pushEnabled) await request("/me/devices", token, "DELETE");
+      if (user.pushEnabled && !pushEnabled) await request("/me/devices", token, "DELETE");
     });
   }
-  function confirmDeletion() {
-    Alert.alert(
-      sq ? "Të fshihet llogaria?" : "Delete your account?",
-      sq ? "Fshirja është e pakthyeshme. Matjet dhe tarifat mbeten pa lidhje me profilin tënd." : "Deletion is permanent. Charging measurements and tariffs are kept without a link to your profile.",
-      [
-        { text: sq ? "Anulo" : "Cancel", style: "cancel" },
-        { text: sq ? "Fshi llogarinë" : "Delete account", style: "destructive", onPress: () => void perform(async () => {
-          await request("/auth/delete-account", token, "POST", { currentPassword: deletionPassword });
-          setDeletionPassword("");
-          await onDeleted();
-          Alert.alert(sq ? "Llogaria u fshi" : "Account deleted");
-        }, setDeletionError) },
-      ],
-    );
+  function open(next: Exclude<Flow, null>) {
+    if (busyRef.current) return;
+    setFlowError(""); setDeleteStep("review"); setFlow(next);
   }
-  return <Screen language={user.language}>
-    <Button title={user.language === "sq" ? "← Kthehu te llogaria" : "← Back to account"} secondary onPress={onBack}/>
-    <Text accessibilityRole="header" style={styles.title}>{t.settings}</Text>
-    <Card>
-      <Text accessibilityRole="header" style={styles.label}>{sq ? "Pamja" : "Appearance"}</Text>
-      <View style={styles.wrap}>{(["light", "dark", "auto"] as const).map(option => <Chip key={option}
-        title={option === "light" ? (sq ? "E çelët" : "Light") : option === "dark" ? (sq ? "E errët" : "Dark") : "Auto"}
-        selected={preference === option} disabled={busy} onPress={() => void perform(() => setPreference(option), setThemeError)}/>)}</View>
-      {preference === "auto" && <Text style={styles.body}>{sq ? "Ndjek pamjen e pajisjes." : "Follows your device appearance."}</Text>}
-      <Notice text={themeError ? errorText(new Error(themeError), user.language) : ""}/>
-    </Card>
-    <Card><Text style={styles.label}>{t.language}</Text><View style={styles.wrap}>{(["sq", "en"] as const).map(language => <Chip title={language === "sq" ? "Shqip" : "English"} selected={language === user.language} disabled={busy} key={language} onPress={() => void update(language, user.pushEnabled)}/>)}</View></Card>
-    <Card><View style={styles.row}><Text style={[styles.label, { flex: 1 }]}>{t.push}</Text><Switch accessibilityLabel={t.push} value={pushAvailable && user.pushEnabled} disabled={busy || !pushAvailable} onValueChange={value => void update(user.language, value)} trackColor={{ true: colors.green }}/></View><Text style={styles.body}>{pushAvailable ? t.pushHint : user.language === "sq" ? "Njoftimet push nuk janë aktive në këtë version prove." : "Push notifications are not enabled in this preview build."}</Text></Card>
-    <NavigationSettings language={user.language}/>
-    {onOpenWorkspace && <Button title={sq ? "Hap panelin e plotë" : "Open full workspace"} secondary onPress={onOpenWorkspace}/>}
+  // Closing a protected flow always clears the secrets typed into it.
+  function closeFlow() {
+    if (busyRef.current) return;
+    setCurrentPassword(""); setNewPassword(""); setConfirmation(""); setDeletionPassword("");
+    setFlowError(""); setDeleteStep("review"); setFlow(null);
+  }
+  function changePassword() {
+    void perform(async () => {
+      if (newPassword.length < 12) throw new Error("invalid_password");
+      if (newPassword !== confirmation) throw new Error("passwordMismatch");
+      await request("/auth/password", token, "POST", { currentPassword, newPassword });
+      setCurrentPassword(""); setNewPassword(""); setConfirmation(""); setFlow(null);
+      await onExpired();
+    }, setFlowError);
+  }
+  function deleteAccount() {
+    if (!driver || deleteStep !== "confirm" || !deletionPassword) return;
+    void perform(async () => {
+      try { await request("/auth/delete-account", token, "POST", { currentPassword: deletionPassword }); }
+      catch (failure) { setDeleteStep("review"); throw failure; }
+      setDeletionPassword("");
+      await onDeleted();
+      setFlow(null); setDeleteStep("review");
+      Alert.alert(copy.deleted);
+    }, setFlowError);
+  }
+  const passwordField = (index: number, label: string, value: string, onChangeText: (value: string) => void, autoComplete: "current-password" | "new-password") =>
+    <Field key={label} label={label} value={value} onChangeText={onChangeText} secureTextEntry autoComplete={autoComplete}
+      textContentType={autoComplete === "current-password" ? "password" : "newPassword"} maxLength={128} editable={!busy}
+      inputRef={input => { passwordInputs.current[index] = input; }} returnKeyType={index < 2 ? "next" : "done"} submitBehavior={index < 2 ? "submit" : "blurAndSubmit"}
+      onSubmitEditing={() => { if (index < 2) passwordInputs.current[index + 1]?.focus(); else if (currentPassword && newPassword && confirmation) changePassword(); }}/>;
+  const row = (key: string, label: string, value: string, onPress: () => void, first = false, danger = false) =>
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress}
+      style={({ pressed }) => [layout.row, !first && layout.divider, pressed && { backgroundColor: colors.soft }]}>
+      <View style={layout.rowCopy}>
+        <Text style={[layout.rowLabel, danger && { color: colors.danger }]}>{label}</Text>
+        {value ? <Text style={layout.rowValue} numberOfLines={2}>{value}</Text> : null}
+      </View>
+      <Text accessible={false} style={[layout.chevron, danger && { color: colors.danger }]}>›</Text>
+    </Pressable>;
+  const section = (title: string, children: ReactNode) => <View style={layout.section}>
+    <Text accessibilityRole="header" style={layout.sectionTitle}>{title}</Text>
+    <View style={layout.group}>{children}</View>
+  </View>;
+  return <Screen language={user.language} refresh={refresh}>
+    <Text accessibilityRole="header" style={styles.title}>{t.overview}</Text>
+    <View style={layout.summary}>
+      <View accessible={false} style={layout.avatar}><Text style={layout.initials}>{initials}</Text></View>
+      <View style={layout.rowCopy}>
+        <Text style={layout.name} numberOfLines={2}>{`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim()}</Text>
+        <Text style={layout.rowValue} numberOfLines={1}>{user.email}</Text>
+        {user.role && <Text style={[styles.tag, layout.role]}>{copy.roles[user.role]}</Text>}
+      </View>
+    </View>
+    {section(copy.details, <>
+      {row("profile", copy.personal, user.phone || copy.nameAndPhone, () => open("profile"), true)}
+      {driver && row("vehicle", copy.vehicle, vehicle || copy.notSet, () => open("vehicle"))}
+    </>)}
+    {section(copy.preferences, <>
+      <View style={layout.item}>
+        <Text style={layout.rowLabel}>{copy.appearance}</Text>
+        <View style={styles.wrap}>{(["light", "dark", "auto"] as const).map(option => <Chip key={option}
+          title={option === "light" ? (sq ? "E çelët" : "Light") : option === "dark" ? (sq ? "E errët" : "Dark") : "Auto"}
+          selected={preference === option} disabled={busy} onPress={() => void perform(() => setPreference(option), setThemeError)}/>)}</View>
+        {preference === "auto" && <Text style={layout.rowValue}>{sq ? "Ndjek pamjen e pajisjes." : "Follows your device appearance."}</Text>}
+        <Notice text={themeError ? errorText(new Error(themeError), user.language) : ""}/>
+      </View>
+      <View style={[layout.item, layout.divider]}>
+        <Text style={layout.rowLabel}>{t.language}</Text>
+        <View style={styles.wrap}>{(["sq", "en"] as const).map(language => <Chip title={language === "sq" ? "Shqip" : "English"} selected={language === user.language} disabled={busy} key={language} onPress={() => void update(language, user.pushEnabled)}/>)}</View>
+      </View>
+      <View style={[layout.item, layout.divider]}>
+        <View style={layout.switchRow}>
+          <Text style={[layout.rowLabel, { flex: 1 }]}>{t.push}</Text>
+          <Switch accessibilityLabel={t.push} value={pushAvailable && user.pushEnabled} disabled={busy || !pushAvailable} onValueChange={value => void update(user.language, value)} trackColor={{ true: colors.green }}/>
+        </View>
+        <Text style={layout.rowValue}>{pushAvailable ? t.pushHint : sq ? "Njoftimet push nuk janë aktive në këtë version prove." : "Push notifications are not enabled in this preview build."}</Text>
+      </View>
+    </>)}
     <Notice text={error ? errorText(new Error(error), user.language) : ""}/>
-    {error === "pushDenied" && <Button title={user.language === "sq" ? "Hap cilësimet e telefonit" : "Open phone settings"} secondary onPress={() => void Linking.openSettings().catch(() => setError("genericError"))}/>}
-    <Card><Text style={[styles.label, { fontSize: 18 }]}>{t.changePassword}</Text>
-      <Field label={t.currentPassword} value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry autoComplete="current-password" maxLength={128} editable={!busy}/>
-      <Field label={t.newPassword} value={newPassword} onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" maxLength={128} editable={!busy}/>
-      <Field label={t.confirmPassword} value={confirmation} onChangeText={setConfirmation} secureTextEntry autoComplete="new-password" maxLength={128} editable={!busy}/>
-      <Text style={styles.body}>{t.passwordHint}</Text>
-      <Button title={busy ? t.working : t.changePassword} disabled={busy || !currentPassword || !newPassword || !confirmation} onPress={() => void perform(async () => {
-        if (newPassword.length < 12) throw new Error("invalid_password");
-        if (newPassword !== confirmation) throw new Error("passwordMismatch");
-        await request("/auth/password", token, "POST", { currentPassword, newPassword });
-        setCurrentPassword(""); setNewPassword(""); setConfirmation(""); await onExpired();
-      })}/>
-    </Card>
-    <Button title={t.refresh} secondary disabled={busy} onPress={() => void perform(refresh)}/>
-    <Card>
-      <Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{sq ? "Privatësia dhe llogaria" : "Privacy and account"}</Text>
-      <PrivacyLinks language={user.language}/>
-      {!deleting && <Button tone="danger" title={sq ? "Fshi llogarinë" : "Delete account"} disabled={busy} onPress={() => setDeleting(true)}/>}
-      {deleting && <>
-        <Text style={styles.body}>{sq ? "Shkruaj fjalëkalimin për të vazhduar me fshirjen e përhershme." : "Enter your password to continue with permanent deletion."}</Text>
-        <Field label={t.currentPassword} value={deletionPassword} onChangeText={setDeletionPassword} secureTextEntry autoComplete="current-password" maxLength={128} editable={!busy}/>
-        <Notice text={deletionError ? errorText(new Error(deletionError), user.language) : ""}/>
-        <Button title={sq ? "Vazhdo me fshirjen" : "Continue to delete"} tone="danger" disabled={busy || !deletionPassword} onPress={confirmDeletion}/>
-        <Button title={sq ? "Anulo" : "Cancel"} secondary disabled={busy} onPress={() => { setDeletionPassword(""); setDeletionError(""); setDeleting(false); }}/>
-      </>}
-    </Card>
+    {error === "pushDenied" && <Button title={sq ? "Hap cilësimet e telefonit" : "Open phone settings"} secondary onPress={() => void Linking.openSettings().catch(() => setError("genericError"))}/>}
+    <NavigationSettings language={user.language}/>
+    {section(copy.security, <>
+      {row("password", t.changePassword, "", () => open("password"), true)}
+      {policy.url ? row("privacy", `${copy.privacy} ↗`, "", () => void policy.open()) : null}
+      {driver && row("delete", copy.deleteAccount, "", () => open("delete"), false, true)}
+    </>)}
+    <Notice text={policy.error}/>
     <Button title={t.logout} secondary disabled={busy} onPress={() => void perform(onLogout)}/>
+
+    {(flow === "profile" || flow === "vehicle") && <ProfileScreen key={`${user.id}:${flow}`} user={user} token={token} language={user.language} section={flow} onUpdate={onUpdate} onClose={() => setFlow(null)}/>}
+    {flow === "password" && <AccountModal title={t.changePassword} language={user.language} onClose={closeFlow} closeDisabled={busy}>
+      <Card>
+        {passwordField(0, t.currentPassword, currentPassword, setCurrentPassword, "current-password")}
+        {passwordField(1, t.newPassword, newPassword, setNewPassword, "new-password")}
+        {passwordField(2, t.confirmPassword, confirmation, setConfirmation, "new-password")}
+        <Text style={layout.hint}>{t.passwordHint}</Text>
+      </Card>
+      <Notice text={flowError ? errorText(new Error(flowError), user.language) : ""}/>
+      <Button title={busy ? t.working : t.changePassword} disabled={busy || !currentPassword || !newPassword || !confirmation} onPress={changePassword}/>
+      <Button title={copy.cancel} secondary disabled={busy} onPress={closeFlow}/>
+    </AccountModal>}
+    {flow === "delete" && driver && <AccountModal title={copy.deleteAccount} language={user.language} onClose={closeFlow} closeDisabled={busy}>
+      {deleteStep === "review" ? <>
+        <Card>
+          {copy.consequences.map(line => <View key={line} style={layout.bullet}><Text accessible={false} style={layout.bulletMark}>•</Text><Text style={[layout.rowValue, { flex: 1, color: colors.text }]}>{line}</Text></View>)}
+        </Card>
+        <Card>
+          <Text style={layout.rowValue}>{copy.deletePassword}</Text>
+          <Field label={t.currentPassword} value={deletionPassword} onChangeText={setDeletionPassword} secureTextEntry autoComplete="current-password" textContentType="password"
+            maxLength={128} editable={!busy} returnKeyType="done" submitBehavior="blurAndSubmit"/>
+        </Card>
+        <Notice text={flowError ? errorText(new Error(flowError), user.language) : ""}/>
+        <Button title={copy.continue} tone="danger" disabled={busy || !deletionPassword} onPress={() => { setFlowError(""); setDeleteStep("confirm"); }}/>
+        <Button title={copy.cancel} secondary disabled={busy} onPress={closeFlow}/>
+      </> : <>
+        <Card>
+          <Text accessibilityRole="alert" style={layout.sectionTitle}>{copy.deleteTitle}</Text>
+          <Text style={layout.rowValue}>{user.email}</Text>
+          <Text style={[layout.rowValue, { color: colors.danger }]}>{copy.consequences[3]}</Text>
+        </Card>
+        <Notice text={flowError ? errorText(new Error(flowError), user.language) : ""}/>
+        <Button title={busy ? copy.deleting : copy.deleteNow} tone="danger" disabled={busy || !deletionPassword} onPress={deleteAccount}/>
+        <Button title={copy.cancel} secondary disabled={busy} onPress={closeFlow}/>
+      </>}
+    </AccountModal>}
   </Screen>;
 }
+
+const accountStyles = themedStyles(colors => StyleSheet.create({
+  summary: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
+  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: colors.soft },
+  initials: { fontSize: 17, fontWeight: "700", color: colors.green },
+  name: { fontSize: 17, fontWeight: "600", color: colors.text },
+  role: { marginTop: 4 },
+  section: { gap: 8, marginTop: 4 },
+  sectionTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
+  group: { borderRadius: 18, backgroundColor: colors.surface, paddingHorizontal: 16, overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 12, marginHorizontal: -16, paddingHorizontal: 16 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.border },
+  rowCopy: { flex: 1, gap: 2 },
+  rowLabel: { fontSize: 15, fontWeight: "600", color: colors.text },
+  rowValue: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  chevron: { fontSize: 22, color: colors.muted },
+  item: { paddingVertical: 12, gap: 8 },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  hint: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  bullet: { flexDirection: "row", gap: 8 },
+  bulletMark: { fontSize: 15, lineHeight: 18, color: colors.danger },
+}));

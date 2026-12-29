@@ -7,7 +7,9 @@ import { messages, errorText } from "./i18n";
 import { connectorState, ownChargingSession, stationState } from "./station-data";
 import { useForegroundPoll } from "./use-foreground-poll";
 import { Button, Card, Chip, Notice, Screen, useUI, themedStyles } from "./ui";
+import { ChargingDiagnostics } from "./ChargingDiagnostics";
 import { ChargingProgressCard } from "./ChargingProgressCard";
+import { Simulator } from "./Simulator";
 import { SwipeToStop } from "./SwipeToStop";
 import { blockingConnection, blockingConnectionGuidance, chargingGuidance } from "../../shared/charging-guidance";
 
@@ -15,7 +17,9 @@ type StopRequest = { sessionId: string } & (
   { state: "pending" | "unconfirmed"; until: number } | { state: "failed"; code: string }
 );
 
-export function StationChargingScreen({ stationId, token, language, onBack, onOpenProfile, initialConnector = 1, expectedDeviceIdentity, onConnectorChange, onSessionEnded, onOpenConnection }: {
+export function StationChargingScreen({ canTestSimulator, capacity, stationId, token, language, onBack, onOpenProfile, initialConnector = 1, expectedDeviceIdentity, onConnectorChange, onSessionEnded, onOpenConnection }: {
+  canTestSimulator?: boolean;
+  capacity?: number | null;
   stationId: string;
   token: string;
   language: Language;
@@ -135,6 +139,7 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
       mutation.current++;
       if (mounted.current) {
         const code = failure instanceof Error ? failure.message : "genericError";
+        if (code === "service_unavailable" || code === "start_unconfirmed") setStale(true);
         setError(code === "service_unavailable" ? "start_unconfirmed" : code);
       }
     } finally { busyRef.current = false; if (mounted.current) setBusy(false); }
@@ -149,11 +154,11 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
     {!snapshot ? <Card>{!error && <ActivityIndicator color={colors.green}/>}<Text style={styles.body}>{error ? (sq ? "Pika nuk u ngarkua. Provo përsëri ose kthehu te lista." : "The station could not be loaded. Try again or return to the list.") : t.loading}</Text><Button title={t.retry} secondary onPress={() => void refresh().catch(() => {})}/></Card> : <>
       <View style={shownSession ? layout.activeStation : styles.card}>
         <Text accessibilityRole="header" style={shownSession ? layout.activeStationTitle : layout.title}>{snapshot.station.name}</Text>
-        <Text style={styles.body}>{snapshot.station.address} · {snapshot.station.city}</Text>
+        {!shownSession && <Text style={styles.body}>{snapshot.station.address} · {snapshot.station.city}</Text>}
         {!stale && <Text style={styles.tag}>{snapshot.station.isDemo
           ? stationState(snapshot.station.status, language).text
           : `${sq ? "Lidhësi" : "Connector"} ${connector} · ${connectorState(snapshot.station, connector, language).text}`}</Text>}
-        <View style={layout.specs}>
+        <View style={shownSession ? styles.wrap : layout.specs}>
           <Text style={layout.spec}>{snapshot.station.connectorType} · {snapshot.station.powerKW} kW</Text>
           <Text style={layout.spec}>{session?.unitPricePerKWh ?? snapshot.station.pricePerKWh} {session?.currency ?? snapshot.station.currency} / kWh</Text>
         </View>
@@ -187,6 +192,9 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
         <Button title={busy ? (sq ? "Duke kërkuar nisjen…" : "Requesting start…") : (sq ? "Nis karikimin" : "Start charging")} tone="accent" disabled={busy} onPress={() => void start()}/>
       </View> : !shownSession && guidance && <Card><Text accessibilityRole="header" style={[styles.label, { fontSize: 18 }]}>{snapshot.canConnect && waiting ? (waitingExpired ? (sq ? "Koha e pritjes përfundoi" : "Waiting time expired") : (sq ? "Në pritje të nisjes nga karikuesi" : "Waiting for the charger to start")) : guidance.title}</Text><Text style={styles.body}>{snapshot.canConnect ? (sq ? "Seanca shfaqet kur pajisja konfirmon nisjen e karikimit." : "Your session appears when the charger confirms the start.") : guidance.body}</Text>{!snapshot.canConnect && guidance.steps.map((step, index) => <View key={step} style={[styles.row, { justifyContent: "flex-start", alignItems: "flex-start" }]}><Text style={styles.tag}>{index + 1}</Text><Text style={[styles.body, { flex: 1 }]}>{step}</Text></View>)}</Card>}
       {snapshot.canConnect && !blocker && connector === 1 && !snapshot.inUse && (!session || session.stoppedAt) && <Button title={busy ? t.working : waiting && !waitingExpired ? (sq ? "Anulo pritjen" : "Cancel waiting") : (sq ? "Përgatit lidhjen me pikën" : "Prepare charger connection")} disabled={busy || stale} onPress={() => void connect(!!waiting && !waitingExpired)}/>}
+      {!stale && <ChargingDiagnostics view={snapshot} language={language}/>}
+      {canTestSimulator && snapshot.canConnect && snapshot.station.isDemo && /^SIM-\d{3}$/.test(snapshot.station.code) &&
+        <Simulator token={token} language={language} station={snapshot.station} capacity={capacity} view={snapshot}/>}
       <Text style={layout.update}>{stale ? (sq ? "Në pritje të përditësimit" : "Waiting for an update") : (sq ? `Përditësohet çdo ${pollSeconds} sekonda` : `Updates every ${pollSeconds} seconds`)}</Text>
     </>}
   </Screen>;
@@ -194,7 +202,7 @@ export function StationChargingScreen({ stationId, token, language, onBack, onOp
 
 const chargingStyles = themedStyles(colors => StyleSheet.create({
   back: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 8, paddingRight: 14 },
-  title: { fontSize: 27, fontWeight: "700", color: colors.text },
+  title: { fontSize: 22, fontWeight: "700", color: colors.text },
   activeStation: { gap: 6 },
   activeStationTitle: { fontSize: 20, fontWeight: "700", color: colors.text },
   specs: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },

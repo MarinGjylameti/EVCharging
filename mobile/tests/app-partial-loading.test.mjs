@@ -22,14 +22,12 @@ async function harness(response, startSignedIn = true) {
     "./src/use-foreground-poll": { useForegroundPoll: callback => { poll = callback; } },
     "./src/push": { pushAvailable: false },
     "./src/wait-for-api": { waitForMobileApi: async () => true },
-    "./src/workspace-config": { workspaceOrigin: () => "https://ocppgreencharge.al" },
-    "./src/FullWorkspace": { FullWorkspace: "FullWorkspace" },
     "./src/ScanToCharge": { ScanToCharge: "ScanToCharge" },
     "./src/i18n": compile("../../src/i18n.ts"),
     "./src/ui": mockUI(Object.fromEntries(["Brand", "Button", "Notice", "Screen"].map(name => [name, name]))),
     "./src/theme": { ThemeProvider: "ThemeProvider" },
   };
-  for (const name of ["AuthScreen", "ProfileScreen", "SettingsScreen", "StationsScreen", "StationChargingScreen", "ActiveChargingShortcut", "BottomNavigation", "HistoryScreen", "NotificationsScreen"]) dependencies[`./src/${name}`] = { [name]: name };
+  for (const name of ["AuthScreen", "OperationsScreen", "SettingsScreen", "StationsScreen", "StationChargingScreen", "ActiveChargingShortcut", "BottomNavigation", "HistoryScreen", "NotificationsScreen"]) dependencies[`./src/${name}`] = { [name]: name };
   const App = compile("../../App.tsx", dependencies).default;
   const Frame = nodes(App(), node => typeof node.type === "function")[0].type;
   const Content = nodes(Frame(), node => typeof node.type === "function")[0].type;
@@ -49,18 +47,28 @@ test("mobile starts in Albanian and uses the saved language after signing in", a
   english.cleanup();
 });
 
-test("administrative sign-in opens the complete workspace without retaining an admin token in the driver session", async () => {
-  const requests = [];
-  const app = await harness(async (...args) => requests.push(args), false);
-  const authScreen = find(app.render(), "AuthScreen")[0];
-  await authScreen.props.onAuthenticated({ user: { role: "ADMIN" }, accessToken: "admin-token" });
-  assert.deepEqual(requests, [["/auth/logout", "admin-token", "POST"]]);
-  assert.deepEqual(app.savedSessions, []);
-  const workspace = find(app.render(), "FullWorkspace")[0];
-  assert.equal(workspace.props.origin, "https://ocppgreencharge.al");
-  workspace.props.onClose();
-  assert.equal(find(app.render(), "FullWorkspace").length, 0);
-  app.cleanup();
+test("both operator roles sign in once, restore and never mount driver controls", async () => {
+  for (const role of ["ADMIN", "SUPERADMIN"]) {
+    const requests = [], operator = { ...user, role };
+    const response = async path => { requests.push(path); return path === "/me" ? operator : []; };
+    const app = await harness(response, false);
+    await find(app.render(), "AuthScreen")[0].props.onAuthenticated({ user:operator, accessToken:"admin-token", expiresAt:"2099-01-01T00:00:00Z" });
+    await tick();
+    assert.equal(app.savedSessions[0].token, "admin-token");
+    const restored = await harness(response);
+    for (const instance of [app,restored]) {
+      assert.equal(find(instance.render(), "OperationsScreen")[0].props.user.role, role);
+      assert.equal(find(instance.render(), "ActiveChargingShortcut").length,0);
+      assert.equal(find(instance.render(), "StationsScreen").length,0);
+      find(instance.render(),"BottomNavigation")[0].props.onSelect("history");
+      assert.equal(find(instance.render(),"OperationsScreen")[0].props.sessions,true);
+      find(instance.render(),"BottomNavigation")[0].props.onSelect("profile");
+      await find(instance.render(),"SettingsScreen")[0].props.onLogout();
+      assert.equal(find(instance.render(),"AuthScreen").length,1);
+      instance.cleanup();
+    }
+    assert.ok(requests.every(path => ["/me","/me/notifications","/auth/logout"].includes(path)));
+  }
 });
 
 test("a resolved QR opens the scanned connector and preserves its physical identity", async () => {

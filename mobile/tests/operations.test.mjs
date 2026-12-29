@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { compile, hooks, jsx, mockUI, nodes } from "./helpers/compile.mjs";
+
+const i18n = compile("../../src/i18n.ts");
+class ApiError extends Error {
+  constructor(status) { super("access_denied"); this.status = status; }
+}
+function harness(request) {
+  const state = hooks();
+  const operations = compile("../../src/operations.ts", {
+    react: state.react, "./api": { request, ApiError }, "./i18n": i18n,
+    "./use-foreground-poll": { useForegroundPoll() {} },
+  });
+  return { ...operations, render(token = "operator", path = "/admin/logs") {
+    state.reset();
+    return operations.useResource(token, path, "en");
+  }};
+}
+test("operator menus follow server roles and unknown roles fail closed", () => {
+  const { allowedSections, query } = harness();
+  for (const role of ["DRIVER", "OTHER", undefined]) assert.deepEqual(allowedSections(role), []);
+  assert.deepEqual(allowedSections("ADMIN"), ["analytics","map","stations","locations","prices","audit"]);
+  for (const name of ["logs", "drivers", "administrators"]) assert.ok(allowedSections("SUPERADMIN").includes(name));
+  assert.equal(query({driver:"A & B", stationId:"", page:2}), "?driver=A%20%26%20B&page=2");
+});
+
+test("a slow poll, aborted request and filter or identity changes never replace the current result", async () => {
+  const pending = [];
+  const { render } = harness(() => new Promise(resolve => pending.push(resolve)));
+  const {reload} = render();
+  const old = reload(), latest = reload();
+  pending[1]("current"); await latest;
+  pending[0]("old"); await old;
+  assert.equal(render().data, "current");
+  const controller = new AbortController();
+  const aborted = reload(controller.signal);
+  controller.abort(); pending[2]("cancelled"); await aborted;
+  assert.equal(render().data, "current");
+  assert.equal(render("other").data, undefined);
+  assert.equal(render("operator", "/admin/logs?source=HTTP").data, undefined);
+});
+
+test("network errors retain the scoped result but revocation or deletion discards it", async () => {
+  for (const status of [401,403,404]) {
+    let failure;
+    const { render } = harness(async () => { if (failure) throw failure; return ["private"]; });
+    await render().reload();
+    failure = new Error("service_unavailable"); await render().reload();
+    assert.ok(render().error);
+    assert.deepEqual(render().data, ["private"]);
+    failure = new ApiError(status); await render().reload();
+    assert.equal(render().data, undefined);
+  }
+});
+
+const native = { Text:"Text", View:"View", Modal:"Modal" };
+const ui = mockUI({ Button:"Button", Field:"Field", Card:"Card", Screen:"Screen", Notice:"Notice" });
+const button = (tree, title) => nodes(tree, n => n.type === "Button" && n.props.title === title)[0]?.props;
+
+test("admin can view locations but cannot edit them or load superadmin lists", () => {
+  const state = hooks(), reads = [];
+  const { Management } = compile("../../src/Management.tsx", {
+    react:state.react, "react/jsx-runtime":jsx, "react-native":native, "react-native-safe-area-context":{},
+    "./api":{}, "./i18n":i18n, "./ui":ui, "./station-data":{}, "./StationMap":{}, "./DeviceEditor":{},
+    "./operations":{useResource:(_,path,_language,_interval,enabled) => {
+      if (enabled) reads.push(path);
+      return {data:[{id:"one",name:"Test",city:"Tirana"}]};
+    }},
+  });
+  const render = section => { state.reset(); return Management({ section, language:"en", token:"operator", superadmin:false }); };
+  const tree = render("locations");
+  assert.equal(button(tree,"+ Add"), undefined);
+  assert.equal(button(tree,"Edit"), undefined);
+  assert.equal(render("drivers"), null);
+  assert.equal(render("administrators"), null);
+  assert.deepEqual(reads, ["/admin/locations"]);
+});
+
+test("archiving asks for confirmation and submits the opened version only once", async () => {
+  const state = hooks(), writes = [];
+  let confirm, finish;
+  const { Management } = compile("../../src/Management.tsx", {
+    react:state.react, "react/jsx-runtime":jsx, "react-native-safe-area-context":{},
+    "react-native":{ ...native, Alert:{ alert:(_title,_body,actions) => { confirm = actions[1].onPress; } } },
+    "./i18n":i18n, "./ui":ui, "./station-data":{stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
+    "./operations":{useResource:()=>({ data:[{id:"one",code:"S",name:"Test",version:7}], reload:async()=>{} })},
+    "./api":{request:(...args)=>{ writes.push(args); return new Promise(resolve=>{finish=resolve;}); }},
+  });
+  function render() { state.reset(); return Management({ section:"stations", language:"en", token:"operator", superadmin:false }); }
+  button(render(),"Edit").onPress();
+  button(render(),"Archive").onPress();
+  assert.equal(writes.length,0);
+  confirm(); confirm();
+  assert.deepEqual(writes,[["/admin/stations/one/archive","operator","POST",{version:7}]]);
+  finish(); await Promise.resolve();
+  assert.equal(button(render(),"Archive"),undefined);
+});
+
+test("device QR export encodes only the public identity and connector, and stale data blocks edits", async () => {
+  globalThis.__DEV__ = false;
+  const state = hooks(), files = [];
+  const resource = { data:{id:"d",identity:"Test_CP",connectors:[1,2],cardIdTag:"private",version:1} };
+  const { DeviceEditor } = compile("../../src/DeviceEditor.tsx", {
+    react:state.react, "react/jsx-runtime":jsx, "react-native":native, "./ui":ui, "./i18n":i18n,
+    "./operations":{useResource:()=>resource}, "./config":{apiBase:()=>"https://example.invalid"},
+    "../../shared/charging-qr":compile("../../../shared/charging-qr.ts"),
+    "./share-file":{shareFile:async (...args)=>files.push(args)},
+  });
+  function render() {
+    state.reset();
+    const tree = DeviceEditor({ station:{id:"one"}, language:"en", token:"token", superadmin:false });
+    const editor = nodes(tree,n=>typeof n.type==="function")[0];
+    return editor.type(editor.props);
+  }
+  const tree = render();
+  assert.equal(button(tree,"Save assignment"), undefined);
+  for (const n of [1,2]) button(tree,"QR · "+n).onPress();
+  assert.equal(files[1][0],"greencharge-Test_CP-2.svg");
+  assert.match(files[1][1], /<path d="M\d+ \d+h1v1h-1z/);
+  assert.doesNotMatch(files[1][1], /private|token/);
+  assert.notEqual(files[1][1],files[0][1]);
+  resource.error = "offline";
+  assert.equal(button(render(),"QR · 2").disabled,true);
+});
+
+test("diagnostic sharing requires a server-provided diagnostic for an accessible connector", async () => {
+  const state = hooks(), files = [];
+  const {ChargingDiagnostics} = compile("../../src/ChargingDiagnostics.tsx", {
+    react:state.react, "react/jsx-runtime":jsx, "react-native":native, "./ui":ui, "./i18n":i18n,
+    "../../shared/charging-test-report":compile("../../../shared/charging-test-report.ts"),
+    "./share-file":{shareFile:async (...args)=>files.push(args)},
+  });
+  const view = {station:{id:"one",code:"CP"},diagnostics:{samples:[],externalSessionId:"123"}};
+  const render = values => {state.reset();return ChargingDiagnostics({language:"en",view:{...view,...values}});};
+  assert.equal(render({inUse:true}), null);
+  assert.equal(render({diagnostics:null}), null);
+  button(render(),"OCPP diagnostics").onPress();
+  button(render(),"Export report · JSON").onPress();
+  assert.equal(JSON.parse(files[0][1]).serverSnapshot.diagnostics.externalSessionId, "123");
+  assert.equal(render({inUse:true}), null);
+});

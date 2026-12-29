@@ -22,12 +22,14 @@ test("shortcut hides on the exact active connector and disappears after confirme
   assert.equal(render([session], { currentStationId: "point", currentConnector: 2 }), null);
   assert.ok(render([session], { currentStationId: "point", currentConnector: 1 }));
   assert.equal(render([{ ...session, stoppedAt: "2026-10-18T12:00:00Z" }]), null);
-  assert.equal(render([session], { stale: true }), null);
+  const stale = render([{...session,energyKWh:42}], { stale:true });
+  assert.match(JSON.stringify(stale), /Kontrollo seancën/);
+  assert.doesNotMatch(JSON.stringify(stale), /42 kWh|Shko te karikimi/);
 });
 
-test("pauses, disconnections and faults hide the shortcut; confirmed charging makes it reappear", () => {
+test("paused and disconnected sessions remain reachable without claiming they are charging", () => {
   for (const status of ["PausedByVehicle", "PausedByCharger", "ConnectionLost", "Faulted", "Finishing", "Connecting", "Unavailable"]) {
-    assert.equal(render([{ ...session, status }]), null);
+    assert.match(JSON.stringify(render([{ ...session, status }])), /Shiko seancën/);
   }
   assert.ok(render([{ ...session, status: "Charging" }]));
 });

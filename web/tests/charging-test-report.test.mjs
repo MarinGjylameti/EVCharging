@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
 
 const compile = path => loadTypescript(new URL(path, import.meta.url));
-const { SimulatorTestJournal, createChargingTestReport, reportSimulatorConfig } = compile("../src/features/driver/charging-test-report.ts");
+const { SimulatorTestJournal, createChargingTestReport, reportSimulatorConfig } = compile("../../shared/charging-test-report.ts");
 const { prepareSimulatorAccount, SimulatorAccountError, simulatorAccountFailureMessage } = compile("../src/features/driver/simulator-account.ts");
 const station = { id: "station-one", code: "SIM-001", status: "Charging", version: 12 };
 const entry = (action, detail, direction = "OUT") => ({ at: "2026-10-03T14:00:00Z", direction, action, detail: JSON.stringify(detail) });

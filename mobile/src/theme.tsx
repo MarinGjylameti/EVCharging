@@ -8,8 +8,8 @@ type ThemeScheme = Exclude<ThemePreference, "auto">;
 const preferenceKey = "evcharging.theme.v1";
 const storageOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const light = {
-  background: "#f4f6ef", surface: "#ffffff", text: "#142d26", muted: "#4f665b", border: "#d7e2d5",
-  soft: "#edf3e6", green: "#216548", primary: "#216548", onPrimary: "#ffffff", strong: "#142d26",
+  background: "#f3f6f4", surface: "#ffffff", text: "#102e26", muted: "#4f665b", border: "#d7e2d5",
+  soft: "#edf3e6", green: "#12644a", primary: "#12644a", onPrimary: "#ffffff", strong: "#142d26",
   forest: "#164538", onStrong: "#ffffff", onForest: "#d1e3d8", lime: "#d8f39d", onLime: "#142d26",
   danger: "#963525", dangerSurface: "#fff0ed", dangerBorder: "#e5c3b9", info: "#1758ad",
   infoSurface: "#edf5ff", infoBorder: "#cbdff8", infoMuted: "#48627e", chartBar: "#719b85",

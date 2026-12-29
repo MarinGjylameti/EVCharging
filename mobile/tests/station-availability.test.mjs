@@ -40,7 +40,7 @@ test("the selected station card exposes the public estimate; collapsed list card
   const StationSummaryCard = summaryCard();
   const station = { status: "Charging", name: "Station", pricePerKWh: .35, currency: "EUR", availabilityForecast: forecast(Date.now()) };
   const props = { station, language: "sq", stale: false, onOpen() {}, onNavigate() {} };
-  assert.equal(nodes(StationSummaryCard({ ...props, actionsVisible: false }), n => n.type === "StationAvailability").length, 0);
+  assert.equal(nodes(StationSummaryCard({ station: props.station, language: props.language, stale: props.stale }), n => n.type === "StationAvailability").length, 0);
   const detail = nodes(StationSummaryCard(props), n => n.type === "StationAvailability")[0];
   assert.equal(detail.props.station, station);
   assert.equal(detail.props.stale, false);
