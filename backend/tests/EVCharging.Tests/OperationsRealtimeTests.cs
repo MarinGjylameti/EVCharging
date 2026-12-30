@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using EVCharging.Application.Charging;
+using EVCharging.Domain.Charging;
 using EVCharging.Domain.Identity;
 using EVCharging.Infrastructure.Charging;
 using EVCharging.Infrastructure.Persistence;
@@ -232,10 +233,12 @@ public sealed class OperationsRealtimeTests
     }
 
     [Fact]
-    public async Task OperatorMapUsesPublicStationsAndStreamsOnlyStationDeltas()
+    public async Task OperatorMapScopesStationsAndLiveDeltasToCurrentGrants()
     {
         await using var factory = new ApiFactory();
         using var admin = factory.CreateClient();
+        using var unassignedAdmin = factory.CreateClient();
+        using var superadmin = factory.CreateClient();
         using var driver = factory.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         async Task<EVCharging.Application.Identity.AuthResult> RegisterAsync(string email)
@@ -260,36 +263,95 @@ public sealed class OperationsRealtimeTests
             )!;
         }
         var adminAuth = await RegisterAsync("admin@map.test");
+        var unassignedAuth = await RegisterAsync("unassigned@map.test");
+        var superadminAuth = await RegisterAsync("superadmin@map.test");
         var driverAuth = await RegisterAsync("driver@map.test");
         var station = Guid.NewGuid();
+        var otherStation = Guid.NewGuid();
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
             (await db.Accounts.SingleAsync(a => a.Id == adminAuth.User.Id)).Role = UserRole.Admin;
-            db.Stations.Add(
-                new EVCharging.Domain.Charging.ChargingStation
+            (await db.Accounts.SingleAsync(a => a.Id == unassignedAuth.User.Id)).Role =
+                UserRole.Admin;
+            (await db.Accounts.SingleAsync(a => a.Id == superadminAuth.User.Id)).Role =
+                UserRole.Superadmin;
+            var location = new ChargingLocation { Name = "Assigned location", City = "Tirane" };
+            db.Locations.Add(location);
+            db.AdministratorGrants.Add(
+                new AdministratorGrant
+                {
+                    AdministratorId = adminAuth.User.Id,
+                    LocationId = location.Id,
+                }
+            );
+            db.Stations.AddRange(
+                new ChargingStation
                 {
                     Id = station,
+                    LocationId = location.Id,
                     Code = "MAP",
-                    Name = "Map point",
-                    City = "Tirane",
-                    Address = "Street",
+                    Name = "Assigned point",
                     ConnectorCount = 1,
-                    PowerKW = 22,
+                },
+                new ChargingStation
+                {
+                    Id = otherStation,
+                    Code = "OTHER",
+                    ConnectorCount = 1,
+                },
+                new ChargingStation
+                {
+                    LocationId = location.Id,
+                    Code = "ARCHIVED",
+                    IsArchived = true,
+                    ConnectorCount = 1,
+                },
+                new ChargingStation
+                {
+                    LocationId = location.Id,
+                    Code = "DEMO",
+                    IsDemo = true,
+                    ConnectorCount = 1,
                 }
             );
             await db.SaveChangesAsync();
         }
         admin.DefaultRequestHeaders.Authorization = new("Bearer", adminAuth.AccessToken);
-        driver.DefaultRequestHeaders.Authorization = new("Bearer", driverAuth.AccessToken);
-        var stations = await admin.GetFromJsonAsync<JsonElement>(
-            "/api/v1/admin/map/stations",
-            timeout.Token
+        unassignedAdmin.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            unassignedAuth.AccessToken
         );
-        Assert.Contains(stations.EnumerateArray(), x => x.GetProperty("id").GetGuid() == station);
+        superadmin.DefaultRequestHeaders.Authorization = new("Bearer", superadminAuth.AccessToken);
+        driver.DefaultRequestHeaders.Authorization = new("Bearer", driverAuth.AccessToken);
+        const string mapPath = "/api/v1/admin/map/stations";
+        async Task<Guid[]> MapIdsAsync(HttpClient client, string path = mapPath) =>
+            (await client.GetFromJsonAsync<DriverStationDto[]>(path, timeout.Token))!
+                .Select(x => x.Id)
+                .Order()
+                .ToArray();
+
+        Assert.Equal(new[] { station }, await MapIdsAsync(admin));
+        Assert.Empty(await MapIdsAsync(unassignedAdmin));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+            db.AdministratorGrants.Add(
+                new AdministratorGrant
+                {
+                    AdministratorId = unassignedAuth.User.Id,
+                    StationId = otherStation,
+                }
+            );
+            await db.SaveChangesAsync(timeout.Token);
+        }
+        Assert.Equal(new[] { otherStation }, await MapIdsAsync(unassignedAdmin));
+        var fullMap = new[] { station, otherStation }.Order().ToArray();
+        Assert.Equal(fullMap, await MapIdsAsync(superadmin));
+        Assert.Equal(fullMap, await MapIdsAsync(driver, "/api/v1/driver/stations"));
         Assert.Equal(
             System.Net.HttpStatusCode.Forbidden,
-            (await driver.GetAsync("/api/v1/admin/map/stations", timeout.Token)).StatusCode
+            (await driver.GetAsync(mapPath, timeout.Token)).StatusCode
         );
         Assert.Equal(
             System.Net.HttpStatusCode.Forbidden,
@@ -309,9 +371,21 @@ public sealed class OperationsRealtimeTests
         while (await reader.ReadLineAsync(timeout.Token) is { } line)
             if (line == "")
                 break;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+            var grant = await db.AdministratorGrants.SingleAsync(
+                x => x.AdministratorId == adminAuth.User.Id,
+                timeout.Token
+            );
+            grant.LocationId = null;
+            grant.StationId = otherStation;
+            await db.SaveChangesAsync(timeout.Token);
+        }
         var bus = factory.Services.GetRequiredService<StationEventBus>();
+        bus.Publish(new(station, 1, "Changed", EventType: "StationChanged"));
         bus.Publish(
-            new(station, 1, "Changed", driverAuth.User.Id, Guid.NewGuid(), "OtherDriverPrivate")
+            new(otherStation, 1, "Changed", driverAuth.User.Id, Guid.NewGuid(), "OtherDriverPrivate")
         );
         var command = new ChargingCommandResult(
             "RemoteStartTransaction",
@@ -322,7 +396,7 @@ public sealed class OperationsRealtimeTests
         );
         bus.Publish(
             new(
-                station,
+                otherStation,
                 2,
                 "Changed",
                 EventId: Guid.NewGuid(),
@@ -339,7 +413,7 @@ public sealed class OperationsRealtimeTests
             }
         Assert.NotNull(data);
         var notice = JsonDocument.Parse(data!).RootElement;
-        Assert.Equal(station, notice.GetProperty("stationId").GetGuid());
+        Assert.Equal(otherStation, notice.GetProperty("stationId").GetGuid());
         Assert.Equal("StationChanged", notice.GetProperty("eventType").GetString());
         Assert.Equal(JsonValueKind.Null, notice.GetProperty("session").ValueKind);
         Assert.Equal(JsonValueKind.Null, notice.GetProperty("connector").ValueKind);

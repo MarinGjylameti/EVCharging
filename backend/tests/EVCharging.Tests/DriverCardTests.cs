@@ -3,7 +3,10 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text.Json;
 using EVCharging.Application.Charging;
+using EVCharging.Domain.Charging;
 using EVCharging.Domain.Identity;
+using EVCharging.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EVCharging.Tests;
 
@@ -77,6 +80,72 @@ public sealed partial class OperationsManagementTests
             await admin.PutAsJsonAsync(url, new DriverCardInput(saved.Version, null))
         ).EnsureSuccessStatusCode();
         await LinkCardAsync(admin, other, input.CardId!);
+    }
+
+    [Fact]
+    public async Task PhysicalConnectorLookupReturnsOnlyPublicStationIdAndUniformMisses()
+    {
+        var (driver, _) = await UserAsync("driver@qr.test", UserRole.Driver);
+        var activeStationId = Guid.Empty;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
+            foreach (var identity in new[] { "QR-ACTIVE", "QR-ARCHIVED", "QR-DEMO" })
+            {
+                var station = new ChargingStation
+                {
+                    Code = identity,
+                    ConnectorCount = 2,
+                    IsArchived = identity == "QR-ARCHIVED",
+                    IsDemo = identity == "QR-DEMO",
+                };
+                var point = new OcppChargePoint { Identity = identity, IsEnabled = true };
+                var connector = new ChargingConnector { StationId = station.Id, Number = 2 };
+                db.AddRange(
+                    station,
+                    point,
+                    connector,
+                    new OcppConnector
+                    {
+                        ChargePointId = point.Id,
+                        ConnectorNumber = 2,
+                        StationId = station.Id,
+                        BusinessConnectorId = connector.Id,
+                    }
+                );
+                if (identity == "QR-ACTIVE")
+                    activeStationId = station.Id;
+            }
+            await db.SaveChangesAsync(timeout.Token);
+        }
+
+        const string path = "/api/v1/driver/charge-points";
+        var result = await driver.GetFromJsonAsync<JsonElement>(
+            $"{path}/QR-ACTIVE/connectors/2",
+            timeout.Token
+        );
+        var field = Assert.Single(result.EnumerateObject());
+        Assert.Equal("stationId", field.Name);
+        Assert.Equal(activeStationId, field.Value.GetGuid());
+
+        foreach (
+            var connector in new[]
+            {
+                "QR-UNKNOWN/connectors/2",
+                "QR-ARCHIVED/connectors/2",
+                "QR-DEMO/connectors/2",
+                "QR-ACTIVE/connectors/1",
+                "QR-ACTIVE/connectors/0",
+                "invalid!/connectors/2",
+            }
+        )
+        {
+            using var response = await driver.GetAsync($"{path}/{connector}", timeout.Token);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>(timeout.Token);
+            Assert.Equal("invalid_connector", error.GetProperty("code").GetString());
+            Assert.Equal("Unknown physical connector.", error.GetProperty("title").GetString());
+        }
     }
 
     [Fact]
