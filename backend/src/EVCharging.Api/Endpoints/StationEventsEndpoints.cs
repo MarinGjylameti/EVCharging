@@ -77,9 +77,11 @@ public static class StationEventsEndpoints
                     .SingleOrDefaultAsync(ct);
                 if (
                     actor is null
-                    || (operatorMap
-                        ? actor.Role is not (UserRole.Admin or UserRole.Superadmin)
-                        : actor.Role != UserRole.Driver)
+                    || (
+                        operatorMap
+                            ? actor.Role is not (UserRole.Admin or UserRole.Superadmin)
+                            : actor.Role != UserRole.Driver
+                    )
                 )
                     break;
                 if (completed == next)
@@ -111,12 +113,14 @@ public static class StationEventsEndpoints
                         var access = scope.ServiceProvider.GetRequiredService<OperationsAccess>();
                         // An archived station still needs its removal delta on the map.
                         if (
-                            !await access.Stations(actor).AnyAsync(
-                                s =>
-                                    s.Id == current.StationId
-                                    && (!s.IsArchived || current.EventType == "StationRemoved"),
-                                ct
-                            )
+                            !await access
+                                .Stations(actor)
+                                .AnyAsync(
+                                    s =>
+                                        s.Id == current.StationId
+                                        && (!s.IsArchived || current.EventType == "StationRemoved"),
+                                    ct
+                                )
                         )
                             continue;
                     }

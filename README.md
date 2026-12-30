@@ -295,8 +295,11 @@ config plugin sets the AppCompat DayNight theme and the activity handles
 | Superadmin | Admin screens plus location editing, driver card management, device assignment, administrator accounts and permissions, and live and stored application logs. |
 
 One sign-in uses the role from the API. Admin and Superadmin open the operator
-screens in the mobile app. The backend enforces role and station scope. Like the
-web, driver and operator mobile screens subscribe to the server-sent event streams
+screens in the mobile app. The operator map and its live stream use the same
+station and location grants as the station monitor. An Admin without grants
+gets an empty map. Superadmin sees every active station available in the
+current environment. Like the web, driver and operator mobile screens subscribe
+to the server-sent event streams
 (`/driver/stations/events`, `/admin/events`, `/admin/map/events`) while in the
 foreground and refetch authorized data when a change arrives. One stream per
 channel is shared, it closes in the background and reconnects after the server's
@@ -329,13 +332,13 @@ by signing in at `/account-deletion` in the browser. The current password and
 confirmation are required. An active charge must finish first. The operation
 removes credentials, sessions, devices and notifications. Charging history
 retains the station, times, energy, tariff and cost with no driver reference.
-Admin accounts are managed by the operator. Mobile registration requires an
-unchecked privacy consent checkbox and sends the policy revision to the API.
-The existing registration audit records the account, revision and timestamp;
-login never asks for consent again. Web registration and legacy clients can
-still omit consent, and their acceptance is not inferred. No separate Terms
-of Use page is registered. Publish the registration audit update before
-distributing a mobile build that sends the accepted policy version.
+Admin accounts are managed by the operator. Web and mobile registration require
+an unchecked privacy consent checkbox and offer a separate link to the policy.
+The API records the submitted policy revision, account and timestamp in the
+registration audit. Login does not ask for consent. Older clients can still
+register directly through the API without a policy revision, and those audits
+carry no inferred acceptance. Keep the revision in the web and mobile forms
+in sync with the version accepted by the API when publishing a policy update.
 
 After verifying both deployed pages, configure their public HTTPS URLs in the
 mobile build environment:

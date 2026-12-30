@@ -385,7 +385,14 @@ public sealed class OperationsRealtimeTests
         var bus = factory.Services.GetRequiredService<StationEventBus>();
         bus.Publish(new(station, 1, "Changed", EventType: "StationChanged"));
         bus.Publish(
-            new(otherStation, 1, "Changed", driverAuth.User.Id, Guid.NewGuid(), "OtherDriverPrivate")
+            new(
+                otherStation,
+                1,
+                "Changed",
+                driverAuth.User.Id,
+                Guid.NewGuid(),
+                "OtherDriverPrivate"
+            )
         );
         var command = new ChargingCommandResult(
             "RemoteStartTransaction",

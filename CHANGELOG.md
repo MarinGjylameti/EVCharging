@@ -7,20 +7,12 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- Llogaria mobile grupon profilin, preferencat, privatësinë dhe sesionin në
-  një ekran me karta kompakte, vlerat aktuale, zgjedhës nga poshtë dhe dalje
-  direkte. Regjistrimi tregon pranimin e privatësisë me lidhje të veçantë
-  dhe e dërgon versionin ekzistues vetëm gjatë krijimit të llogarisë.
-- Superadministratori mund të krijojë e zgjedhë një vendndodhje pa humbur
-  formularin e pikës dhe të hapë loget OCPP nga pajisja në ekranin nativ.
-- Mobile përdor tani të njëjtat rrjedha SSE si web-i për Driver, Admin dhe
-  Superadmin: çdo ndryshim rifreskon menjëherë të dhënat e autorizuara nga
-  serveri, me polling si rezervë. Një lidhje ndahet për çdo kanal, mbyllet në
-  sfond dhe rilidhet pas kufirit 55 s; 401 mbyll sesionin, 403 ndalon vetëm
-  rrjedhën. U shtuan teste për parserin, rilidhjen dhe rifreskimin.
-  Kaluan TypeScript-i mobile/web, 186 teste mobile, 222 teste web, 34 teste
-  API dhe kontrollet lokale të konfigurimit iOS/Android. Kontrolli Expo u
-  bë offline; nuk pati verifikim në pajisje.
+- U shtuan teste xUnit për grantet e hartës dhe rrjedhën SSE, si dhe për
+  përgjigjet e njëjta 404 kur lidhësi QR fizik nuk gjendet ose nuk është i
+  disponueshëm për kërkim. CSharpier kaloi. Testet xUnit presin kompilim.
+- U dokumentua scope-i i hartës dhe auditimi i pranimit të privatësisë.
+  Verifikimi në pajisje për Driver, Admin dhe Superadmin, SSE, push, QR dhe
+  hartat mbetet i hapur.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -102,6 +94,27 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-30
+
+### `1e74306` — Bump version to 0.1.6 in package.json and package-lock.json
+
+- Versioni i aplikacionit mobile kaloi në `0.1.6` për iOS dhe Android. Kaluan
+  kontrolli i manifestit dhe lockfile-it, si dhe kontrollet lokale të konfigurimit.
+
+### `dc6fdc4` — Add privacy policy acceptance to registration and enhance session handling
+
+- Llogaria mobile grupon profilin, preferencat, privatësinë dhe sesionin në
+  një ekran me karta kompakte, vlerat aktuale, zgjedhës nga poshtë dhe dalje
+  direkte.
+- Superadministratori mund të krijojë e zgjedhë një vendndodhje pa humbur
+  formularin e pikës dhe të hapë loget OCPP nga pajisja në ekranin nativ.
+- Mobile përdor rrjedhat SSE të web-it për Driver, Admin dhe Superadmin, me
+  polling si rezervë. Një lidhje ndahet për çdo kanal, mbyllet në sfond dhe
+  rilidhet pas kufirit 55 s. U shtuan teste për parserin, rilidhjen dhe rifreskimin.
+- Harta e operatorit zbaton grantet e Adminit në listën e pikave dhe në
+  rrjedhën SSE. Superadmin ka qasje te të gjitha pikat jo të arkivuara të mjedisit.
+- Web dhe mobile kërkojnë pranimin e politikës së privatësisë gjatë
+  regjistrimit. Web-i dërgon versionin ekzistues te auditi i regjistrimit.
+  Kaluan TypeScript-i mobile/web, 186 teste mobile dhe 223 teste web.
 
 ### `259e4cd` — Refactor UI components for improved accessibility and visual consistency in navigation and station summary screens
 
