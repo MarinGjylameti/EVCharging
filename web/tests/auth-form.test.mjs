@@ -36,7 +36,7 @@ function mount(t, register = true, accountDeletion = false) {
     },
   };
 }
-const fields = { firstName: "Arta", lastName: "Deda", email: " arta@example.test ", phone: "+355691234567", password: "a-long-driver-passphrase", confirmPassword: "a-long-driver-passphrase" };
+const fields = { firstName: "Arta", lastName: "Deda", email: " arta@example.test ", phone: "+355691234567", password: "a-long-driver-passphrase", confirmPassword: "a-long-driver-passphrase", privacyPolicyVersion: "47ab986" };
 
 test("registration renders labelled required contact fields, password constraints and sign-in navigation", t => {
   const form = mount(t);
@@ -48,6 +48,12 @@ test("registration renders labelled required contact fields, password constraint
   assert.match(html, /autoComplete="tel"/);
   assert.match(html, /minLength="12"/);
   assert.match(html, /href="\/"/);
+  const checkbox = html.match(/<input[^>]*name="privacyPolicyVersion"[^>]*>/)?.[0];
+  assert.match(checkbox, /type="checkbox"/);
+  assert.match(checkbox, /required/);
+  assert.match(checkbox, /value="47ab986"/);
+  assert.doesNotMatch(checkbox, /\bchecked\b/);
+  assert.match(html, /<label for="privacyPolicyVersion">[^<]+<\/label>\s*<a href="\/privacy" target="_blank"/);
   form.language("EN");
   assert.match(form.html(), /Create your account/);
   assert.match(form.html(), /Mobile number/);
@@ -62,13 +68,22 @@ test("registration blocks different passwords before readiness or API requests",
   assert.equal(form.redirects.length, 0);
 });
 
-test("registration submits the six account fields once, keeps confirmation local and redirects to own driver workspace", async t => {
+test("registration blocks submission without explicit privacy acceptance", async t => {
+  const form = mount(t);
+  globalThis.fetch = async () => assert.fail("Missing privacy acceptance cannot reach API");
+  await form.submit({ ...fields, privacyPolicyVersion: undefined });
+  assert.equal(form.readyCalls(), 0);
+  assert.match(form.html(), /Prano politikën e privatësisë për t’u regjistruar/);
+  assert.deepEqual(form.redirects, []);
+});
+
+test("registration submits the accepted policy version once, keeps confirmation local and redirects to the driver workspace", async t => {
   const form = mount(t);
   let requests = 0, resolve;
   globalThis.fetch = async (url, init) => {
     requests++;
     assert.equal(url, "/api/auth/register");
-    assert.deepEqual(JSON.parse(init.body), { firstName: fields.firstName, lastName: fields.lastName, email: "arta@example.test", phone: fields.phone, password: fields.password, language: "sq" });
+    assert.deepEqual(JSON.parse(init.body), { firstName: fields.firstName, lastName: fields.lastName, email: "arta@example.test", phone: fields.phone, password: fields.password, language: "sq", privacyPolicyVersion: "47ab986" });
     return new Promise(done => { resolve = done; });
   };
   const pending = form.submit(fields);
@@ -110,7 +125,7 @@ test("leaving registration aborts the active request without showing an unavaila
 test("login keeps its existing credentials payload and exposes registration navigation", async t => {
   const form = mount(t, false);
   assert.match(form.html(), /href="\/register"/);
-  assert.doesNotMatch(form.html(), /name="phone"/);
+  assert.doesNotMatch(form.html(), /name="(?:phone|privacyPolicyVersion)"/);
   globalThis.fetch = async (url, init) => {
     assert.equal(url, "/api/auth/login");
     assert.deepEqual(JSON.parse(init.body), { email: "arta@example.test", password: fields.password });

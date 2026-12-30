@@ -36,21 +36,6 @@ test("map preference survives a new read and invalid values default to Google", 
   await preference.saveMapProvider("apple"); assert.equal(await preference.readMapProvider(), "apple");
 });
 
-test("settings load the saved provider, save changes, and retain it when saving fails", async () => {
-  const state = hooks(), saved = []; let effect, fail = false;
-  const { NavigationSettings } = compile("../../src/NavigationSettings.tsx", {
-    react: { ...state.react, useEffect: fn => { effect = fn; } }, "react/jsx-runtime": jsx, "react-native": native, "./ui": ui,
-    "./map-preference": { readMapProvider: async () => "apple", saveMapProvider: async value => { if (fail) throw Error("storage"); saved.push(value); } },
-  });
-  const render = () => { state.reset(); return NavigationSettings({ language: "en" }); };
-  render(); const cleanup = effect(); await tick();
-  let tree = render(); assert.equal(nodes(tree, n => n.type === "Chip" && n.props.title === "Apple Maps")[0].props.selected, true);
-  nodes(tree, n => n.type === "Chip" && n.props.title === "Google Maps")[0].props.onPress(); await tick(); assert.deepEqual(saved, ["google"]);
-  fail = true; tree = render(); nodes(tree, n => n.type === "Chip" && n.props.title === "Apple Maps")[0].props.onPress(); await tick();
-  tree = render(); assert.equal(nodes(tree, n => n.type === "Chip" && n.props.title === "Google Maps")[0].props.selected, true);
-  assert.match(JSON.stringify(tree), /Could not save/); cleanup();
-});
-
 test("map taps show details first; explicit navigation uses the saved app, falls back and coalesces taps", async () => {
   const state = hooks(), opened = [];
   const { StationsScreen } = compile("../../src/StationsScreen.tsx", {

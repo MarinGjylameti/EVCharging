@@ -55,14 +55,15 @@ test("network errors retain the scoped result but revocation or deletion discard
 });
 
 const native = { Text:"Text", View:"View", Modal:"Modal" };
-const ui = mockUI({ Button:"Button", Field:"Field", Card:"Card", Screen:"Screen", Notice:"Notice" });
+const ui = mockUI({ Button:"Button", Field:"Field", Card:"Card", ChoiceField:"ChoiceField", Screen:"Screen", Notice:"Notice" });
 const button = (tree, title) => nodes(tree, n => n.type === "Button" && n.props.title === title)[0]?.props;
+const managementViews = { "./OperationsReports": { Logs:"Logs" }, "./admin-ui": { BackBar:"BackBar" } };
 
 test("admin can view locations but cannot edit them or load superadmin lists", () => {
   const state = hooks(), reads = [];
   const { Management } = compile("../../src/Management.tsx", {
     react:state.react, "react/jsx-runtime":jsx, "react-native":native, "react-native-safe-area-context":{},
-    "./api":{}, "./i18n":i18n, "./ui":ui, "./station-data":{}, "./StationMap":{}, "./DeviceEditor":{},
+    ...managementViews, "./api":{}, "./i18n":i18n, "./ui":ui, "./station-data":{}, "./StationMap":{}, "./DeviceEditor":{},
     "./operations":{useResource:(_,path,_language,_interval,enabled) => {
       if (enabled) reads.push(path);
       return {data:[{id:"one",name:"Test",city:"Tirana"}]};
@@ -83,7 +84,7 @@ test("archiving asks for confirmation and submits the opened version only once",
   const { Management } = compile("../../src/Management.tsx", {
     react:state.react, "react/jsx-runtime":jsx, "react-native-safe-area-context":{},
     "react-native":{ ...native, Alert:{ alert:(_title,_body,actions) => { confirm = actions[1].onPress; } } },
-    "./i18n":i18n, "./ui":ui, "./station-data":{stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
+    ...managementViews, "./i18n":i18n, "./ui":ui, "./station-data":{stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
     "./operations":{useResource:()=>({ data:[{id:"one",code:"S",name:"Test",version:7}], reload:async()=>{} })},
     "./api":{request:(...args)=>{ writes.push(args); return new Promise(resolve=>{finish=resolve;}); }},
   });
@@ -103,7 +104,7 @@ test("a newer polled version blocks saving until the latest record is loaded", (
   const { Management } = compile("../../src/Management.tsx", {
     react:state.react, "react/jsx-runtime":jsx, "react-native-safe-area-context":{},
     "react-native":{ ...native, Alert:{ alert(){} } },
-    "./i18n":i18n, "./ui":ui, "./station-data":{stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
+    ...managementViews, "./i18n":i18n, "./ui":ui, "./station-data":{stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
     "./operations":{useResource:()=>resource},
     "./api":{request:(...args)=>{ writes.push(args); return Promise.resolve(); }},
   });
@@ -123,7 +124,7 @@ test("admin sees read-only location coordinates without edit actions", () => {
   const state = hooks();
   const { Management } = compile("../../src/Management.tsx", {
     react:state.react, "react/jsx-runtime":jsx, "react-native":native, "react-native-safe-area-context":{},
-    "./api":{}, "./i18n":i18n, "./ui":ui, "./station-data":{}, "./StationMap":{}, "./DeviceEditor":{},
+    ...managementViews, "./api":{}, "./i18n":i18n, "./ui":ui, "./station-data":{}, "./StationMap":{}, "./DeviceEditor":{},
     "./operations":{useResource:()=>({data:[{id:"one",name:"Test",city:"Tirana",address:"Rruga 1",latitude:41.3,longitude:19.8,version:1}]})},
   });
   const render = () => { state.reset(); return Management({ section:"locations", language:"en", token:"operator", superadmin:false }); };
@@ -131,6 +132,43 @@ test("admin sees read-only location coordinates without edit actions", () => {
   const tree = render();
   assert.equal(button(tree,"Edit"), undefined);
   assert.ok(nodes(tree, n => n.props?.accessibilityLabel === "Coordinates 41.3, 19.8").length);
+});
+
+test("Superadmin can create and select a location without discarding the station draft", async () => {
+  for (const superadmin of [false, true]) {
+    const state = hooks(), writes = [];
+    const place = { id:"new", name:"New site", city:"Tirana", address:"Rruga 1", latitude:41.3, longitude:19.8 };
+    const locations = { data:[], reload:async () => { locations.data = [place]; } };
+    const { Management } = compile("../../src/Management.tsx", {
+      react:state.react, "react/jsx-runtime":jsx, "react-native":native, "react-native-safe-area-context":{},
+      ...managementViews, "./i18n":i18n, "./ui":ui, "./station-data":{stationStates:{},stationState:()=>({text:"Available"})}, "./StationMap":{}, "./DeviceEditor":{},
+      "./operations":{useResource:(_,path)=>path === "/admin/locations" ? locations : {data:[]}},
+      "./api":{request:async (...args)=>{ writes.push(args); return place; }},
+    });
+    const render = () => {
+      state.reset();
+      const tree = Management({ section:"stations", language:"en", token:"operator", superadmin });
+      const point = nodes(tree, n => n.type?.name === "PointEditor")[0];
+      return point ? point.type(point.props) : tree;
+    };
+    const field = (tree,label) => nodes(tree,n=>n.type==="Field" && n.props.label===label)[0].props;
+    button(render(),"+ Add").onPress();
+    assert.equal(!!button(render(),"Add location"),superadmin);
+    if (!superadmin) continue;
+    field(render(),"Name").onChangeText("Station draft");
+    button(render(),"Add location").onPress();
+    const placeForm = () => {
+      const place = nodes(render(),n=>n.type?.name==="PlaceEditor")[0];
+      return place.type(place.props);
+    };
+    for (const [label,value] of Object.entries({ Name:"New site", City:"Tirana", Address:"Rruga 1", Latitude:"41.3", Longitude:"19.8" })) field(placeForm(),label).onChangeText(value);
+    button(placeForm(),"Create location").onPress();
+    for (let i=0;i<5;i++) await Promise.resolve();
+    assert.deepEqual(writes,[["/admin/locations","operator","POST",{ name:place.name,city:place.city,address:place.address,latitude:41.3,longitude:19.8,version:0 }]]);
+    const tree = render();
+    assert.equal(field(tree,"Name").value,"Station draft");
+    assert.equal(nodes(tree,n=>n.type==="ChoiceField" && n.props.label==="Location")[0].props.value,place.id);
+  }
 });
 
 test("device QR export encodes only the public identity and connector, and stale data blocks edits", async () => {
@@ -158,6 +196,15 @@ test("device QR export encodes only the public identity and connector, and stale
   assert.notEqual(files[1][1],files[0][1]);
   resource.error = "offline";
   assert.equal(button(render(),"QR · 2").disabled,true);
+  resource.error = undefined;
+  for (const superadmin of [false, true]) {
+    let opened = false;
+    state.reset();
+    const shortcut = button(DeviceEditor({ station:{id:"one"}, language:"en", token:"token", superadmin, onOpenLogs:()=>{opened=true;} }),
+      "Open OCPP connection logs");
+    shortcut?.onPress();
+    assert.equal(opened,superadmin);
+  }
 });
 
 test("diagnostic sharing requires a server-provided diagnostic for an accessible connector", async () => {

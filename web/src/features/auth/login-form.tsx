@@ -16,6 +16,13 @@ const registrationCopy = {
   en: { title: "Create your account.", subtitle: "Register to find stations and follow your charging sessions.", firstName: "First name", lastName: "Last name", phone: "Mobile number", phoneHint: "Include the country code, for example +355691234567.", confirm: "Confirm password", passwordHint: "Use 12–128 characters.", create: "Create account", mismatch: "The passwords do not match.", signUp: "No account? Register", signIn: "Already registered? Sign in", invalid_email: "Enter a valid email address.", invalid_name: "First and last names are required, up to 80 characters.", invalid_phone: "Enter the number with its country code, for example +355691234567.", invalid_password: "Use a password between 12 and 128 characters.", email_unavailable: "This email is already used. Sign in or use another email address." },
 };
 
+const privacyCopy = {
+  sq: { accept: "Pranoj politikën e privatësisë.", link: "Lexo politikën e privatësisë", required: "Prano politikën e privatësisë për t’u regjistruar.", outdated: "Politika e privatësisë ka ndryshuar. Rifresko faqen dhe lexo versionin aktual." },
+  en: { accept: "I accept the privacy policy.", link: "Read the privacy policy", required: "Accept the privacy policy to register.", outdated: "The privacy policy has changed. Refresh the page and read the current version." },
+};
+
+const privacyPolicyVersion = "47ab986";
+
 export function LoginForm({ register = false, accountDeletion = false }: { register?: boolean; accountDeletion?: boolean }) {
   const [language, setLanguage] = useState<Language>("sq");
   const [busy, setBusy] = useState(false);
@@ -27,12 +34,18 @@ export function LoginForm({ register = false, accountDeletion = false }: { regis
   const router = useRouter();
   const t = copy[language];
   const registration = registrationCopy[language];
+  const privacy = privacyCopy[language];
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (operation.current) return;
     const values = new FormData(event.currentTarget);
     if (register && values.get("password") !== values.get("confirmPassword")) {
       setError(registration.mismatch);
+      return;
+    }
+    const acceptedPrivacyPolicyVersion = values.get("privacyPolicyVersion");
+    if (register && acceptedPrivacyPolicyVersion !== privacyPolicyVersion) {
+      setError(privacy.required);
       return;
     }
     const controller = new AbortController();
@@ -46,12 +59,12 @@ export function LoginForm({ register = false, accountDeletion = false }: { regis
       }
       setWaiting(false);
       const credentials = { email: String(values.get("email") ?? "").trim(), password: values.get("password") };
-      const payload = register ? { ...credentials, firstName: values.get("firstName"), lastName: values.get("lastName"), phone: values.get("phone"), language } : credentials;
+      const payload = register ? { ...credentials, firstName: values.get("firstName"), lastName: values.get("lastName"), phone: values.get("phone"), language, privacyPolicyVersion: acceptedPrivacyPolicyVersion } : credentials;
       const response = await fetch(register ? "/api/auth/register" : "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload), signal: controller.signal });
       if (!response.ok) {
         const failure = await response.json().catch(() => ({})) as { code?: string };
-        const errors: Record<string, string> = { invalid_email: registration.invalid_email, invalid_name: registration.invalid_name, invalid_phone: registration.invalid_phone, invalid_password: registration.invalid_password, email_unavailable: registration.email_unavailable, duplicate_resource: registration.email_unavailable };
+        const errors: Record<string, string> = { invalid_email: registration.invalid_email, invalid_name: registration.invalid_name, invalid_phone: registration.invalid_phone, invalid_password: registration.invalid_password, email_unavailable: registration.email_unavailable, duplicate_resource: registration.email_unavailable, invalid_privacy_policy: privacy.outdated };
         setError(response.status === 429 ? t.limit : register ? errors[failure.code ?? ""] ?? t.unavailable : response.status === 401 ? t.invalid : t.unavailable);
       } else {
         const payload = await response.json() as {user:{role:string}};
@@ -80,6 +93,13 @@ export function LoginForm({ register = false, accountDeletion = false }: { regis
       <label htmlFor="password">{t.password}</label>
       <div className="password-field"><input id="password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} minLength={register ? 12 : undefined} maxLength={128} aria-describedby={register ? "password-hint" : undefined} required disabled={busy}/><button type="button" className="show-password" onClick={() => setVisible(!visible)} aria-label={visible ? t.hide : t.show}>{visible ? "◉" : "◎"}</button></div>
       {register ? <><p id="password-hint" className="auth-hint">{registration.passwordHint}</p><label htmlFor="confirmPassword">{registration.confirm}</label><input id="confirmPassword" name="confirmPassword" type={visible ? "text" : "password"} autoComplete="new-password" minLength={12} maxLength={128} required disabled={busy}/></> : null}
+      {register && <div className="auth-privacy">
+        <input id="privacyPolicyVersion" name="privacyPolicyVersion" type="checkbox" value={privacyPolicyVersion} required disabled={busy}/>
+        <div>
+          <label htmlFor="privacyPolicyVersion">{privacy.accept}</label>
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">{privacy.link}</a>
+        </div>
+      </div>}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {waiting && <p className="support-note" role="status">{language === "sq" ? "Po presim që shërbimi të bëhet gati. Ndezja pas pasivitetit mund të zgjasë 1–2 minuta; hyrja vazhdon automatikisht." : "Waiting for the service to become ready. Starting after inactivity can take 1–2 minutes; sign-in will continue automatically."}</p>}
       <button className="button-primary" type="submit" disabled={busy}>{busy ? t.busy : register ? registration.create : t.signIn}<span aria-hidden="true">↗</span></button>

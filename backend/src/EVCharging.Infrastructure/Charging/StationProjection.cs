@@ -7,6 +7,26 @@ namespace EVCharging.Infrastructure.Charging;
 
 public sealed class StationProjection(ChargingDbContext db, TimeProvider clock)
 {
+    internal static async Task<IReadOnlyList<DriverStationDto>> ReadMapAsync(
+        ChargingDbContext context,
+        IQueryable<ChargingStation> visibleStations,
+        TimeProvider clock,
+        CancellationToken ct
+    )
+    {
+        var stations = await visibleStations
+            .AsNoTracking()
+            .Where(x => !x.IsArchived)
+            .OrderBy(x => x.City)
+            .ThenBy(x => x.Name)
+            .ToListAsync(ct);
+        var connectors = await ReadConnectorsAsync(context, stations, ct);
+        var now = clock.GetUtcNow();
+        return stations
+            .Select(x => ChargingRealtime.StationDto(x, now, connectors.GetValueOrDefault(x.Id)))
+            .ToArray();
+    }
+
     internal static async Task<Dictionary<Guid, StationConnectorDto[]>> ReadConnectorsAsync(
         ChargingDbContext context,
         IReadOnlyCollection<ChargingStation> stations,

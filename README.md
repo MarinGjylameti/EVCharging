@@ -273,8 +273,14 @@ See [CHANGELOG.md](CHANGELOG.md) for the change history.
 ## Mobile appearance and language
 
 GreenCharge opens in Albanian on a fresh install and uses the account language
-after sign-in. **Llogaria → Preferencat → Pamja** offers a light theme, a dark
-theme and **Auto**. The phone stores this choice locally. Auto releases the
+after sign-in. **Llogaria** opens profile, password, privacy and logout directly;
+vehicle and self-service deletion are available to drivers. **Gjuha**, **Pamja**
+and **Navigimi** open a picker from the same screen, and the push preference
+is an inline switch. Google Maps uses a native app URL with a web fallback;
+Apple Maps uses the system link on iOS and the web on Android.
+
+**Pamja** offers a light theme, a dark theme and **Auto**. The phone stores this
+choice locally. Auto releases the
 native appearance override and applies device changes without restarting the
 app. iOS uses automatic appearance in the Expo configuration. The Android
 config plugin sets the AppCompat DayNight theme and the activity handles
@@ -289,9 +295,13 @@ config plugin sets the AppCompat DayNight theme and the activity handles
 | Superadmin | Admin screens plus location editing, driver card management, device assignment, administrator accounts and permissions, and live and stored application logs. |
 
 One sign-in uses the role from the API. Admin and Superadmin open the operator
-screens in the mobile app. The backend enforces role and station scope. Driver
-and operator mobile screens refresh in the foreground.
-The web also uses server-sent events for its charging and operations views.
+screens in the mobile app. The backend enforces role and station scope. Like the
+web, driver and operator mobile screens subscribe to the server-sent event streams
+(`/driver/stations/events`, `/admin/events`, `/admin/map/events`) while in the
+foreground and refetch authorized data when a change arrives. One stream per
+channel is shared, it closes in the background and reconnects after the server's
+55-second cap. Polling remains the fallback. A 401 signs the session out; a 403
+stops only that stream.
 The current backend has one role per account and no password-recovery endpoint.
 Public legal pages and turn-by-turn directions still open externally.
 
@@ -319,8 +329,13 @@ by signing in at `/account-deletion` in the browser. The current password and
 confirmation are required. An active charge must finish first. The operation
 removes credentials, sessions, devices and notifications. Charging history
 retains the station, times, energy, tariff and cost with no driver reference.
-Admin accounts are managed by the operator. Publish the registration audit update
-before distributing a mobile build that sends the accepted policy version.
+Admin accounts are managed by the operator. Mobile registration requires an
+unchecked privacy consent checkbox and sends the policy revision to the API.
+The existing registration audit records the account, revision and timestamp;
+login never asks for consent again. Web registration and legacy clients can
+still omit consent, and their acceptance is not inferred. No separate Terms
+of Use page is registered. Publish the registration audit update before
+distributing a mobile build that sends the accepted policy version.
 
 After verifying both deployed pages, configure their public HTTPS URLs in the
 mobile build environment:

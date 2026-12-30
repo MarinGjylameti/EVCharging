@@ -110,7 +110,9 @@ function AppContent() {
     const timer = setTimeout(() => void expire("session_expired").catch(() => setError("genericError")), Math.max(0, Date.parse(expiresAt) - Date.now()));
     return () => clearTimeout(timer);
   }, [token, expiresAt, expire]);
-  useForegroundPoll(async signal => { try { await refresh(signal); } catch (failure) { if (!signal.aborted) setError(failure instanceof Error ? failure.message : "genericError"); } }, 15000, !!token && !!user, token ?? "");
+  useForegroundPoll(async signal => { try { await refresh(signal); } catch (failure) { if (!signal.aborted) setError(failure instanceof Error ? failure.message : "genericError"); } }, 15000, !!token && !!user, token ?? "",
+    // Measurements stream from the charging screen; the shortcut and map need state changes.
+    user?.role === "DRIVER" && token ? { channel: "driver", token, debounce: 1000, accept: hint => hint?.eventType !== "SessionMeasured" } : undefined);
   const pendingNotification = useRef(false);
   useEffect(() => {
     if (!pushAvailable) return;

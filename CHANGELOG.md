@@ -7,9 +7,20 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U rikthyen pamjet e Pikave dhe Llogarisë nga integrimi fillestar.
-  Hyrja e administratorëve vazhdon te ekranet native të mobile. Kaluan
-  TypeScript-i dhe 179 teste mobile.
+- Llogaria mobile grupon profilin, preferencat, privatësinë dhe sesionin në
+  një ekran me karta kompakte, vlerat aktuale, zgjedhës nga poshtë dhe dalje
+  direkte. Regjistrimi tregon pranimin e privatësisë me lidhje të veçantë
+  dhe e dërgon versionin ekzistues vetëm gjatë krijimit të llogarisë.
+- Superadministratori mund të krijojë e zgjedhë një vendndodhje pa humbur
+  formularin e pikës dhe të hapë loget OCPP nga pajisja në ekranin nativ.
+- Mobile përdor tani të njëjtat rrjedha SSE si web-i për Driver, Admin dhe
+  Superadmin: çdo ndryshim rifreskon menjëherë të dhënat e autorizuara nga
+  serveri, me polling si rezervë. Një lidhje ndahet për çdo kanal, mbyllet në
+  sfond dhe rilidhet pas kufirit 55 s; 401 mbyll sesionin, 403 ndalon vetëm
+  rrjedhën. U shtuan teste për parserin, rilidhjen dhe rifreskimin.
+  Kaluan TypeScript-i mobile/web, 186 teste mobile, 222 teste web, 34 teste
+  API dhe kontrollet lokale të konfigurimit iOS/Android. Kontrolli Expo u
+  bë offline; nuk pati verifikim në pajisje.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -89,6 +100,15 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   rikthim, ndryshimi i origin-it të frontend-it dhe verifikimi i certifikatave.
   API-ja dhe frontend-i direkt kthyen `ready`; hyrja nga domain-i nuk u
   verifikua ende gjatë përhapjes së DNS-it.
+
+## 2026-12-30
+
+### `259e4cd` — Refactor UI components for improved accessibility and visual consistency in navigation and station summary screens
+
+- U rikthyen pamjet e Pikave dhe Llogarisë nga integrimi fillestar:
+  përmbledhja dhe zgjedhja e pikave u thjeshtuan, u rregulluan navigimi dhe
+  qendra e hartës, dhe hyrja e administratorëve mbeti native. Kaluan
+  TypeScript-i dhe 179 teste mobile.
 
 ## 2026-12-29
 

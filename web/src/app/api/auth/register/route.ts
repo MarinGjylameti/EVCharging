@@ -6,7 +6,7 @@ import { boundedJson } from "@/lib/request-body";
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ code: "invalid_origin" }, { status: 403 });
   let payload: Record<string, unknown>;
-  const fields = { email: 254, password: 128, firstName: 80, lastName: 80, phone: 32, language: 2 };
+  const fields = { email: 254, password: 128, firstName: 80, lastName: 80, phone: 32, language: 2, privacyPolicyVersion: 40 };
   try {
     payload = await boundedJson(request);
     if (Object.keys(payload).some(key => !Object.hasOwn(fields, key))) throw new Error("invalid_body");

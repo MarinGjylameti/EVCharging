@@ -18,8 +18,8 @@ function labelFile(identity:string, connector:number) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="410" height="410" viewBox="-4 -4 '+(size+8)+' '+(size+8)+'" shape-rendering="crispEdges"><rect x="-4" y="-4" width="100%" height="100%" fill="white"/><path d="'+path+'"/></svg>';
 }
 
-export function DeviceEditor({station,...props}: EditorProps & {station:Station}) {
-  const {language,token}=props;
+export function DeviceEditor({station,onOpenLogs,...props}: EditorProps & {station:Station;onOpenLogs?:()=>void}) {
+  const {language,token,superadmin}=props;
   const path="/admin/stations/"+station.id+"/device";
   const {data,error,reload}=useResource<Device|null>(token,path,language,10000);
   // Preserve unsaved input through transient polling failures. A revoked read
@@ -29,6 +29,8 @@ export function DeviceEditor({station,...props}: EditorProps & {station:Station}
     {error && <><Notice text={error}/><Button title={messages[language].retry} onPress={() => void reload()}/></>}
     {data === undefined ? !error && <Skeleton/> :
       data === null ? <Provision {...editor}/> : <ManageDevice {...editor} device={data}/>}
+    {data && superadmin && onOpenLogs && <Button secondary compact disabled={editor.busy}
+      title={language==="sq"?"Hap loget e lidhjes OCPP":"Open OCPP connection logs"} onPress={onOpenLogs}/>}
   </>;
 }
 

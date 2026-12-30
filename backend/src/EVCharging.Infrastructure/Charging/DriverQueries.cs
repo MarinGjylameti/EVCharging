@@ -86,20 +86,13 @@ public sealed class DriverQueries(
         );
     }
 
-    public async Task<IReadOnlyList<DriverStationDto>> GetStationsAsync(CancellationToken ct)
-    {
-        var stations = await db
-            .Stations.AsNoTracking()
-            .Where(x => !x.IsArchived && (features.Value.TestMode || !x.IsDemo))
-            .OrderBy(x => x.City)
-            .ThenBy(x => x.Name)
-            .ToListAsync(ct);
-        var connectors = await StationProjection.ReadConnectorsAsync(db, stations, ct);
-        var now = clock.GetUtcNow();
-        return stations
-            .Select(x => ChargingRealtime.StationDto(x, now, connectors.GetValueOrDefault(x.Id)))
-            .ToArray();
-    }
+    public Task<IReadOnlyList<DriverStationDto>> GetStationsAsync(CancellationToken ct) =>
+        StationProjection.ReadMapAsync(
+            db,
+            db.Stations.Where(x => features.Value.TestMode || !x.IsDemo),
+            clock,
+            ct
+        );
 
     public async Task<Guid> ResolvePhysicalConnectorStationAsync(
         string identity,

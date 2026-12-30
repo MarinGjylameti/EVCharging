@@ -19,6 +19,8 @@ public sealed record OperatorStationCharging(
 
 public interface IOperatorCharging
 {
+    Task<IReadOnlyList<DriverStationDto>> GetMapStationsAsync(Guid actorId, CancellationToken ct);
+
     Task<OperatorStationCharging> GetAsync(
         Guid actorId,
         Guid stationId,

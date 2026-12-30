@@ -13,6 +13,15 @@ public sealed class OperatorChargingService(
     IChargingDiagnostics diagnostics
 ) : IOperatorCharging
 {
+    public async Task<IReadOnlyList<DriverStationDto>> GetMapStationsAsync(
+        Guid actorId,
+        CancellationToken ct
+    )
+    {
+        var actor = await access.ActorAsync(actorId, ct);
+        return await StationProjection.ReadMapAsync(db, access.Stations(actor), clock, ct);
+    }
+
     public async Task<OperatorStationCharging> GetAsync(
         Guid actorId,
         Guid stationId,

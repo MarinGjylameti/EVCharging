@@ -14,7 +14,9 @@ export function useHistoryPage(token: string, filters: HistoryFilters, page: num
     loader.current = { token, query: createHistoryQuery((query, signal) => request<DriverHistoryPage>(`/driver/history/search?${query}`, token, "GET", undefined, signal), value => setState({ ...value, key: `${token}:${value.key}` })) };
   }
   useEffect(() => () => loader.current?.query.cancel(), [token]);
-  useForegroundPoll(signal => loader.current!.query.load(key, signal), 15000, true, `${token}:${key}`);
+  useForegroundPoll(signal => loader.current!.query.load(key, signal), 15000, true, `${token}:${key}`, {
+    channel: "driver", token, debounce: 1000, accept: hint => !hint?.eventType || ["SessionCompleted", "SessionStatusChanged", "SessionVehicleChanged"].includes(hint.eventType),
+  });
   const identity = `${token}:${key}`;
   return { data: state.key === identity ? state.data : null, pending: state.key !== identity || state.pending,
     error: state.key === identity ? state.error : "", reload: () => loader.current!.query.load(key) };

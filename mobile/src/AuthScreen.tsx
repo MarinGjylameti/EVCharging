@@ -32,8 +32,9 @@ export function AuthScreen({ language, setLanguage, onAuthenticated }: {
     loginIntro: sq ? "Hyr për të gjetur pika dhe për të ndjekur karikimin." : "Sign in to find stations and follow your charging.",
     registerIntro: sq ? "Krijo llogarinë tënde të drejtuesit." : "Create your driver account.",
     languages: sq ? "Gjuha" : "Language",
-    consent: sq ? "Pranoj politikën e privatësisë" : "I accept the privacy policy",
-    readPolicy: sq ? "Lexo politikën e privatësisë" : "Read the privacy policy",
+    consent: sq ? "Kam lexuar dhe pranoj Politikën e Privatësisë." : "I have read and accept the Privacy Policy.",
+    consentLead: sq ? "Kam lexuar dhe pranoj" : "I have read and accept the",
+    readPolicy: sq ? "Politikën e Privatësisë" : "Privacy Policy",
     privacy_required: sq ? "Prano politikën e privatësisë për të krijuar llogarinë." : "Accept the privacy policy to create your account.",
     privacy_unavailable: sq ? "Politika e privatësisë nuk është e disponueshme, ndaj regjistrimi nuk mund të vazhdojë tani." : "The privacy policy is unavailable, so registration cannot continue right now.",
   };
@@ -50,7 +51,7 @@ export function AuthScreen({ language, setLanguage, onAuthenticated }: {
   }
   function switchMode(create: boolean) {
     if (register === create) return;
-    setRegister(create); setPassword(""); setConfirmation(""); setError("");
+    setRegister(create); setPassword(""); setConfirmation(""); setAccepted(false); setError("");
   }
   async function submit() {
     if (pending.current) return;
@@ -124,16 +125,15 @@ export function AuthScreen({ language, setLanguage, onAuthenticated }: {
         <Field label={t.confirmPassword} value={confirmation} onChangeText={setConfirmation} secureTextEntry autoComplete="new-password" textContentType="newPassword" maxLength={128} editable={!busy} {...chain("confirmation")}/>
         <Text style={entry.hint}>{t.passwordHint}</Text>
         <View style={entry.consent}>
-          <Pressable accessibilityRole="checkbox" accessibilityLabel={copy.consent} accessibilityState={{ checked: accepted, disabled: busy || !policy.url }}
+          <View style={entry.consentRow}>
+            <Pressable accessibilityRole="checkbox" accessibilityLabel={copy.consent} accessibilityState={{ checked: accepted, disabled: busy || !policy.url }}
             disabled={busy || !policy.url} onPress={() => { setAccepted(value => !value); setError(""); }}
             style={({ pressed }) => [entry.check, (pressed || busy || !policy.url) && { opacity: .6 }]}>
             <View style={[entry.box, accepted && entry.boxChecked]}>{accepted && <Text accessible={false} style={entry.tick}>✓</Text>}</View>
-            <Text style={entry.consentText}>{copy.consent}</Text>
-          </Pressable>
-          {policy.url ? <Pressable accessibilityRole="link" accessibilityLabel={copy.readPolicy} onPress={() => void policy.open()}
-            style={({ pressed }) => [entry.link, pressed && { opacity: .6 }]}>
-            <Text style={entry.linkText}>{copy.readPolicy} ↗</Text>
-          </Pressable> : <Notice text={copy.privacy_unavailable}/>}
+            </Pressable>
+            <Text style={entry.consentText}>{policy.url ? <>{copy.consentLead}{" "}<Text accessibilityRole="link" style={entry.linkText} onPress={() => void policy.open()}>{copy.readPolicy}</Text>.</> : copy.consent}</Text>
+          </View>
+          {!policy.url && <Notice text={copy.privacy_unavailable}/>}
           <Notice text={policy.error}/>
         </View>
       </>}
@@ -174,11 +174,11 @@ const entryStyles = themedStyles(colors => StyleSheet.create({
   name: { flexGrow: 1, flexBasis: 140 },
   hint: { fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: -6 },
   consent: { gap: 4 },
-  check: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  consentRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  check: { alignItems: "center", justifyContent: "center", width: 44, minHeight: 44 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.muted, alignItems: "center", justifyContent: "center" },
   boxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
   tick: { color: colors.onPrimary, fontSize: 15, fontWeight: "700", lineHeight: 18 },
   consentText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.text },
-  link: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start", paddingLeft: 36, paddingRight: 8 },
   linkText: { fontSize: 15, fontWeight: "600", color: colors.accentText, textDecorationLine: "underline" },
 }));

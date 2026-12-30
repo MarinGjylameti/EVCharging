@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadTypescript } from "./helpers/load-typescript.mjs";
 
 const id = "14eedf70-4774-4b4d-808e-8f91dbbc13ce";
-const registration = { firstName: "Arta", lastName: "Deda", email: "arta@example.test", phone: "+355691234567", password: "a-long-driver-passphrase", language: "sq" };
+const registration = { firstName: "Arta", lastName: "Deda", email: "arta@example.test", phone: "+355691234567", password: "a-long-driver-passphrase", language: "sq", privacyPolicyVersion: "47ab986" };
 const auth = { accessToken: "private-session-token", expiresAt: "2030-01-01T00:00:00Z", user: { id, role: "DRIVER", firstName: "Arta", phone: registration.phone } };
 
 function setup(t, token = "own-session") {
@@ -65,7 +65,7 @@ for (const action of ["register", "login"]) {
   });
 }
 
-test("registration rejects cross-origin, missing contact data and role injection before forwarding", async t => {
+test("registration rejects cross-origin requests, missing contact or consent fields and role injection before forwarding", async t => {
   const { route } = setup(t);
   globalThis.fetch = async () => assert.fail("Invalid request must not reach the API");
   const { POST } = route("auth/register");
@@ -74,6 +74,9 @@ test("registration rejects cross-origin, missing contact data and role injection
     [{ ...registration, phone: "" }, undefined, 400],
     [{ ...registration, phone: undefined }, undefined, 400],
     [{ ...registration, firstName: " " }, undefined, 400],
+    [{ ...registration, privacyPolicyVersion: undefined }, undefined, 400],
+    [{ ...registration, privacyPolicyVersion: " " }, undefined, 400],
+    [{ ...registration, privacyPolicyVersion: true }, undefined, 400],
     [{ ...registration, role: "SUPERADMIN" }, undefined, 400],
     [{ ...registration, ownerId: id }, undefined, 400],
     [{ ...registration, email: "a".repeat(255) }, undefined, 400],
@@ -82,7 +85,7 @@ test("registration rejects cross-origin, missing contact data and role injection
 
 test("registration preserves backend validation, conflict and rate limit responses", async t => {
   const { route } = setup(t);
-  for (const [status, code] of [[400, "invalid_phone"], [409, "email_unavailable"], [429, "rate_limited"]]) {
+  for (const [status, code] of [[400, "invalid_phone"], [400, "invalid_privacy_policy"], [409, "email_unavailable"], [429, "rate_limited"]]) {
     globalThis.fetch = async () => Response.json({ code }, { status });
     const response = await route("auth/register").POST(request("auth/register", "POST", registration));
     assert.equal(response.status, status);

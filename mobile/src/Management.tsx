@@ -10,6 +10,8 @@ import { stationState, stationStates } from "./station-data";
 import { messages } from "./i18n";
 import { DeviceEditor } from "./DeviceEditor";
 import { StationMap } from "./StationMap";
+import { Logs } from "./OperationsReports";
+import { BackBar } from "./admin-ui";
 
 type Kind = "stations" | "locations" | "drivers" | "administrators";
 type Row = Station | Location | Driver | Administrator;
@@ -26,6 +28,7 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
   const [search,setSearch]=useState("");
   const [details,setDetails]=useState("");
   const [edit,setEdit]=useState<Edit>();
+  const [showLogs,setShowLogs]=useState(false);
   const [error,setError]=useState(""), [saved,setSaved]=useState(false);
   const [busy,setBusy]=useState(false), pending=useRef(false), dirty=useRef(false);
   const enabled = superadmin || section==="stations" || section==="locations";
@@ -44,17 +47,18 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
       {text:sq?"Mos ruaj":"Discard",style:"destructive",onPress:()=>setEdit(undefined)},
     ]);
   }
+  async function saveAction<T>(action:Action, onSaved:(result:T)=>Promise<void>) {
+    if (pending.current || !canEdit || !list.data || list.error) return;
+    pending.current=true; setBusy(true); setError("");
+    try { await onSaved(await request<T>(action.path,token,action.method,action.body)); }
+    catch(failure) { setError(operationError(failure,language)); }
+    finally { pending.current=false; setBusy(false); }
+  }
   function submit(action:Action, confirmation?:string) {
-    async function save() {
-      if (pending.current || !canEdit || !list.data || list.error) return;
-      pending.current=true; setBusy(true); setError("");
-      try {
-        await request(action.path,token,action.method,action.body);
-        setSaved(true); setEdit(undefined);
-        await list.reload();
-      } catch(failure) { setError(operationError(failure,language)); }
-      finally { pending.current=false; setBusy(false); }
-    }
+    const save = () => saveAction(action, async () => {
+      setSaved(true); setEdit(undefined);
+      await list.reload();
+    });
     if (!confirmation) return void save();
     Alert.alert(confirmation,undefined,[{text:sq?"Anulo":"Cancel",style:"cancel"},
       {text:sq?"Konfirmo":"Confirm",style:"destructive",onPress:()=>void save()}]);
@@ -136,11 +140,12 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
             <Notice text={latest?(sq?"Ky regjistrim ka ndryshuar në server. Ngarko versionin e ri përpara ruajtjes.":"This record changed on the server. Load the latest version before saving."):(sq?"Ky regjistrim nuk është më i disponueshëm.":"This record is no longer available.")}/>
             {latest && <Button secondary title={sq?"Ngarko versionin e ri":"Load latest version"} disabled={busy} onPress={reloadLatest}/>}
           </>}
-          {edit.kind==="device" ? <DeviceEditor {...editor} station={edit.item}/> :
+          {edit.kind==="device" ? <DeviceEditor {...editor} station={edit.item} onOpenLogs={superadmin ? ()=>setShowLogs(true) : undefined}/> :
             isArchived ? <>
               <Button disabled={editor.busy} title={sq?"Riaktivizo":"Restore"} onPress={()=>versionAction("restore",sq?"Riaktivizo":"Restore")}/>
               <Button disabled={editor.busy} tone="danger" title={sq?"Fshi pikën":"Delete station"} onPress={()=>versionAction("delete",sq?"Fshi pikën dhe ruaj historikun":"Delete station and retain history")}/>
-            </> : edit.kind==="stations" ? <PointEditor {...editor} station={edit.item}/> :
+            </> : edit.kind==="stations" ? <PointEditor {...editor} station={edit.item}
+              createLocation={superadmin ? (action, done) => void saveAction<Location>(action, done) : undefined}/> :
             edit.kind==="locations" ? <PlaceEditor {...editor} place={edit.item}/> :
             edit.kind==="drivers" ? <CardEditor {...editor} driver={edit.item}/> :
             <AdminEditor {...editor} admin={edit.item}/>}
@@ -149,6 +154,12 @@ export function Management({ section, ...props }:OperatorProps & {section:Kind})
             <Button title={archive} tone="danger" disabled={editor.busy || !!(isStation && edit.item && ["Charging","Occupied"].includes(edit.item.status))}
               onPress={()=>versionAction("archive",archive)}/>}
         </Screen>
+        {edit.kind==="device" && superadmin && showLogs && <Modal animationType="slide" onRequestClose={()=>setShowLogs(false)}>
+          <SafeAreaProvider><SafeAreaView style={styles.screen}>
+            <BackBar title={sq?"Loget e lidhjes":"Connection logs"} language={language} onBack={()=>setShowLogs(false)}/>
+            <Logs {...props}/>
+          </SafeAreaView></SafeAreaProvider>
+        </Modal>}
       </SafeAreaView></SafeAreaProvider>
     </Modal>}
   </>;
@@ -165,9 +176,12 @@ function CardEditor({driver,language,busy,submit,change}:EditorProps & {driver:D
   </>;
 }
 
-function PointEditor({station,language,token,busy,submit,change}:EditorProps & {station?:Station}) {
-  const {data,error}=useResource<Location[]>(token,"/admin/locations",language);
+function PointEditor({station,language,token,superadmin,busy,submit,change,createLocation}:EditorProps & {
+  station?:Station; createLocation?: (action:Action, done:(place:Location)=>Promise<void>)=>void;
+}) {
+  const {data,error,reload}=useResource<Location[]>(token,"/admin/locations",language);
   const sq=language==="sq", {styles}=useUI();
+  const [addingPlace,setAddingPlace]=useState(false);
   const [draft,setDraft]=useState({
     name:station?.name??"", code:station?.code??"", connectorType:station?.connectorType??"CCS2",
     connectorCount:String(station?.connectorCount??1), powerKW:String(station?.powerKW??""), pricePerKWh:String(station?.pricePerKWh??""),
@@ -183,8 +197,20 @@ function PointEditor({station,language,token,busy,submit,change}:EditorProps & {
     keyboardType={numeric?"decimal-pad":"default"} onChangeText={value=>{change();setDraft({...draft,[key]:value});}}/>;
   return <>
     <Notice text={error??""}/>
+    {error && <Button secondary compact title={messages[language].retry} onPress={()=>void reload()}/>}
     <ChoiceField language={language} label={sq?"Vendndodhja":"Location"} value={draft.locationId} options={(data??[]).filter(p=>!p.isArchived).map(p=>({value:p.id,label:p.name+" · "+p.city}))}
       onChange={locationId=>{change();setDraft({...draft,locationId});}}/>
+    {superadmin && createLocation && (addingPlace ? <Card>
+      <Text accessibilityRole="header" style={styles.label}>{sq?"Vendndodhje e re":"New location"}</Text>
+      <PlaceEditor language={language} token={token} superadmin={superadmin} busy={busy} change={change}
+        submitLabel={sq?"Krijo vendndodhjen":"Create location"}
+        submit={action=>createLocation(action, async place=>{
+          change(); setDraft(current=>({...current,locationId:place.id}));
+          setAddingPlace(false);
+          await reload();
+        })}/>
+      <Button secondary compact disabled={busy} title={sq?"Anulo vendndodhjen e re":"Cancel new location"} onPress={()=>setAddingPlace(false)}/>
+    </Card> : <Button secondary compact disabled={busy} title={sq?"Shto vendndodhje":"Add location"} onPress={()=>setAddingPlace(true)}/>)}
     {data && !data.some(p=>!p.isArchived) && <Text style={styles.body}>{sq?"Duhet një vendndodhje aktive.":"An active location is required."}</Text>}
     {field("name",sq?"Emri":"Name",120)}
     {field("code",sq?"Kodi":"Code",40)}
@@ -196,14 +222,14 @@ function PointEditor({station,language,token,busy,submit,change}:EditorProps & {
       options={Object.keys(stationStates).map(value=>({value,label:stationState(value,language).text}))}
       onChange={value=>{change();setDraft({...draft,status:value as Station["status"]});}}/>
     {reason && field("reason",sq?"Arsyeja e ndryshimit":"Reason for change",500)}
-    <Button title={messages[language].save} disabled={busy || !valid || !!error} onPress={()=>place && submit({
+    <Button title={messages[language].save} disabled={busy || addingPlace || !valid || !!error} onPress={()=>place && !addingPlace && submit({
       path:"/admin/stations"+(station?"/"+station.id:""),method:station?"PATCH":"POST",
       body:{...draft, connectorCount,powerKW,pricePerKWh,version:station?.version??0,city:place.city,address:place.address,latitude:place.latitude,longitude:place.longitude}
     })}/>
   </>;
 }
 
-function PlaceEditor({place,language,busy,submit,change}:EditorProps & {place?:Location}) {
+function PlaceEditor({place,language,busy,submit,change,submitLabel}:EditorProps & {place?:Location;submitLabel?:string}) {
   const sq=language==="sq";
   const [draft,setDraft]=useState({name:place?.name??"",city:place?.city??"",address:place?.address??"",latitude:String(place?.latitude??""),longitude:String(place?.longitude??"")});
   const [pick,setPick]=useState(false);
@@ -211,12 +237,12 @@ function PlaceEditor({place,language,busy,submit,change}:EditorProps & {place?:L
   const latitude=Number(draft.latitude.replace(",",".")),longitude=Number(draft.longitude.replace(",","."));
   const valid=draft.name.trim().length>=2 && draft.city.trim().length>=2 && draft.address.trim().length>=2 && draft.latitude.trim() && draft.longitude.trim() && Math.abs(latitude)<=90 && Math.abs(longitude)<=180;
   const field=(key:keyof typeof draft,label:string,maxLength:number)=><Field label={label} value={draft[key]} maxLength={maxLength}
-    onChangeText={value=>{change();setDraft({...draft,[key]:value});}}/>;
+    editable={!busy} onChangeText={value=>{change();setDraft({...draft,[key]:value});}}/>;
   return <>
     {field("name",sq?"Emri":"Name",120)}
     {field("city",sq?"Qyteti":"City",80)}
     {field("address",sq?"Adresa":"Address",200)}
-    <Button secondary title={sq?"Zgjidh në hartë":"Choose on map"} onPress={()=>setPick(true)}/>
+    <Button secondary disabled={busy} title={sq?"Zgjidh në hartë":"Choose on map"} onPress={()=>setPick(true)}/>
     {pick && <Modal onRequestClose={()=>setPick(false)}><SafeAreaProvider><SafeAreaView style={{flex:1}}>
       <View style={{flex:1}}><StationMap stations={[]} language={language} stale={false} mapSession={map.current} onSelect={()=>{}}/>
       <View pointerEvents="none" style={{position:"absolute",top:"50%",left:"50%",width:16,height:16,margin:-8,borderWidth:3,borderRadius:8,borderColor:"#0c2a21",backgroundColor:"#c6f16a"}}/>
@@ -227,7 +253,7 @@ function PlaceEditor({place,language,busy,submit,change}:EditorProps & {place?:L
     </SafeAreaView></SafeAreaProvider></Modal>}
     {field("latitude",sq?"Gjerësia gjeografike":"Latitude",24)}
     {field("longitude",sq?"Gjatësia gjeografike":"Longitude",24)}
-    <Button title={messages[language].save} disabled={busy||!valid} onPress={()=>submit({
+    <Button title={submitLabel??messages[language].save} disabled={busy||!valid} onPress={()=>submit({
       path:"/admin/locations"+(place?"/"+place.id:""),method:place?"PATCH":"POST",
       body:{...draft,latitude,longitude,version:place?.version??0}
     })}/>

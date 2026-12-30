@@ -9,6 +9,7 @@ export function subscribeSessionExpiry(handler: (token: string) => void | Promis
   expired = handler;
   return () => { if (expired === handler) expired = undefined; };
 }
+export async function reportSessionExpired(token: string) { await expired?.(token); }
 export async function readSession(): Promise<StoredSession | null> {
   const raw = await SecureStore.getItemAsync(key, storageOptions);
   if (!raw) return null;

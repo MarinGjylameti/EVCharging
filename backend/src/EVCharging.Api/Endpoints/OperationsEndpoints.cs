@@ -250,8 +250,8 @@ public static class OperationsEndpoints
         ops.MapGet("/events", OperationsEventsEndpoints.StreamAsync);
         ops.MapGet(
             "/map/stations",
-            async (IDriverQueries queries, CancellationToken ct) =>
-                Results.Ok(await queries.GetStationsAsync(ct))
+            async (ClaimsPrincipal u, IOperatorCharging s, CancellationToken ct) =>
+                Results.Ok(await s.GetMapStationsAsync(u.UserId(), ct))
         );
         ops.MapGet("/map/events", StationEventsEndpoints.OperatorMapStreamAsync);
         ops.MapGet(

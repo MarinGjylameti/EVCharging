@@ -7,7 +7,7 @@ const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); 
 test("foreground polling stops in the background, aborts pending reads and resumes immediately", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let effect, listener, removed = false; const signals = [];
-  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", {
+  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", { "./live-events": { subscribeLive: () => () => {} },
     react: { useRef: value => ({ current: value }), useEffect: run => { effect ??= run; } },
     "react-native": { AppState: { currentState: "active", addEventListener: (_, fn) => { listener = fn; return { remove: () => { removed = true; } }; } } },
   });
@@ -21,7 +21,7 @@ test("foreground polling stops in the background, aborts pending reads and resum
 });
 test("foreground polling never overlaps slow requests", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] }); let effect, resolve, calls = 0;
-  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", {
+  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", { "./live-events": { subscribeLive: () => () => {} },
     react: { useRef: value => ({ current: value }), useEffect: run => { effect ??= run; } },
     "react-native": { AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) } },
   });
@@ -72,11 +72,11 @@ test("push rejects Expo Go and missing project IDs; denied permissions never reg
   const client = pushClient({ permission: { granted: false, canAskAgain: false } }); await assert.rejects(client.registerPush("driver-token", true), /pushDenied/);
   assert.deepEqual(client.events, ["channel", "permission"]);
 });
-const ui = mockUI(Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Field", "Notice", "Screen"].map(name => [name, name])));
+const ui = mockUI(Object.fromEntries(["Button", "Card", "ChoiceField", "Chip", "Field", "Icon", "Notice", "Screen", "Sheet"].map(name => [name, name])));
 const historyData = compile("../../../shared/history.ts"), i18n = compile("../../src/i18n.ts");
-const native = { Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text", View: "View", StyleSheet: { create: styles => styles } };
+const native = { Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text", View: "View", Platform: { OS: "ios" }, StyleSheet: { create: styles => styles } };
 const accountModules = { "./PrivacyLinks": { usePrivacyPolicy: () => ({ url: "https://client-evcharging.al/privacy", error: "", open() {} }) },
-  "./NavigationSettings": { NavigationSettings: "NavigationSettings" }, "./ProfileScreen": { ProfileScreen: "ProfileScreen", AccountModal: "AccountModal" } };
+  "./map-preference": {}, "./ProfileScreen": { ProfileScreen: "ProfileScreen", AccountModal: "AccountModal" } };
 
 test("UI preview explains unavailable push and language changes retain the account's push preference", async () => {
   const state = hooks(), requests = [];
@@ -86,11 +86,13 @@ test("UI preview explains unavailable push and language changes retain the accou
     ...accountModules, "./push": { pushAvailable: false, registerPush: async () => assert.fail("Preview must not register push") },
     "./api": { request: async (...args) => { requests.push(args); return user; } },
   });
-  const tree = SettingsScreen({ user, token: "driver-token", onUpdate() {}, onLogout() {}, onExpired() {}, refresh() {}, onBack() {} });
+  const render = () => { state.reset(); return SettingsScreen({ user, token: "driver-token", onUpdate() {}, onLogout() {}, onExpired() {}, refresh() {} }); };
+  const tree = render();
   const toggle = nodes(tree, item => item.type === "Switch")[0];
   assert.equal(toggle.props.disabled, true); assert.equal(toggle.props.value, false);
-  assert.match(JSON.stringify(tree), /not enabled in this preview build/);
-  nodes(tree, item => item.type === "Chip" && item.props.title === "Shqip")[0].props.onPress(); await tick();
+  assert.match(toggle.props.accessibilityHint, /not enabled in this preview build/);
+  nodes(tree, item => item.props.accessibilityLabel === "Language, English")[0].props.onPress();
+  nodes(render(), item => item.props.accessibilityRole === "radio" && item.props.accessibilityLabel === "Shqip")[0].props.onPress(); await tick();
   assert.deepEqual(requests, [["/me/settings", "driver-token", "PATCH", { language: "sq", pushEnabled: true, version: 4 }]]);
 });
 
@@ -103,9 +105,10 @@ test("appearance settings offer each mode and save it locally without updating t
     "./i18n": i18n, ...accountModules,
     "./push": { pushAvailable: false }, "./api": { request: async () => assert.fail("Theme is a device preference") },
   });
-  const screen = SettingsScreen({ user: { language: "sq" }, token: "driver-token" });
-  const appearance = nodes(screen, item => item.type === "Chip" && ["E çelët", "E errët", "Auto"].includes(item.props.title));
-  assert.deepEqual(appearance.map(option => [option.props.title, option.props.selected]), [["E çelët", false], ["E errët", false], ["Auto", true]]);
+  const render = () => { state.reset(); return SettingsScreen({ user: { language: "sq" }, token: "driver-token" }); };
+  nodes(render(), item => item.props.accessibilityLabel === "Pamja, Auto")[0].props.onPress();
+  const appearance = nodes(render(), item => item.props.accessibilityRole === "radio");
+  assert.deepEqual(appearance.map(option => [option.props.accessibilityLabel, option.props.accessibilityState.checked]), [["E çelët", false], ["E errët", false], ["Auto", true]]);
   appearance[1].props.onPress();
   await tick();
   assert.deepEqual(choices, ["dark"]);
@@ -236,7 +239,7 @@ test("authentication fields chain Next and Done without a local keyboard workaro
 test("changing the polling interval reschedules the wait without an extra request and manual or foreground refresh stay immediate", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const effects = [], pool = []; let listener, calls = 0, slot = 0;
-  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", {
+  const { useForegroundPoll } = compile("../../src/use-foreground-poll.ts", { "./live-events": { subscribeLive: () => () => {} },
     react: { useRef: value => (pool[slot] ??= { current: value }, pool[slot++]), useEffect: run => { effects.push(run); } },
     "react-native": { AppState: { currentState: "active", addEventListener: (_, fn) => { listener = fn; return { remove() {} }; } } },
   });

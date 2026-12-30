@@ -63,7 +63,9 @@ export function StationChargingScreen({ canTestSimulator, capacity, stationId, t
       if (!signal?.aborted) throw failure;
     }
   }
-  useForegroundPoll(refresh, pollSeconds * 1000, true, `${stationId}:${connector}`);
+  useForegroundPoll(refresh, pollSeconds * 1000, true, `${stationId}:${connector}`, {
+    channel: "driver", token, accept: hint => !hint?.stationId || hint.stationId.toLowerCase() === stationId.toLowerCase(),
+  });
   async function connect(cancel: boolean) {
     if (busyRef.current || !snapshot?.canConnect || connector !== 1 || !cancel && blockingConnection(snapshot, Date.now())) return;
     busyRef.current = true; mutation.current++; setBusy(true); setError("");

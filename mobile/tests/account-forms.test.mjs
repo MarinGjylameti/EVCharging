@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { compile, hooks, jsx, mockUI, nodes } from "./helpers/compile.mjs";
 
 const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
-const ui = mockUI(Object.fromEntries(["Brand", "Button", "Card", "Chip", "Field", "Notice", "Screen"].map(name => [name, name])));
+const ui = mockUI(Object.fromEntries(["Brand", "Button", "Card", "Field", "Icon", "Notice", "Screen", "Sheet"].map(name => [name, name])));
 const i18n = compile("../../src/i18n.ts");
 const accountInputs = compile("../../src/account-inputs.ts");
-const native = { Pressable: "Pressable", Text: "Text", View: "View", Switch: "Switch", Modal: "Modal", StyleSheet: { create: styles => styles } };
+const native = { Pressable: "Pressable", Text: "Text", View: "View", Switch: "Switch", Modal: "Modal", Platform: { OS: "ios" }, StyleSheet: { create: styles => styles } };
 const policyUrl = "https://client-evcharging.al/privacy";
 const field = (tree, label) => nodes(tree, item => item.type === "Field" && item.props.label === label)[0];
 const button = (tree, title) => nodes(tree, item => item.type === "Button" && item.props.title === title)[0];
@@ -56,12 +56,13 @@ test("opening the policy and switching modes keep entered details while password
   nodes(auth.render(), item => item.props.accessibilityRole === "checkbox")[0].props.onPress();
   nodes(auth.render(), item => item.props.accessibilityRole === "link")[0].props.onPress();
   assert.deepEqual(auth.opened, [policyUrl]);
-  assert.equal(field(auth.render(), "First name").props.value, "Arta");
+  assert.deepEqual(Object.keys(registration).map(label => field(auth.render(), label).props.value), Object.values(registration));
+  assert.equal(nodes(auth.render(), item => item.props.accessibilityRole === "checkbox")[0].props.accessibilityState.checked, true);
   auth.tab("Sign in"); auth.tab("Register");
   const tree = auth.render();
   assert.deepEqual(["First name", "Last name", "Email", "Phone"].map(label => field(tree, label).props.value), ["Arta", "Deda", "arta@example.com", "+355691234567"]);
   assert.deepEqual(["Password", "Confirm password"].map(label => field(tree, label).props.value), ["", ""]);
-  assert.equal(nodes(tree, item => item.props.accessibilityRole === "checkbox")[0].props.accessibilityState.checked, true);
+  assert.equal(nodes(tree, item => item.props.accessibilityRole === "checkbox")[0].props.accessibilityState.checked, false);
 });
 
 test("leaving the auth screen cancels a pending sign in without authenticating or showing an error", async () => {
@@ -148,37 +149,65 @@ test("invalid vehicle values and repeated save taps never send invalid or duplic
   assert.ok(notices(profile.render()).includes("Changes saved.")); assert.ok(button(profile.render(), "Edit"));
 });
 
-function mountSettings({ user = driver, handler = async () => ({}) } = {}) {
+function mountSettings({ user = driver, handler = async () => ({}), os = "ios" } = {}) {
   const state = hooks(), requests = [], events = [];
+  let effect, failSave = false;
   const { SettingsScreen } = compile("../../src/SettingsScreen.tsx", {
-    react: state.react, "react/jsx-runtime": jsx, "react-native": { ...native, Alert: { alert: title => events.push(["alert", title]) }, Linking: {} },
+    react: { ...state.react, useEffect: run => { effect = run; } }, "react/jsx-runtime": jsx,
+    "react-native": { ...native, Platform: { OS: os }, Alert: { alert: title => events.push(["alert", title]) }, Linking: {} },
     "./ui": ui, "./i18n": i18n, "./push": { pushAvailable: false },
     "./PrivacyLinks": { usePrivacyPolicy: () => ({ url: policyUrl, error: "", open: async () => { events.push(["policy"]); } }) },
-    "./NavigationSettings": { NavigationSettings: "NavigationSettings" }, "./ProfileScreen": { ProfileScreen: "ProfileScreen", AccountModal: "AccountModal" },
+    "./map-preference": { readMapProvider: async () => "apple", saveMapProvider: async value => {
+      if (failSave) throw Error("storage"); events.push(["map", value]);
+    } }, "./ProfileScreen": { ProfileScreen: "ProfileScreen", AccountModal: "AccountModal" },
     "./api": { request: async (...args) => { requests.push(args); return handler(...args); } },
   });
   const refresh = async () => {};
   const render = () => { state.reset(); return SettingsScreen({ user, token: "driver-token", refresh, onBack() {}, onUpdate() {},
     onLogout: async () => { events.push(["logout"]); }, onExpired: async () => { events.push(["expired"]); }, onDeleted: async () => { events.push(["deleted"]); } }); };
   const row = label => nodes(render(), item => item.type === "Pressable" && item.props.accessibilityLabel?.split(",")[0] === label)[0];
-  return { render, row, requests, events, refresh };
+  return { render, row, requests, events, refresh, load: () => { render(); return effect(); }, failSave: () => { failSave = true; } };
 }
 
 test("the account overview shows driver-only rows by role and keeps logout and pull-to-refresh", async () => {
   const admin = mountSettings({ user: { ...driver, role: "ADMIN" } });
   const tree = admin.render();
-  assert.equal(admin.row("Vehicle"), undefined); assert.equal(admin.row("Delete account"), undefined);
-  assert.ok(admin.row("Change password")); assert.ok(admin.row("Privacy policy ↗")); assert.ok(admin.row("Personal details"));
+  assert.equal(admin.row("My vehicle"), undefined); assert.equal(admin.row("Delete account"), undefined);
+  assert.ok(admin.row("Change password")); assert.equal(admin.row("Privacy policy").props.accessibilityRole, "link");
+  admin.row("My profile").props.onPress();
+  assert.equal(nodes(admin.render(), item => item.type === "ProfileScreen")[0].props.section, "profile");
   assert.match(JSON.stringify(tree), /Administrator/); assert.equal(nodes(tree, item => item.type === "Text" && item.props.children === "AD").length, 1);
   assert.equal(button(tree, "Refresh"), undefined); assert.doesNotMatch(JSON.stringify(tree), /workspace/i);
   assert.equal(tree.props.refresh, admin.refresh);
-  button(tree, "Sign out").props.onPress(); await tick();
-  admin.row("Privacy policy ↗").props.onPress(); await tick();
+  admin.row("Log out").props.onPress(); await tick();
+  admin.row("Privacy policy").props.onPress(); await tick();
   assert.deepEqual(admin.events, [["logout"], ["policy"]]);
   const account = mountSettings();
-  assert.equal(account.row("Vehicle").props.accessibilityLabel, "Vehicle, Tesla Model 3 · 77.5 kWh"); assert.ok(account.row("Delete account"));
-  account.row("Vehicle").props.onPress();
+  assert.equal(account.row("My vehicle").props.accessibilityLabel, "My vehicle, Tesla Model 3 · 77.5 kWh"); assert.ok(account.row("Delete account"));
+  account.row("My vehicle").props.onPress();
   assert.equal(nodes(account.render(), item => item.type === "ProfileScreen")[0].props.section, "vehicle");
+});
+
+test("navigation opens the saved choice on both platforms and keeps it when a save fails", async () => {
+  for (const [os, apple] of [["ios", "Apple Maps"], ["android", "Apple Maps (web)"]]) {
+    const account = mountSettings({ os });
+    const cleanup = account.load(); await tick();
+    assert.equal(account.row("Navigation").props.accessibilityLabel, `Navigation, ${apple}`);
+    const radios = () => nodes(account.render(), n => n.props.accessibilityRole === "radio").map(n => n.props);
+    assert.deepEqual(radios(), []);
+    account.row("Navigation").props.onPress();
+    assert.equal(radios().find(option => option.accessibilityLabel === apple).accessibilityState.checked, true);
+    radios().find(option => option.accessibilityLabel === "Google Maps").onPress(); await tick();
+    assert.equal(account.row("Navigation").props.accessibilityLabel, "Navigation, Google Maps");
+    assert.deepEqual(account.events, [["map", "google"]]);
+    assert.deepEqual(radios(), []);
+    account.row("Navigation").props.onPress();
+    account.failSave();
+    radios().find(option => option.accessibilityLabel === apple).onPress(); await tick();
+    assert.equal(radios().find(option => option.accessibilityLabel === "Google Maps").accessibilityState.checked, true);
+    assert.ok(notices(account.render()).length);
+    cleanup();
+  }
 });
 
 test("password changes validate in a protected modal and closing it clears every secret", async () => {

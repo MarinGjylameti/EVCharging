@@ -273,6 +273,10 @@
 
 /* Public account registration */
 .auth-register{max-width:440px}.auth-register .form-intro p{margin-bottom:16px}.auth-register label{margin-top:16px}.auth-names{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0}.auth-names>div{min-width:0}.auth-hint{font-size:11px;color:var(--muted);line-height:1.6;margin:7px 0 0}.auth-link{text-align:center;font-size:13px;line-height:1.6;margin-top:24px}.auth-link a{color:var(--green);text-underline-offset:3px}@media(max-width:400px){.auth-names{grid-template-columns:1fr;gap:0}}
+.auth-privacy{display:flex;align-items:flex-start;gap:10px;margin:16px 0;font-size:12px;line-height:1.6}
+.auth-privacy input[type=checkbox]{flex:none;width:18px;height:18px;min-height:0;padding:0;margin:1px 0 0;accent-color:var(--green)}
+.auth-content .auth-privacy label{margin:0}
+.auth-privacy a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 /* Administrative operations */
 .operations-grid{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr);gap:24px;align-items:start}
 .operations-card,.operations-device{background:white;border:1px solid #dce7d8;border-radius:14px;padding:24px;min-width:0}

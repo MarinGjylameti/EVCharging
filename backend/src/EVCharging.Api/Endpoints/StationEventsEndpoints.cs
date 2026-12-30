@@ -1,6 +1,8 @@
 using System.Text.Json;
 using EVCharging.Api.Security;
 using EVCharging.Application.Charging;
+using EVCharging.Domain.Identity;
+using EVCharging.Infrastructure.Charging;
 using EVCharging.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -22,8 +24,7 @@ public static class StationEventsEndpoints
         IOptions<RuntimeFeatures> features
     ) => StreamAsync(context, stream, scopes, clock, features, operatorMap: false);
 
-    // The operator map receives the same public station deltas as the driver
-    // map, without session, connector or command payloads.
+    // The operator map gets public station deltas within the caller's current grants.
     public static Task OperatorMapStreamAsync(
         HttpContext context,
         IStationEventStream stream,
@@ -63,25 +64,22 @@ public static class StationEventsEndpoints
                 await using var scope = scopes.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<ChargingDbContext>();
                 var sessionId = context.User.SessionId();
+                var actor = await db
+                    .Sessions.AsNoTracking()
+                    .Where(x =>
+                        x.Id == sessionId
+                        && x.RevokedAt == null
+                        && x.ExpiresAt > clock.GetUtcNow()
+                        && x.User.IsActive
+                        && x.User.ArchivedAt == null
+                    )
+                    .Select(x => x.User)
+                    .SingleOrDefaultAsync(ct);
                 if (
-                    !await db
-                        .Sessions.AsNoTracking()
-                        .AnyAsync(
-                            x =>
-                                x.Id == sessionId
-                                && x.RevokedAt == null
-                                && x.ExpiresAt > clock.GetUtcNow()
-                                && x.User.IsActive
-                                && x.User.ArchivedAt == null
-                                && (
-                                    operatorMap
-                                        ? x.User.Role == EVCharging.Domain.Identity.UserRole.Admin
-                                            || x.User.Role
-                                                == EVCharging.Domain.Identity.UserRole.Superadmin
-                                        : x.User.Role == EVCharging.Domain.Identity.UserRole.Driver
-                                ),
-                            ct
-                        )
+                    actor is null
+                    || (operatorMap
+                        ? actor.Role is not (UserRole.Admin or UserRole.Superadmin)
+                        : actor.Role != UserRole.Driver)
                 )
                     break;
                 if (completed == next)
@@ -108,6 +106,20 @@ public static class StationEventsEndpoints
                         )
                     )
                         continue;
+                    if (operatorMap)
+                    {
+                        var access = scope.ServiceProvider.GetRequiredService<OperationsAccess>();
+                        // An archived station still needs its removal delta on the map.
+                        if (
+                            !await access.Stations(actor).AnyAsync(
+                                s =>
+                                    s.Id == current.StationId
+                                    && (!s.IsArchived || current.EventType == "StationRemoved"),
+                                ct
+                            )
+                        )
+                            continue;
+                    }
                     // The bus filters private deltas by owner. Transport omits
                     // recipient identities and raw protocol fields entirely.
                     var data = JsonSerializer.Serialize(

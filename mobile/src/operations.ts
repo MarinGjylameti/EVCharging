@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Language, Role } from "../../contracts/account";
 import { ApiError, request } from "./api";
 import { errorText } from "./i18n";
-import { useForegroundPoll } from "./use-foreground-poll";
+import { useForegroundPoll, type LiveSource } from "./use-foreground-poll";
 
 export const sections = {
   analytics: ["Përmbledhje", "Overview"], map: ["Harta", "Map"], stations: ["Pikat dhe pajisjet", "Stations and devices"],
@@ -48,6 +48,18 @@ export function operationError(error: unknown, language: Language) {
   return errors[code]?.[language === "sq" ? 0 : 1] ?? errorText(error, language);
 }
 
+// Mirrors the web operations streams: only administrative resources are invalidated,
+// and live metering refreshes only the screens that show it.
+export function liveSource(token: string, path: string): LiveSource | undefined {
+  if (path.startsWith("/admin/map/")) return { channel: "map", token };
+  if (!path.startsWith("/admin/") || path.startsWith("/admin/logs")) return undefined;
+  const measurements = path.startsWith("/admin/sessions") || path.includes("/charging");
+  const station = /^\/admin\/stations\/([0-9a-f-]+)\//i.exec(path)?.[1]?.toLowerCase();
+  return { channel: "operations", token, accept: hint => !hint?.telemetryOnly && hint?.eventType !== "DeviceCommandChanged"
+    && (measurements || hint?.eventType !== "SessionMeasured")
+    && (!station || !hint?.stationId || hint.stationId.toLowerCase() === station) };
+}
+
 // A new query must never display results from another filter, identity or page.
 export function useResource<T>(token: string, path: string, language: Language, interval = 15000, enabled = true) {
   const key = token + ":" + path;
@@ -69,7 +81,7 @@ export function useResource<T>(token: string, path: string, language: Language, 
       }
     }
   }
-  useForegroundPoll(reload, interval, enabled, key);
+  useForegroundPoll(reload, interval, enabled, key, liveSource(token, path));
   const current = enabled && result?.key === key ? result : undefined;
   return { data: current?.data, error: current?.error, reload };
 }
