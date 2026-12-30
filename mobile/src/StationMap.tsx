@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Animated, Linking, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
+import { AppleStationMap, hasAppleStationMap } from "./AppleStationMap";
 import type { Language, Station } from "../../contracts/account";
 import { fromWorldPixels, pinchMapView, toWorldPixels, validCoordinates, type Coordinates, type MapView, type WorldPoint } from "../../shared/map-geometry";
 import { mapScene, mapTranslation } from "./map-scene";
@@ -15,10 +16,15 @@ type Gesture = { view: MapView; points: WorldPoint[] };
 const midpoint = (points: WorldPoint[]) => ({ x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 });
 const distance = (points: WorldPoint[]) => Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
 
-export function StationMap({ stations, language, stale, selectedId, onSelect, onInteraction, mapSession, location }: {
+export type StationMapProps = {
   stations: Station[]; language: Language; stale: boolean; selectedId?: string; onSelect: (station: Station) => void; onInteraction?: (active: boolean) => void;
   mapSession?: MapSession; location?: Coordinates | null;
-}) {
+};
+
+export const StationMap = hasAppleStationMap ? AppleStationMap : TileStationMap;
+export { hasAppleStationMap };
+
+function TileStationMap({ stations, language, stale, selectedId, onSelect, onInteraction, mapSession, location }: StationMapProps) {
   const { colors, scheme } = useUI();
   const sq = language === "sq", mapRef = useRef<ComponentRef<typeof View>>(null), origin = useRef({ x: 0, y: 0 });
   const localSession = useRef<MapSession>({}), session = mapSession ?? localSession.current;

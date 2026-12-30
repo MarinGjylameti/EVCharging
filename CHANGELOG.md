@@ -7,12 +7,11 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U shtuan teste xUnit për grantet e hartës dhe rrjedhën SSE, si dhe për
-  përgjigjet e njëjta 404 kur lidhësi QR fizik nuk gjendet ose nuk është i
-  disponueshëm për kërkim. CSharpier kaloi. Testet xUnit presin kompilim.
-- U dokumentua scope-i i hartës dhe auditimi i pranimit të privatësisë.
-  Verifikimi në pajisje për Driver, Admin dhe Superadmin, SSE, push, QR dhe
-  hartat mbetet i hapur.
+- Në iPhone, harta e pikave dhe zgjedhësi i vendndodhjes përdorin Apple Maps.
+  Shiriti i kontrolleve qëndron mbi hartë për t'i dhënë më shumë lartësi në
+  ekranin e pikave. Android vazhdon me OpenStreetMap. Kaluan TypeScript-i dhe
+  188 teste mobile. Expo zbuloi modulin MapKit vetëm për iOS. Verifikimi në
+  pajisje kërkon një build nativ iOS.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -94,6 +93,17 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-30
+
+### `e0d884b` — Update CHANGELOG with recent changes and enhancements to mobile registration and SSE flows
+
+- U dokumentuan kufizimet e hartës sipas granteve dhe auditimi i pranimit të
+  privatësisë. U formatua kodi i rrjedhës SSE dhe testi i grantit me CSharpier.
+
+### `1f0b69c` — Add unit tests for physical connector lookup and operator map functionality
+
+- U shtuan teste xUnit për grantet e hartës, ndryshimin e grantit gjatë rrjedhës
+  SSE dhe përgjigjet e njëjta 404 kur lidhësi fizik QR nuk mund të gjendet.
+  Testet presin ekzekutim pas kompilimit.
 
 ### `1e74306` — Bump version to 0.1.6 in package.json and package-lock.json
 

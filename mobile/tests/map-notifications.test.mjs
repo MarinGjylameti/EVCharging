@@ -8,7 +8,8 @@ const directions = compile("../../../shared/map-directions.ts");
 const geometry = compile("../../../shared/map-geometry.ts");
 const scene = compile("../../src/map-scene.ts", { "../../shared/map-geometry": geometry });
 const camera = compile("../../src/map-camera.ts", { "../../shared/map-geometry": geometry });
-const mapModules = { "./map-camera": camera, "./MapTile": { MapTile: "MapTile" } };
+const mapModules = { "./map-camera": camera, "./MapTile": { MapTile: "MapTile" },
+  "./AppleStationMap": { hasAppleStationMap: false } };
 const locationModule = { "../../shared/map-geometry": geometry, "./map-location": { readInitialLocation: async () => null } };
 const stationsData = compileStationData();
 const notificationsData = compile("../../src/notification-data.ts", { "../../shared/history": history });
@@ -41,10 +42,13 @@ test("map taps show details first; explicit navigation uses the saved app, falls
   const { StationsScreen } = compile("../../src/StationsScreen.tsx", {
     ...locationModule,
     react: state.react, "react/jsx-runtime": jsx, "react-native": { ...native, Linking: { openURL: async url => { opened.push(url); if (url.startsWith("comgooglemaps:")) throw Error("Not installed"); } } },
-    "./ui": ui, "./i18n": i18n, "./station-data": stationsData, "./StationMap": { StationMap: "StationMap" }, "./StationSummaryCard": { StationSummaryCard: "StationSummaryCard" }, "./map-preference": { readMapProvider: async () => "google" },
+    "./ui": ui, "./i18n": i18n, "./station-data": stationsData, "./StationMap": { StationMap: "StationMap", hasAppleStationMap: true }, "./StationSummaryCard": { StationSummaryCard: "StationSummaryCard" }, "./map-preference": { readMapProvider: async () => "google" },
   });
   const render = () => { state.reset(); return StationsScreen({ stations: [station], language: "en", refresh() {}, onSelect() {} }); };
   let tree = render(); const map = nodes(tree, n => n.type === "StationMap")[0];
+  const hasFloatingToolbar = view => nodes(view, node => node.type === "View" && Array.isArray(node.props.style)
+    && node.props.style.some(style => style?.position === "absolute" && style?.top === 8)).length === 1;
+  assert.equal(hasFloatingToolbar(tree), true);
   map.props.onSelect(station); await tick(); assert.equal(opened.length, 0);
   tree = render();
   const details = nodes(tree, n => n.type === "StationSummaryCard")[0];
@@ -52,6 +56,7 @@ test("map taps show details first; explicit navigation uses the saved app, falls
   assert.equal(opened.length, 2); assert.match(opened[0], /^comgooglemaps:/); assert.match(opened[1], /^https:\/\/www.google.com/);
   nodes(tree, n => n.props.accessibilityRole === "tab" && n.props.accessibilityLabel === "List")[0].props.onPress();
   assert.equal(nodes(render(), n => n.type === "StationMap").length, 0);
+  assert.equal(hasFloatingToolbar(render()), false);
 });
 
 test("native map renders only valid stations, fits their coordinates and exposes navigation targets", () => {
@@ -73,6 +78,51 @@ test("native map renders only valid stations, fits their coordinates and exposes
   assert.match(tiles[0].props.url, /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
   assert.match(JSON.stringify(tree), /OpenStreetMap contributors/);
   assert.match(JSON.stringify(tree), /no valid coordinates/);
+});
+
+test("Apple Maps loads only in an iOS binary with the native module", () => {
+  const load = (os, available) => {
+    const calls = [];
+    const module = compile("../../src/AppleStationMap.tsx", {
+      react: hooks().react, "react/jsx-runtime": jsx, "react-native": { ...native, Platform: { OS: os } },
+      expo: {
+        requireOptionalNativeModule: name => { calls.push(name); return available ? {} : null; },
+        requireNativeView: name => { calls.push(name); return "AppleMapView"; },
+      },
+      "../../shared/map-geometry": geometry, "./map-camera": camera, "./station-data": stationsData, "./ui": ui,
+    });
+    return [module.hasAppleStationMap, calls];
+  };
+  assert.deepEqual(load("android", true), [false, []]);
+  assert.deepEqual(load("ios", false), [false, ["GreenChargeAppleMaps"]]);
+  assert.deepEqual(load("ios", true), [true, ["GreenChargeAppleMaps", "GreenChargeAppleMaps"]]);
+});
+
+test("Apple Maps keeps station details, status pins, and the native camera center in the shared map session", () => {
+  const state = hooks(), selected = [];
+  const { AppleStationMap } = compile("../../src/AppleStationMap.tsx", {
+    react: mapReact(state), "react/jsx-runtime": jsx, "react-native": native,
+    expo: { requireOptionalNativeModule: () => ({}), requireNativeView: () => "AppleMapView" },
+    "../../shared/map-geometry": geometry, "./map-camera": camera, "./station-data": stationsData, "./ui": ui,
+  });
+  const mapSession = {}, nearby = { latitude: 41.33, longitude: 19.82 };
+  const render = () => {
+    state.reset();
+    return AppleStationMap({ stations: [station, { ...station, id: "invalid", latitude: NaN }], language: "en",
+      stale: false, location: nearby, mapSession, onSelect: value => selected.push(value.id) });
+  };
+  const tree = render();
+  nodes(tree, node => node.props.onLayout)[0].props.onLayout({ nativeEvent: { layout: { width: 390, height: 640 } } });
+  render();
+  const view = nodes(render(), node => node.type === "AppleMapView")[0];
+  assert.deepEqual(view.props.initialLocation, nearby);
+  assert.deepEqual(view.props.pins.map(pin => [pin.id, pin.color]), [[station.id, "#008443"]]);
+  assert.equal(view.props.camera.zoom, 15);
+  view.props.onStationSelected({ nativeEvent: { id: station.id } });
+  assert.deepEqual(selected, [station.id]);
+  view.props.onCameraChanged({ nativeEvent: { latitude: 41.4, longitude: 19.9, zoom: 13, interactive: true } });
+  assert.deepEqual(mapSession, { view: { center: { latitude: 41.4, longitude: 19.9 }, zoom: 13 }, focused: true, interacted: true });
+  assert.equal(nodes(render(), node => node.type === "AppleMapView")[0].props.camera.zoom, 15);
 });
 
 test("map tiles identify GreenCharge, reuse HTTP caching and never render a 403 image", async t => {

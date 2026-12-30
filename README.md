@@ -148,11 +148,15 @@ city, code or connector type. City, availability and charger-rating filters
 stay applied across views. Tap a marker or list row for a native sheet with
 station details, tariff, navigation and individual connector choices. Opening
 charging enters the existing session screen.
-The map reuses the web's OpenStreetMap tiles and shared projection
-math, with dragging, pinch/zoom controls, visible attribution and a list fallback
-when tiles fail. Only visible tiles are requested, with an application User-Agent
-and the native image cache; no map API key is required.
-Map tiles remain an external network dependency; see the
+The iPhone app uses Apple Maps through the local MapKit module for station
+maps and the location picker. The station toolbar floats over the map so
+the map can fill the height of the screen content. Apple Maps uses its own
+gestures and attribution. To see it, install an iOS build that includes the
+MapKit module. Expo Go and older iOS binaries use the tile map fallback.
+Android uses the web's OpenStreetMap tiles and shared projection math, with
+dragging, pinch/zoom controls, visible attribution and the station list as a
+fallback. Only visible tiles are requested in the tile map. MapKit and the
+existing tile map require no Google Maps API key. See the
 [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/).
 
 On first opening the map, `expo-location` requests foreground location permission
@@ -161,9 +165,9 @@ builds. The camera starts around the driver when the nearest charger fits; other
 it includes both the driver and that charger, even when the driver is abroad.
 The blue dot marks the location read at opening. Permission denial, disabled location
 services, errors or a 12-second fix timeout leave the station map usable.
-No background location permission, continuous tracking or coordinate storage/API
-upload is added. External tile requests still reveal the viewed map area to the tile
-provider. The client's publication privacy disclosures must describe this behavior.
+The location fix stays on the device for the opening marker. The map provider
+receives requests for the viewed area. Update the approved privacy copy to
+describe Apple Maps on iOS before distributing a build with MapKit.
 The iOS usage text and Android foreground permissions are configured explicitly;
 background location/service permissions remain disabled.
 
@@ -173,7 +177,7 @@ switching between Map and List, station refreshes and filter changes preserve
 the chosen camera. The fit button frames the visible stations and the opening location.
 Restarting the app or signing out clears this in-memory state.
 
-Native panning translates a shared tile/marker layer through Animated; small moves
+Panning in the OpenStreetMap view translates a shared tile/marker layer through Animated. Small moves
 within the loaded tile grid do not rebuild the React tree. New visible tiles are
 prepared at most once per animation frame. Page-coordinate deltas avoid a jump when
 map measurement arrives late, and switching between one and two fingers rebases
@@ -195,7 +199,7 @@ The role-based navigation stays inside the safe area and the normal layout,
 including when an active-session shortcut is visible. The bell counts new arrivals
 since the current login. The API has no persistent unread state.
 
-Validation: mobile/web TypeScript, 97 mobile tests, 37 focused web tests, native
+Earlier OpenStreetMap validation included mobile/web TypeScript, 97 mobile tests, 37 focused web tests, native
 permission introspection and Hermes exports for both platforms passed. Native APIs
 are mocked in automated tests; physical Android gestures and the final location
 permission flow still need device testing. iPhone screenshots were supplied during
@@ -453,15 +457,15 @@ authorization documents separately.
 > account; keep the reviewer demo account intact.
 >
 > The GreenCharge API provides authentication, station data and charging
-> records. The app uses OpenStreetMap map tiles (with in-app attribution),
+> records. A build with the MapKit module displays Apple Maps in the iOS app,
 > Apple Maps or Google Maps for directions, and Expo Push Notifications for
 > optional updates when enabled. The charging backend communicates with
 > compatible hardware using OCPP. The app does not offer In-App Purchases and
 > does not collect payment; displayed charging costs are informational.
 >
 > A physical-device screen recording is attached to this reply. Live charging
-> requires a compatible vehicle and charger on the GreenCharge network. The map
-> displays OpenStreetMap tiles with attribution. Provide any applicable
+> requires a compatible vehicle and charger on the GreenCharge network.
+> Provide any applicable
 > documentation authorizing the GreenCharge charging service as a separate
 > attachment.
 

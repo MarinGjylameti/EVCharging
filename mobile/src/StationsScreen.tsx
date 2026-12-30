@@ -5,7 +5,7 @@ import { messages, errorText } from "./i18n";
 import { navigationUrls, selectStations } from "./station-data";
 import { readMapProvider } from "./map-preference";
 import { distanceKm, validCoordinates } from "../../shared/map-geometry";
-import { StationMap } from "./StationMap";
+import { hasAppleStationMap, StationMap } from "./StationMap";
 import { readInitialLocation } from "./map-location";
 import type { MapSession } from "./map-camera";
 import { StationSummaryCard } from "./StationSummaryCard";
@@ -61,8 +61,9 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
     } catch (failure) { setError(errorText(failure, language)); }
     finally { navigating.current = false; }
   }
+  const floatingToolbar = hasAppleStationMap && mode === "map" && shown.length > 0 && !stale;
   return <View style={{ flex: 1 }}>
-    <View style={layout.toolbar}>
+    <View style={[layout.toolbar, floatingToolbar && layout.floatingToolbar]}>
       <View style={layout.segments} accessibilityRole="tablist">{(["map", "list"] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
         accessibilityLabel={value === "map" ? (sq ? "Harta" : "Map") : (sq ? "Lista" : "List")} onPress={() => { clearSelection(); setMode(value); }}
         style={[layout.segment, mode === value && layout.segmentActive]}>
@@ -111,6 +112,7 @@ export function StationsScreen({ stations, language, refresh, onSelect, stale = 
 
 const stationStyles = themedStyles(colors => StyleSheet.create({
   toolbar: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 12, paddingVertical: 6, gap: 8, alignItems: "center", backgroundColor: colors.surface },
+  floatingToolbar: { position: "absolute", top: 8, left: 8, right: 8, zIndex: 5, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 6, paddingVertical: 4 },
   segments: { flexDirection: "row", flexGrow: 1, flexBasis: 132, borderRadius: 14, backgroundColor: colors.soft, padding: 2 },
   segment: { flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 12, justifyContent: "center", alignItems: "center" },
   segmentActive: { backgroundColor: colors.strong },
