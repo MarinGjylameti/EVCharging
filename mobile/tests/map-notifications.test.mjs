@@ -18,7 +18,7 @@ class ValueXY {
   setValue(value) { this.x.value = value.x; this.y.value = value.y; }
   getTranslateTransform() { return [{ translateX: this.x }, { translateY: this.y }]; }
 }
-const native = { Animated: { View: "AnimatedView", ValueXY }, Text: "Text", View: "View", Pressable: "Pressable", Image: "Image", Platform: { OS: "ios" }, useWindowDimensions: () => ({ width: 390, height: 844 }), StyleSheet: { create: styles => styles } };
+const native = { Animated: { View: "AnimatedView", ValueXY }, Text: "Text", View: "View", Pressable: "Pressable", Image: "Image", Platform: { OS: "ios" }, StyleSheet: { create: styles => styles } };
 const mapReact = state => ({ ...state.react, useLayoutEffect: effect => effect() });
 const markerLeft = tree => {
   const canvas = nodes(tree, n => n.type === "AnimatedView")[0].props.style;
@@ -62,19 +62,11 @@ test("map taps show details first; explicit navigation uses the saved app, falls
   let tree = render(); const map = nodes(tree, n => n.type === "StationMap")[0];
   map.props.onSelect(station); await tick(); assert.equal(opened.length, 0);
   tree = render();
-  const details = nodes(tree, n => n.type === "StationSummaryCard" && n.props.onOpen)[0];
+  const details = nodes(tree, n => n.type === "StationSummaryCard")[0];
   details.props.onNavigate(); details.props.onNavigate(); await tick();
   assert.equal(opened.length, 2); assert.match(opened[0], /^comgooglemaps:/); assert.match(opened[1], /^https:\/\/www.google.com/);
-  nodes(tree, n => n.type === "Sheet")[0].props.onClose();
-  tree = render();
-  assert.equal(nodes(tree, n => n.type === "StationMap")[0].props.expanded, false);
-  assert.equal(nodes(tree, n => n.type === "StationSummaryCard").length, 1);
-  nodes(tree, n => n.type === "StationMap")[0].props.onToggleExpand();
-  tree = render();
-  assert.equal(nodes(tree, n => n.type === "StationMap")[0].props.expanded, true);
-  assert.equal(nodes(tree, n => n.type === "StationSummaryCard").length, 0);
-  nodes(tree, n => n.type === "StationMap")[0].props.onToggleExpand();
-  assert.equal(nodes(render(), n => n.type === "StationSummaryCard").length, 1);
+  nodes(tree, n => n.props.accessibilityRole === "tab" && n.props.accessibilityLabel === "List")[0].props.onPress();
+  assert.equal(nodes(render(), n => n.type === "StationMap").length, 0);
 });
 
 test("native map renders only valid stations, fits their coordinates and exposes navigation targets", () => {
@@ -169,17 +161,17 @@ test("station selection reveals current details and only the explicit charging a
   const { render, opened } = stationsScreen();
   const stations = [station, { ...station, id: "second", name: "Second" }];
   let tree = render(stations);
-  assert.equal(nodes(tree, n => n.type === "StationSummaryCard" && n.props.onOpen).length, 0);
+  assert.equal(nodes(tree, n => n.type === "StationSummaryCard").length, 0);
   nodes(tree, n => n.type === "StationMap")[0].props.onSelect(stations[1]);
   tree = render(stations);
-  const detail = nodes(tree, n => n.type === "StationSummaryCard" && n.props.onOpen)[0];
+  const detail = nodes(tree, n => n.type === "StationSummaryCard")[0];
   assert.equal(detail.props.station.id, "second"); assert.deepEqual(opened, []);
   assert.equal(nodes(tree, n => n.type === "Sheet").length, 1);
   tree = render([station, { ...stations[1], status: "Occupied" }]);
-  assert.equal(nodes(tree, n => n.type === "StationSummaryCard" && n.props.onOpen)[0].props.station.status, "Occupied");
+  assert.equal(nodes(tree, n => n.type === "StationSummaryCard")[0].props.station.status, "Occupied");
   assert.equal(nodes(tree, n => n.type === "Sheet").length, 1);
   detail.props.onOpen(2); assert.deepEqual(opened, [["second", 2]]);
-  detail.props.onClose(); assert.equal(nodes(render(stations), n => n.type === "StationSummaryCard" && n.props.onOpen).length, 0);
+  detail.props.onClose(); assert.equal(nodes(render(stations), n => n.type === "StationSummaryCard").length, 0);
 });
 
 test("a single station leaves the map visible until tapped and respects closing the sheet", () => {
@@ -188,9 +180,9 @@ test("a single station leaves the map visible until tapped and respects closing 
   assert.equal(nodes(map, n => n.type === "Sheet").length, 0);
   nodes(map, n => n.type === "StationMap")[0].props.onSelect(station);
   const tree = render([station]);
-  const detail = nodes(tree, n => n.type === "StationSummaryCard" && n.props.onOpen)[0];
+  const detail = nodes(tree, n => n.type === "StationSummaryCard")[0];
   assert.equal(detail.props.station.id, station.id);
-  detail.props.onClose(); assert.equal(nodes(render([station]), n => n.type === "StationSummaryCard" && n.props.onOpen).length, 0);
+  detail.props.onClose(); assert.equal(nodes(render([station]), n => n.type === "StationSummaryCard").length, 0);
 });
 
 test("Albania notification dates and 24-hour times handle midnight and daylight saving", () => {
@@ -342,7 +334,7 @@ test("a location fix arriving after a touch never steals the map; expired estima
   assert.equal(nodes(next, n => n.props.accessibilityLabel === "Your location at opening").length, 1);
 });
 
-test("search matches Albanian names without diacritics and keeps the same results in the list below the map", () => {
+test("search matches Albanian names without diacritics and keeps the same results in List", () => {
   const { render } = stationsScreen();
   const stations = [station,{ ...station,id:"other",name:"Shëtitorja",city:"Durrës" }];
   nodes(render(stations),n=>n.props.accessibilityLabel==="Filters")[0].props.onPress();
@@ -350,5 +342,6 @@ test("search matches Albanian names without diacritics and keeps the same result
   const tree = render(stations);
   assert.deepEqual(nodes(tree,n=>n.type==="StationMap")[0].props.stations.map(s=>s.id),["other"]);
   nodes(tree,n=>n.type==="Sheet")[0].props.onClose();
+  nodes(render(stations),n=>n.props.accessibilityLabel==="List")[0].props.onPress();
   assert.deepEqual(nodes(render(stations),n=>n.type==="StationSummaryCard").map(n=>n.props.station.id),["other"]);
 });

@@ -142,8 +142,8 @@ privacy/deletion pages, Firebase for Android push and Apple signing/APNs for iOS
 
 ### Station map, navigation and notification dates
 
-The Stations screen shows the map above the station list. A map control expands
-it to fill the screen. The toolbar includes QR scanning on supported devices. Search matches station, address,
+The Stations screen opens on the map. Use Map/List to switch views. The toolbar
+includes QR scanning on supported devices. Search matches station, address,
 city, code or connector type. City, availability and charger-rating filters
 stay applied across views. Tap a marker or list row for a native sheet with
 station details, tariff, navigation and individual connector choices. Opening
@@ -168,9 +168,9 @@ The iOS usage text and Android foreground permissions are configured explicitly;
 background location/service permissions remain disabled.
 
 Automatic focus happens once per signed-in app session. A delayed location fix
-cannot move the camera after any map interaction. Returning from charging, expanding the map, station refreshes and filter changes
-preserve the chosen camera. The fit
-button explicitly frames all visible stations and the opening location again.
+cannot move the camera after any map interaction. Returning from charging,
+switching between Map and List, station refreshes and filter changes preserve
+the chosen camera. The fit button frames the visible stations and the opening location.
 Restarting the app or signing out clears this in-memory state.
 
 Native panning translates a shared tile/marker layer through Animated; small moves
@@ -288,8 +288,9 @@ config plugin sets the AppCompat DayNight theme and the activity handles
 | Admin | Dashboard and analytics, scoped station and device management, location directory, session and map monitoring, tariffs and audit history, notifications and account settings. Charging monitor controls remain read-only. |
 | Superadmin | Admin screens plus location editing, driver card management, device assignment, administrator accounts and permissions, and live and stored application logs. |
 
-One sign-in uses the role from the API. The backend enforces both role and
-station scope. Driver and operator mobile screens refresh in the foreground.
+One sign-in uses the role from the API. Admin and Superadmin open the operator
+screens in the mobile app. The backend enforces role and station scope. Driver
+and operator mobile screens refresh in the foreground.
 The web also uses server-sent events for its charging and operations views.
 The current backend has one role per account and no password-recovery endpoint.
 Public legal pages and turn-by-turn directions still open externally.

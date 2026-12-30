@@ -176,3 +176,33 @@ test("diagnostic sharing requires a server-provided diagnostic for an accessible
   assert.equal(JSON.parse(files[0][1]).serverSnapshot.diagnostics.externalSessionId, "123");
   assert.equal(render({inUse:true}), null);
 });
+
+test("native operations menu opens station management and preserves role restrictions", () => {
+  const state = hooks();
+  const { allowedSections, sections } = harness();
+  const { OperationsScreen } = compile("../../src/OperationsScreen.tsx", {
+    react: state.react, "react/jsx-runtime": jsx,
+    "react-native": { ...native, Pressable: "Pressable", StyleSheet: { create: styles => styles } },
+    "./operations": { allowedSections, sections },
+    "./ui": mockUI({}),
+    "./StationsScreen": {}, "./ChargingDiagnostics": {}, "./ChargingProgressCard": {}, "./use-foreground-poll": {},
+    "./OperationsReports": { Analytics: "Analytics", Sessions: "Sessions", Logs: "Logs" },
+    "./Management": { Management: "Management" }, "./i18n": i18n, "./admin-ui": { BackBar: "BackBar" },
+  });
+  const render = (role, sessions = false) => {
+    state.reset();
+    return OperationsScreen({ user: { role, language: "en" }, token: "operator", sessions });
+  };
+  const admin = render("ADMIN");
+  assert.equal(admin.type, "Analytics");
+  const shortcuts = nodes(admin.props.manage, node => node.type === "Pressable");
+  assert.ok(!shortcuts.some(node => ["Administrators", "Drivers", "Logs"].includes(node.props.accessibilityLabel)));
+  shortcuts.find(node => node.props.accessibilityLabel === "Stations and devices").props.onPress();
+  const management = render("ADMIN");
+  assert.equal(nodes(management, node => node.type === "Management")[0].props.section, "stations");
+  nodes(management, node => node.type === "BackBar")[0].props.onBack();
+  const superadmin = render("SUPERADMIN");
+  assert.ok(nodes(superadmin.props.manage, node => node.props.accessibilityLabel === "Administrators").length > 0);
+  assert.equal(render("ADMIN", true).type, "Sessions");
+  assert.equal(render("DRIVER"), null);
+});

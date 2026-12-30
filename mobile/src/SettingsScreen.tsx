@@ -4,7 +4,7 @@ import type { Language, User } from "../../contracts/account";
 import { request } from "./api";
 import { registerPush, pushAvailable } from "./push";
 import { messages, errorText } from "./i18n";
-import { Field, Button, Icon, Notice, Card, Chip, Screen, useUI, themedStyles, type IconName } from "./ui";
+import { Field, Button, Notice, Card, Chip, Screen, useUI, themedStyles } from "./ui";
 import { usePrivacyPolicy } from "./PrivacyLinks";
 import { NavigationSettings } from "./NavigationSettings";
 import { AccountModal, ProfileScreen, type ProfileSection } from "./ProfileScreen";
@@ -95,17 +95,14 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
       textContentType={autoComplete === "current-password" ? "password" : "newPassword"} maxLength={128} editable={!busy}
       inputRef={input => { passwordInputs.current[index] = input; }} returnKeyType={index < 2 ? "next" : "done"} submitBehavior={index < 2 ? "submit" : "blurAndSubmit"}
       onSubmitEditing={() => { if (index < 2) passwordInputs.current[index + 1]?.focus(); else if (currentPassword && newPassword && confirmation) changePassword(); }}/>;
-  const icons: Record<string, IconName> = { profile: "user", vehicle: "car", password: "lock", privacy: "doc", delete: "trash" };
-  const tile = (icon: IconName, danger = false) => <View style={[layout.tile, danger && { backgroundColor: colors.dangerSurface }]}><Icon name={icon} size={18} color={danger ? colors.danger : colors.accentText}/></View>;
   const row = (key: string, label: string, value: string, onPress: () => void, first = false, danger = false) =>
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress}
       style={({ pressed }) => [layout.row, !first && layout.divider, pressed && { backgroundColor: colors.soft }]}>
-      {tile(icons[key] ?? "chevronRight", danger)}
       <View style={layout.rowCopy}>
         <Text style={[layout.rowLabel, danger && { color: colors.danger }]}>{label}</Text>
         {value ? <Text style={layout.rowValue} numberOfLines={2}>{value}</Text> : null}
       </View>
-      <Icon name="chevronRight" size={18} color={danger ? colors.danger : colors.muted}/>
+      <Text accessible={false} style={[layout.chevron, danger && { color: colors.danger }]}>›</Text>
     </Pressable>;
   const section = (title: string, children: ReactNode) => <View style={layout.section}>
     <Text accessibilityRole="header" style={layout.sectionTitle}>{title}</Text>
@@ -114,11 +111,11 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
   return <Screen language={user.language} refresh={refresh}>
     <Text accessibilityRole="header" style={styles.title}>{t.overview}</Text>
     <View style={layout.summary}>
-      <View accessible={false} style={layout.avatarRing}><View style={layout.avatar}><Text style={layout.initials}>{initials}</Text></View></View>
+      <View accessible={false} style={layout.avatar}><Text style={layout.initials}>{initials}</Text></View>
       <View style={layout.rowCopy}>
         <Text style={layout.name} numberOfLines={2}>{`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim()}</Text>
-        <Text style={layout.email} numberOfLines={1}>{user.email}</Text>
-        {user.role && <View style={layout.role}><View style={layout.roleDot}/><Text style={layout.roleText}>{copy.roles[user.role]}</Text></View>}
+        <Text style={layout.rowValue} numberOfLines={1}>{user.email}</Text>
+        {user.role && <Text style={[styles.tag, layout.role]}>{copy.roles[user.role]}</Text>}
       </View>
     </View>
     {section(copy.details, <>
@@ -127,7 +124,7 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
     </>)}
     {section(copy.preferences, <>
       <View style={layout.item}>
-        <View style={layout.itemHead}>{tile("contrast")}<Text style={layout.rowLabel}>{copy.appearance}</Text></View>
+        <Text style={layout.rowLabel}>{copy.appearance}</Text>
         <View style={styles.wrap}>{(["light", "dark", "auto"] as const).map(option => <Chip key={option}
           title={option === "light" ? (sq ? "E çelët" : "Light") : option === "dark" ? (sq ? "E errët" : "Dark") : "Auto"}
           selected={preference === option} disabled={busy} onPress={() => void perform(() => setPreference(option), setThemeError)}/>)}</View>
@@ -135,14 +132,13 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
         <Notice text={themeError ? errorText(new Error(themeError), user.language) : ""}/>
       </View>
       <View style={[layout.item, layout.divider]}>
-        <View style={layout.itemHead}>{tile("globe")}<Text style={layout.rowLabel}>{t.language}</Text></View>
+        <Text style={layout.rowLabel}>{t.language}</Text>
         <View style={styles.wrap}>{(["sq", "en"] as const).map(language => <Chip title={language === "sq" ? "Shqip" : "English"} selected={language === user.language} disabled={busy} key={language} onPress={() => void update(language, user.pushEnabled)}/>)}</View>
       </View>
       <View style={[layout.item, layout.divider]}>
         <View style={layout.switchRow}>
-          {tile("bell")}
           <Text style={[layout.rowLabel, { flex: 1 }]}>{t.push}</Text>
-          <Switch accessibilityLabel={t.push} value={pushAvailable && user.pushEnabled} disabled={busy || !pushAvailable} onValueChange={value => void update(user.language, value)} trackColor={{ true: colors.green, false: colors.track }} thumbColor="#ffffff"/>
+          <Switch accessibilityLabel={t.push} value={pushAvailable && user.pushEnabled} disabled={busy || !pushAvailable} onValueChange={value => void update(user.language, value)} trackColor={{ true: colors.green }}/>
         </View>
         <Text style={layout.rowValue}>{pushAvailable ? t.pushHint : sq ? "Njoftimet push nuk janë aktive në këtë version prove." : "Push notifications are not enabled in this preview build."}</Text>
       </View>
@@ -198,29 +194,22 @@ export function SettingsScreen({ user, token, onUpdate, onLogout, onExpired, onD
 }
 
 const accountStyles = themedStyles(colors => StyleSheet.create({
-  summary: { flexDirection: "row", alignItems: "center", gap: 16, padding: 18, borderRadius: 26, backgroundColor: colors.surface,
-    shadowColor: colors.shadow, shadowOpacity: .06, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  avatarRing: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderColor: colors.lime, alignItems: "center", justifyContent: "center" },
-  avatar: { width: 62, height: 62, borderRadius: 31, alignItems: "center", justifyContent: "center", backgroundColor: colors.cockpit },
-  initials: { fontSize: 22, fontWeight: "700", color: colors.lime, letterSpacing: .5 },
-  name: { fontSize: 20, fontWeight: "700", letterSpacing: -.4, color: colors.text },
-  email: { fontSize: 14, color: colors.muted },
-  role: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, marginTop: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.soft },
-  roleDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green },
-  roleText: { fontSize: 12, fontWeight: "700", color: colors.accentText },
-  section: { gap: 10, marginTop: 6 },
-  sectionTitle: { fontSize: 17, fontWeight: "700", letterSpacing: -.2, color: colors.text },
-  group: { borderRadius: 22, backgroundColor: colors.surface, paddingHorizontal: 16, overflow: "hidden",
-    shadowColor: colors.shadow, shadowOpacity: .05, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 1 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 62, paddingVertical: 12, marginHorizontal: -16, paddingHorizontal: 16 },
-  tile: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  summary: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
+  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: colors.soft },
+  initials: { fontSize: 17, fontWeight: "700", color: colors.green },
+  name: { fontSize: 17, fontWeight: "600", color: colors.text },
+  role: { marginTop: 4 },
+  section: { gap: 8, marginTop: 4 },
+  sectionTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
+  group: { borderRadius: 18, backgroundColor: colors.surface, paddingHorizontal: 16, overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 12, marginHorizontal: -16, paddingHorizontal: 16 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.border },
   rowCopy: { flex: 1, gap: 2 },
-  rowLabel: { fontSize: 16, fontWeight: "600", color: colors.text, flexShrink: 1 },
+  rowLabel: { fontSize: 15, fontWeight: "600", color: colors.text },
   rowValue: { fontSize: 13, lineHeight: 18, color: colors.muted },
-  item: { paddingVertical: 14, gap: 10 },
-  itemHead: { flexDirection: "row", alignItems: "center", gap: 14 },
-  switchRow: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 44 },
+  chevron: { fontSize: 22, color: colors.muted },
+  item: { paddingVertical: 12, gap: 8 },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   hint: { fontSize: 13, lineHeight: 18, color: colors.muted },
   bullet: { flexDirection: "row", gap: 8 },
   bulletMark: { fontSize: 15, lineHeight: 18, color: colors.danger },

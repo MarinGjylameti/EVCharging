@@ -7,8 +7,9 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
 
 ## Unreleased
 
-- U rrit versioni i GreenCharge mobile në `0.1.4` për Android dhe iOS.
-  U verifikuan versioni në konfigurimin Expo dhe kontrollet lokale për të dyja platformat.
+- U rikthyen pamjet e Pikave dhe Llogarisë nga integrimi fillestar.
+  Hyrja e administratorëve vazhdon te ekranet native të mobile. Kaluan
+  TypeScript-i dhe 179 teste mobile.
 
 - U regjistrua build-i iOS `0.1.3 (8)`, i verifikuar në Expo dhe TestFlight.
 
@@ -90,6 +91,11 @@ Ndryshimet në panele të jashtme nuk regjistrohen si commit-e.
   verifikua ende gjatë përhapjes së DNS-it.
 
 ## 2026-12-29
+
+### `4ee5e8c` — Update version to 0.1.4 and document mobile UI enhancements in CHANGELOG
+
+- Manifesti dhe lockfile i aplikacionit kaluan nga `0.1.3` në `0.1.5`.
+  U sistemuan edhe shënimet e ridizenjimit në changelog.
 
 ### `1047e15` — Update UI components for improved accessibility and visual consistency in navigation and charging screens
 
